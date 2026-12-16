@@ -131,7 +131,7 @@ Executado pelo pesquisador com `scripts\testar.cmd`. Relatório integral: `docs/
 - Ponta a ponta no Microsoft Edge: **2 aprovados, 0 falhas** (12,9 s), incluindo o teste de que a porta não responde pelo IP de rede.
 - Instalação: concluída com `scripts\instalar.cmd` depois de duas ações do usuário. A primeira foi **desbloquear o ZIP** (Propriedades → Desbloquear), porque o Controle de Aplicativo Inteligente do Windows 11 bloqueou os scripts baixados. A segunda foi **instalar o uv** com `winget install --id=astral-sh.uv -e --source winget`. O Python baixado pelo uv e o `episteme.exe` **não** foram bloqueados.
 
-Ainda não conferido manualmente: abertura pelo atalho, "Abrir externamente" com o leitor de PDF do Windows e as três formas de encerramento.
+Conferência manual pelo pesquisador (16/12/2026): importação de um PDF público de 81 páginas, visualizador e "Abrir externamente" funcionaram. Observação de usabilidade: com o painel direito recolhido, selecionar um documento não mostra os metadados. É preciso abrir o painel pelo botão da barra superior (registrado no BACKLOG; o PO optou por manter assim). Ainda não confirmado: o botão Encerrar.
 
 ## 6. Checklist dos critérios de aceitação do Incremento A
 

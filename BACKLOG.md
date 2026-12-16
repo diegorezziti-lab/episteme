@@ -37,4 +37,5 @@ Atualizado em 16/12/2026, após a versão 0.1.0. A ordem e o escopo seguem o ROA
 - Backup agendado e rotação de backups antigos.
 - Restaurar um backup escolhido em qualquer pasta pela interface (hoje: copiar para a pasta de backups ou usar a linha de comando).
 - Avaliar a substituição do `httpx` no cliente de testes, que o Starlette já marca como obsoleto (aviso nos testes; sem efeito na execução).
+- Usabilidade (observada no Windows em 16/12/2026): ao selecionar um documento com o painel direito recolhido, nada aparece. Avaliar abrir o painel automaticamente. O PO decidiu manter como está por ora.
 - Tela de diagnóstico com os logs recentes (sem conteúdo sensível).
