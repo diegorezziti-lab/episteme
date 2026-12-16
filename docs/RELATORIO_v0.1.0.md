@@ -2,6 +2,10 @@
 
 Data: 16/12/2026 · Engenharia: Claude · Autorização: PROMPT 002 (Product Owner) · Repositório: `diegorezziti-lab/episteme` (privado)
 
+## 0. Aprovação
+
+**Aprovado funcionalmente pelo Product Owner em 16/12/2026 (PROMPT 003, DECISIONS D22).** Itens conferidos pelo PO: criação de projeto, importação de PDF, metadados manuais, vínculo com projeto, visualização interna, zoom, abertura externa, deduplicação, backup, encerramento e reinicialização com persistência.
+
 ## 1. Situação em uma linha
 
 O Incremento A está **implementado e testado no Linux e no Windows** (notebook do pesquisador, 16/12/2026 19:00: 54 + 2 testes aprovados; relatório em `docs/testes/relatorio-testes-windows-2026-12-16.txt`). Pendentes: conferência manual (atalho, "Abrir externamente", encerramento) e a **validação** pelo pesquisador.
@@ -131,7 +135,7 @@ Executado pelo pesquisador com `scripts\testar.cmd`. Relatório integral: `docs/
 - Ponta a ponta no Microsoft Edge: **2 aprovados, 0 falhas** (12,9 s), incluindo o teste de que a porta não responde pelo IP de rede.
 - Instalação: concluída com `scripts\instalar.cmd` depois de duas ações do usuário. A primeira foi **desbloquear o ZIP** (Propriedades → Desbloquear), porque o Controle de Aplicativo Inteligente do Windows 11 bloqueou os scripts baixados. A segunda foi **instalar o uv** com `winget install --id=astral-sh.uv -e --source winget`. O Python baixado pelo uv e o `episteme.exe` **não** foram bloqueados.
 
-Conferência manual pelo pesquisador (16/12/2026): importação de um PDF público de 81 páginas, visualizador e "Abrir externamente" funcionaram. Observação de usabilidade: com o painel direito recolhido, selecionar um documento não mostra os metadados. É preciso abrir o painel pelo botão da barra superior (registrado no BACKLOG; o PO optou por manter assim). Ainda não confirmado: o botão Encerrar.
+Conferência manual pelo pesquisador (16/12/2026): importação de um PDF público de 81 páginas, visualizador e "Abrir externamente" funcionaram. Observação de usabilidade: com o painel direito recolhido, selecionar um documento não mostra os metadados. É preciso abrir o painel pelo botão da barra superior (registrado no BACKLOG; o PO optou por manter assim). Encerramento e reinicialização com persistência foram confirmados pelo PO.
 
 ## 6. Checklist dos critérios de aceitação do Incremento A
 

@@ -25,6 +25,9 @@
 | D19 | Corpus de testes científicos e gabarito preparados pela engenharia e revisados pela direção científica e pelo pesquisador antes da validação do Incremento C | Aprovada em 16/12/2026 |
 | D20 | Incremento A ampliado: importação múltipla, visualizador básico de PDF (páginas, zoom), abrir original externamente; temas claro e escuro com tokens centralizados; atalho na área de trabalho; módulos futuros discretos como "Planejado" | Aprovada em 16/12/2026 (PROMPT 002) |
 | D21 | Distinguir existência bibliográfica, localização, correspondência literal, sustentação semântica, adequação contextual, qualidade metodológica e aprovação humana; correspondência literal não implica aprovação | Aprovada em 16/12/2026; prevista em ARCHITECTURE.md, implementação nos Incrementos C–D |
+| D22 | Episteme v0.1.0 aprovado funcionalmente para evolução (56 testes no Linux e 56 no Windows; instalação e uso no computador do pesquisador; nenhuma falha impeditiva) | Aprovada em 16/12/2026 (PROMPT 003) |
+| D23 | Incremento B autorizado, incluindo a estabilização TEC-001 a TEC-004; Incremento C não autorizado | Aprovada em 16/12/2026 (PROMPT 003) |
+| D24 | Abrir automaticamente o painel de propriedades ao selecionar um documento: não implementar por ora | Decisão do PO em 16/12/2026 |
 
 Alterações futuras: registrar data, responsável, justificativa, alternativa, impacto e aprovação. Não reinterpretar escolhas aprovadas sem autorização. Software: versão 0.1.0 (Incremento A) implementada em 16/12/2026; ver CHANGELOG.md.
 
