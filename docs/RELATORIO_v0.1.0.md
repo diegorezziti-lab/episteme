@@ -4,25 +4,25 @@ Data: 16/12/2026 · Engenharia: Claude · Autorização: PROMPT 002 (Product Own
 
 ## 1. Situação em uma linha
 
-O Incremento A está **implementado e testado no Linux** (ambiente de desenvolvimento). **Nenhum teste foi executado no Windows ainda**: isso depende de rodar `scripts\testar.cmd` no notebook do pesquisador. A **validação** (aprovação pelo pesquisador) também está pendente.
+O Incremento A está **implementado e testado no Linux e no Windows** (notebook do pesquisador, 16/12/2026 19:00: 54 + 2 testes aprovados; relatório em `docs/testes/relatorio-testes-windows-2026-12-16.txt`). Pendentes: conferência manual (atalho, "Abrir externamente", encerramento) e a **validação** pelo pesquisador.
 
 ## 2. Planejado × implementado × testado × validado
 
 | Item (PROMPT 002 e proposta 001) | Planejado | Implementado | Testado (Linux) | Testado (Windows) | Validado (PO) |
 |---|---|---|---|---|---|
-| Instalação e inicialização local, navegador sem hospedagem | sim | sim | sim (instalação limpa a partir do ZIP) | **não** | não |
-| Segurança local (loopback, Host, token, anti-CSRF, CSP) | sim | sim | sim (12 testes + teste de rede real) | **não** | não |
-| Projetos: CRUD, arquivar, projeto ativo | sim | sim | sim | **não** | não |
-| Notas por projeto, isoladas | sim | sim | sim | **não** | não |
-| Biblioteca: importação individual e múltipla de PDF | sim | sim | sim | **não** | não |
-| Original preservado (SHA-256, somente leitura) e deduplicação | sim | sim | sim | **não** | não |
-| Metadados manuais, versionados, ausentes em branco | sim | sim | sim | **não** | não |
-| Exclusão com vínculos e confirmação | sim | sim | sim | **não** | não |
-| Visualizador PDF: páginas, zoom | sim | sim | sim (Chrome) | **não** | não |
+| Instalação e inicialização local, navegador sem hospedagem | sim | sim | sim (instalação limpa a partir do ZIP) | sim (testes automáticos) | não |
+| Segurança local (loopback, Host, token, anti-CSRF, CSP) | sim | sim | sim (12 testes + teste de rede real) | sim (testes automáticos) | não |
+| Projetos: CRUD, arquivar, projeto ativo | sim | sim | sim | sim (testes automáticos) | não |
+| Notas por projeto, isoladas | sim | sim | sim | sim (testes automáticos) | não |
+| Biblioteca: importação individual e múltipla de PDF | sim | sim | sim | sim (testes automáticos) | não |
+| Original preservado (SHA-256, somente leitura) e deduplicação | sim | sim | sim | sim (testes automáticos) | não |
+| Metadados manuais, versionados, ausentes em branco | sim | sim | sim | sim (testes automáticos) | não |
+| Exclusão com vínculos e confirmação | sim | sim | sim | sim (testes automáticos) | não |
+| Visualizador PDF: páginas, zoom | sim | sim | sim (Chrome) | sim (testes automáticos) | não |
 | Abrir original em aplicativo externo | sim | sim | parcial: rota testada com abridor simulado; abertura real **não** testada | **não** | não |
-| Backup e restauração verificados | sim | sim | sim | **não** | não |
-| Temas claro, escuro e automático com tokens | sim | sim | sim (capturas + contraste WCAG) | **não** | não |
-| Módulos futuros como "Planejado" | sim | sim | sim | **não** | não |
+| Backup e restauração verificados | sim | sim | sim | sim (testes automáticos) | não |
+| Temas claro, escuro e automático com tokens | sim | sim | sim (capturas + contraste WCAG) | sim (testes automáticos) | não |
+| Módulos futuros como "Planejado" | sim | sim | sim | sim (testes automáticos) | não |
 | Atalho na área de trabalho e encerramento documentado | sim | sim | parcial: scripts validados pelo analisador do PowerShell 7 no Linux; atalho **não** testado | **não** | não |
 | Registro das versões instaladas | sim | sim (`versoes-instaladas.txt` gerado por `instalar`) | não (específico do Windows) | **não** | não |
 
@@ -122,9 +122,16 @@ Lista dos testes aprovados:
 - e2e/test_fluxo_navegador.py::test_fluxo_completo_incremento_a — aprovado
 - e2e/test_fluxo_navegador.py::test_servico_nao_escuta_fora_do_loopback — aprovado
 
-### Ambiente Windows
+### Ambiente Windows (notebook do pesquisador), 16/12/2026 19:00
 
-**Não executado.** Para executar, rode `scripts\testar.cmd` no notebook (Windows, Ryzen 7 5800H, 16 GB). O script grava `relatorio-testes-windows.txt` com sistema, memória, versões e o resultado de cada teste, usando o Microsoft Edge do próprio Windows.
+Executado pelo pesquisador com `scripts\testar.cmd`. Relatório integral: `docs/testes/relatorio-testes-windows-2026-12-16.txt`.
+
+- Sistema: Windows 11 Home Single Language 10.0.26300, AMD Ryzen 7 5800H, 15,4 GB de RAM (5,3 GB livres no início), Python 3.14.11, SQLite 3.50.4 (FTS5 disponível).
+- Testes de backend: **54 aprovados, 0 falhas** (5,9 s).
+- Ponta a ponta no Microsoft Edge: **2 aprovados, 0 falhas** (12,9 s), incluindo o teste de que a porta não responde pelo IP de rede.
+- Instalação: concluída com `scripts\instalar.cmd` depois de duas ações do usuário. A primeira foi **desbloquear o ZIP** (Propriedades → Desbloquear), porque o Controle de Aplicativo Inteligente do Windows 11 bloqueou os scripts baixados. A segunda foi **instalar o uv** com `winget install --id=astral-sh.uv -e --source winget`. O Python baixado pelo uv e o `episteme.exe` **não** foram bloqueados.
+
+Ainda não conferido manualmente: abertura pelo atalho, "Abrir externamente" com o leitor de PDF do Windows e as três formas de encerramento.
 
 ## 6. Checklist dos critérios de aceitação do Incremento A
 
@@ -132,8 +139,8 @@ Legenda: ✅ atendido e testado no Linux · ⏳ depende de teste/validação no 
 
 | # | Critério (proposta 001 §7, ACCEPTANCE_CRITERIA e PROMPT 002) | Situação | Evidência |
 |---|---|---|---|
-| 1 | Instalação pelo README em Windows limpo, sem administrador | ⏳ | instalação limpa conferida só no Linux |
-| 2 | Iniciar abre o navegador; serviço não acessível pela rede | ✅ Linux / ⏳ Windows | `test_servico_nao_escuta_fora_do_loopback` |
+| 1 | Instalação pelo README em Windows limpo, sem administrador | ✅ | instalado no notebook do pesquisador; exigiu desbloquear o ZIP (Controle de Aplicativo Inteligente) |
+| 2 | Iniciar abre o navegador; serviço não acessível pela rede | ✅ Linux e Windows | `test_servico_nao_escuta_fora_do_loopback` |
 | 3 | Requisição sem token, com Host falso ou Origin externa é recusada | ✅ | `test_seguranca.py` |
 | 4 | Dois projetos com notas persistem após reinício sem misturar notas | ✅ | `test_dois_projetos_persistem…` + e2e com reinício real |
 | 5 | PDF importado preservado byte a byte e somente leitura | ✅ | `test_importar_preserva_original_byte_a_byte` |
@@ -147,7 +154,7 @@ Legenda: ✅ atendido e testado no Linux · ⏳ depende de teste/validação no 
 | 13 | Navegação por teclado; nenhum botão sem função | ✅ parcial | foco visível, atalhos do visualizador, Enter/Espaço na tabela; não houve auditoria completa de acessibilidade com leitor de tela |
 | 14 | Relatório com planejado/implementado/testado/validado | ✅ | este documento |
 | 15 | Importação múltipla de PDF | ✅ | `test_importacao_multipla` + e2e |
-| 16 | Visualização interna, navegação entre páginas e zoom | ✅ Linux / ⏳ Windows | e2e (capturas 04 e 07) |
+| 16 | Visualização interna, navegação entre páginas e zoom | ✅ Linux e Windows (Edge) | e2e (capturas 04 e 07) |
 | 17 | Abrir original em aplicativo externo | ⏳ | rota testada; abertura real só no Windows |
 | 18 | Temas claro e escuro por tokens centralizados | ✅ | `tokens.css`, `docs/CONTRASTE.md`, capturas 05–07 |
 | 19 | Atalho na área de trabalho que inicia e abre o navegador; encerramento documentado | ⏳ | `criar-atalho.ps1`, README |
@@ -172,7 +179,7 @@ Os avisos temporários (notificações no canto da tela) foram ocultados só no 
 
 ## 8. Limitações conhecidas
 
-- **Windows não testado.** É o principal risco desta entrega. Problemas típicos possíveis: política de execução de scripts, antivírus, caminhos, codificação de caracteres no console.
+- No Windows 11 com o Controle de Aplicativo Inteligente ativo, é preciso **desbloquear o ZIP antes de extrair**. Isso está documentado no README.
 - Sem extração de texto, busca no conteúdo, OCR, destaques, anotações e outros formatos (Incremento B).
 - Sem IA (Incremento C). O rodapé informa isso explicitamente.
 - O filtro da biblioteca procura apenas nos metadados (título, autores, ano, nome do arquivo), não no conteúdo dos PDFs.
@@ -191,7 +198,7 @@ Os avisos temporários (notificações no canto da tela) foram ocultados só no 
 
 ## 10. Pendências
 
-1. Executar `scripts\testar.cmd` no Windows e anexar `relatorio-testes-windows.txt`.
+1. ~~Executar `scripts\testar.cmd` no Windows~~ (feito em 16/12/2026: 56/56 aprovados).
 2. Conferência manual no Windows: atalho, navegador, "Abrir externamente", três formas de encerramento e aparência na resolução habitual.
 3. Validação do Product Owner e auditoria da direção científica.
 4. Autorização para o Incremento B.

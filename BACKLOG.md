@@ -4,7 +4,7 @@ Atualizado em 16/12/2026, após a versão 0.1.0. A ordem e o escopo seguem o ROA
 
 ## Pendências do Incremento A (0.1.x)
 
-- [ ] **Executar `scripts\testar.cmd` no Windows do pesquisador** e anexar `relatorio-testes-windows.txt`. Até lá, nenhum teste foi executado em Windows.
+- [x] Executar `scripts\testar.cmd` no Windows do pesquisador (16/12/2026: 54 + 2 aprovados).
 - [ ] Conferir manualmente no Windows: atalho, abertura do navegador, "Abrir externamente", encerramento pelos três caminhos e aparência na resolução habitual.
 - [ ] Testar a migração entre versões de esquema quando existir a revisão `0002` (o teste atual cobre banco novo e reaplicação da `0001`).
 

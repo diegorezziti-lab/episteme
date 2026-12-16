@@ -2,6 +2,11 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões seguem SemVer.
 
+## [Não lançado]
+
+### Documentação
+- Resultado dos testes no Windows do pesquisador (54 + 2 aprovados) e instruções para o Controle de Aplicativo Inteligente (desbloquear o ZIP) e para o winget (`--source winget`).
+
 ## [0.1.0] — 16/12/2026 — Incremento A (Fundação)
 
 ### Adicionado

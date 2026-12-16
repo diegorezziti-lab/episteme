@@ -1,0 +1,38 @@
+﻿Episteme — relatório de testes no Windows
+Data: 2026-12-16 19:00
+Sistema: Microsoft Windows 11 Home Single Language 10.0.26300
+Processador: AMD Ryzen 7 5800H with Radeon Graphics         
+Memória: 15.4 GB total, 5.3 GB livre no início
+Diagnóstico do Episteme:
+{
+  "versao_episteme": "0.1.0",
+  "python": "3.14.11",
+  "sqlite": "3.50.4",
+  "fts5": true,
+  "plataforma": "win32",
+  "raiz": "C:\\Users\\diego\\AppData\\Local\\Episteme",
+  "pasta_dados": "C:\\Users\\diego\\AppData\\Local\\Episteme\\dados",
+  "porta": 8765,
+  "em_execucao": true
+}
+
+--- Testes de backend (código de saída 0) ---
+......................................................                   [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\Users\diego\Downloads\Episteme-v0.1.0\Episteme-v0.1.0\backend\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+54 passed, 2 deselected, 1 warning in 5.88s
+
+--- Teste de ponta a ponta (código de saída 0) ---
+..                                                                       [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\Users\diego\Downloads\Episteme-v0.1.0\Episteme-v0.1.0\backend\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+2 passed, 54 deselected, 1 warning in 12.89s
+

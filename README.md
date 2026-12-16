@@ -15,14 +15,14 @@ Requisitos: Windows 10 ou 11 de 64 bits e cerca de 500 MB livres. Não é precis
 
 1. **Instale o `uv`**, o gerenciador que baixa o Python e as bibliotecas. Abra o PowerShell e execute **um** destes comandos:
    ```powershell
-   winget install --id=astral-sh.uv -e
+   winget install --id=astral-sh.uv -e --source winget
    ```
    ou
    ```powershell
    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
    ```
    Depois, feche e abra o PowerShell de novo.
-2. **Extraia o pacote** `Episteme-v0.1.0.zip` em uma pasta local, como `C:\Programas\Episteme`. Não use uma pasta do OneDrive.
+2. **Desbloqueie e extraia o pacote.** Clique com o botão direito em `Episteme-v0.1.0.zip`, vá em **Propriedades**, marque **Desbloquear** e clique em **OK**. Sem isso, o Controle de Aplicativo Inteligente do Windows 11 bloqueia os scripts. Depois, extraia em uma pasta local, como `C:\Programas\Episteme`. Não use uma pasta do OneDrive.
 3. **Execute** `scripts\instalar.cmd` com um duplo clique. O script:
    - baixa o Python 3.14 e as bibliotecas com as versões fixadas em `backend/uv.lock`;
    - registra as versões instaladas em `versoes-instaladas.txt`;

@@ -24,7 +24,7 @@ function Exigir-Uv {
         Write-Host ''
         Write-Host 'O gerenciador "uv" não foi encontrado.' -ForegroundColor Yellow
         Write-Host 'Instale-o uma única vez com UM dos comandos abaixo (em um PowerShell comum) e abra um novo terminal:'
-        Write-Host '   winget install --id=astral-sh.uv -e'
+        Write-Host '   winget install --id=astral-sh.uv -e --source winget'
         Write-Host '   powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"'
         Write-Host 'Depois execute novamente este script.'
         exit 1
