@@ -1,0 +1,99 @@
+/*
+ * Tokens visuais do Episteme (fonte única de cores, tipografia e espaçamentos).
+ * Paleta aprovada: petróleo #132A32, azul profundo #244650, bronze #BBA47A,
+ * marfim #F4F2ED, ardósia #64748B. Contraste verificado em docs/CONTRASTE.md.
+ * Regra: bronze claro nunca é usado como texto sobre marfim.
+ */
+:root {
+  --paleta-petroleo: #132a32;
+  --paleta-azul-profundo: #244650;
+  --paleta-bronze: #bba47a;
+  --paleta-marfim: #f4f2ed;
+  --paleta-ardosia: #64748b;
+
+  --fonte-interface: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --fonte-leitura: Cambria, Georgia, "Times New Roman", serif;
+  --fonte-mono: Consolas, "Cascadia Mono", ui-monospace, monospace;
+
+  --tamanho-base: 15px;
+  --escala-sm: 0.867rem;
+  --escala-xs: 0.8rem;
+  --escala-lg: 1.15rem;
+  --escala-xl: 1.45rem;
+
+  --espaco-1: 4px;
+  --espaco-2: 8px;
+  --espaco-3: 12px;
+  --espaco-4: 16px;
+  --espaco-5: 24px;
+  --espaco-6: 32px;
+
+  --raio: 6px;
+  --raio-lg: 10px;
+  --altura-barra: 48px;
+  --altura-rodape: 28px;
+  --transicao: 120ms ease;
+}
+
+/* Tema claro (padrão) */
+:root,
+:root[data-tema="claro"] {
+  color-scheme: light;
+  --cor-fundo: #f4f2ed;            /* marfim */
+  --cor-superficie: #fbfaf7;
+  --cor-superficie-2: #ebe7de;
+  --cor-borda: #d9d3c6;
+  --cor-borda-forte: #b9b1a1;
+  --cor-texto: #1b2a30;
+  --cor-texto-suave: #4f5d6e;      /* ardósia escurecida para contraste AA sobre marfim */
+  --cor-primaria: #132a32;         /* petróleo */
+  --cor-primaria-texto: #f4f2ed;
+  --cor-secundaria: #244650;       /* azul profundo */
+  --cor-acento: #bba47a;           /* bronze: bordas, marcadores; não como texto sobre marfim */
+  --cor-acento-texto: #6e5a2f;     /* bronze escurecido para texto sobre fundo claro */
+  --cor-barra: #132a32;
+  --cor-barra-texto: #f4f2ed;
+  --cor-barra-suave: #c9d3d6;
+  --cor-menu: #ebe7de;
+  --cor-menu-ativo: #ffffff;
+  --cor-foco: #244650;
+  --cor-perigo: #9b2c2c;
+  --cor-perigo-fundo: #f8e7e5;
+  --cor-sucesso: #276749;
+  --cor-sucesso-fundo: #e3f1e8;
+  --cor-aviso: #7a5a12;
+  --cor-aviso-fundo: #f7efd9;
+  --cor-visualizador: #d8d4cb;
+  --sombra: 0 1px 2px rgba(19, 42, 50, 0.08), 0 2px 8px rgba(19, 42, 50, 0.06);
+}
+
+/* Tema escuro */
+:root[data-tema="escuro"] {
+  color-scheme: dark;
+  --cor-fundo: #0d1c21;
+  --cor-superficie: #132a32;       /* petróleo */
+  --cor-superficie-2: #1a3640;
+  --cor-borda: #244650;            /* azul profundo */
+  --cor-borda-forte: #3a6170;
+  --cor-texto: #ece8df;
+  --cor-texto-suave: #a9b4c0;
+  --cor-primaria: #bba47a;         /* bronze como ação primária no escuro */
+  --cor-primaria-texto: #132a32;
+  --cor-secundaria: #8fb3bd;
+  --cor-acento: #bba47a;
+  --cor-acento-texto: #d4c29c;
+  --cor-barra: #0a171b;
+  --cor-barra-texto: #ece8df;
+  --cor-barra-suave: #a9b4c0;
+  --cor-menu: #10232a;
+  --cor-menu-ativo: #1a3640;
+  --cor-foco: #d4c29c;
+  --cor-perigo: #f1a7a0;
+  --cor-perigo-fundo: #3b1e1e;
+  --cor-sucesso: #9fd8b5;
+  --cor-sucesso-fundo: #173328;
+  --cor-aviso: #e8cf8f;
+  --cor-aviso-fundo: #3a3018;
+  --cor-visualizador: #0a171b;
+  --sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.3);
+}

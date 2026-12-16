@@ -1,0 +1,26 @@
+{
+  "name": "episteme-interface",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "copiar-pdfjs": "node scripts/copiar-pdfjs.mjs",
+    "build": "node scripts/copiar-pdfjs.mjs && tsc --noEmit && vite build",
+    "verificar-tipos": "tsc --noEmit"
+  },
+  "dependencies": {
+    "lucide-react": "1.92.0",
+    "pdfjs-dist": "5.7.284",
+    "react": "19.2.9",
+    "react-dom": "19.2.9",
+    "react-resizable-panels": "3.0.6"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.7",
+    "@vitejs/plugin-react": "5.2.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}
