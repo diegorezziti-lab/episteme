@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+# Node
+node_modules/
+frontend/dist/
+# Interface compilada (gerada por instalar.ps1 / npm run build; incluída no ZIP de distribuição)
+backend/episteme/static/interface/
+# Saídas locais
+dist/
+*.log
+# Dados nunca entram no repositório
+*.db
+*.db-wal
+*.db-shm
