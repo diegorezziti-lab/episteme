@@ -70,6 +70,7 @@ class Projeto(Base):
     titulo: Mapped[str] = mapped_column(String(300))
     tipo: Mapped[str] = mapped_column(String(40), default="livre")
     descricao: Mapped[str | None] = mapped_column(Text, nullable=True)
+    nome_curto: Mapped[str | None] = mapped_column(String(40), nullable=True)  # rev. 0002
     arquivado: Mapped[bool] = mapped_column(Boolean, default=False)
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
@@ -199,3 +200,148 @@ class EventoAuditoria(Base):
     entidade: Mapped[str] = mapped_column(String(60))
     entidade_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     resumo: Mapped[str | None] = mapped_column(String(300), nullable=True)
+
+
+# ======================================================================
+# Revisão 0002 — Incremento B (biblioteca científica)
+# ======================================================================
+
+ORIGENS_TEXTO = ("camada_texto", "ocr")  # texto extraído do PDF × reconhecido por OCR
+ESTADOS_PAGINA = ("ok", "sem_texto", "problema")
+ESTADOS_INDEXACAO = ("pendente", "processando", "concluido", "erro", "cancelado")
+
+
+class Pagina(Base):
+    """Texto EXTRAÍDO de uma página física. Nunca é o original: é derivado e reconstruível.
+
+    ``arquivo_sha256`` identifica a versão exata do arquivo de onde o texto saiu.
+    ``numero`` é a página física (1 = primeira página do arquivo); ``rotulo`` é a
+    numeração editorial declarada no próprio PDF, quando existe.
+    """
+
+    __tablename__ = "pagina"
+    __table_args__ = (UniqueConstraint("documento_id", "numero"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    documento_id: Mapped[str] = mapped_column(ForeignKey("documento.id", ondelete="CASCADE"), index=True)
+    arquivo_sha256: Mapped[str] = mapped_column(String(64))
+    numero: Mapped[int] = mapped_column(Integer)
+    rotulo: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    texto: Mapped[str] = mapped_column(Text, default="")
+    origem: Mapped[str] = mapped_column(String(20), default="camada_texto")
+    estado: Mapped[str] = mapped_column(String(20), default="ok")
+    num_caracteres: Mapped[int] = mapped_column(Integer, default=0)
+    extrator: Mapped[str] = mapped_column(String(60))
+    extraido_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class Indexacao(Base):
+    __tablename__ = "indexacao"
+
+    documento_id: Mapped[str] = mapped_column(ForeignKey("documento.id", ondelete="CASCADE"), primary_key=True)
+    arquivo_sha256: Mapped[str] = mapped_column(String(64))
+    estado: Mapped[str] = mapped_column(String(20), default="pendente")
+    total_paginas: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    paginas_processadas: Mapped[int] = mapped_column(Integer, default=0)
+    paginas_sem_texto: Mapped[int] = mapped_column(Integer, default=0)
+    paginas_problema: Mapped[int] = mapped_column(Integer, default=0)
+    mensagem: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    extrator: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class MetadadoSugerido(Base):
+    """Metadado SUGERIDO por extração automática. Só vira metadado aprovado por decisão humana."""
+
+    __tablename__ = "metadado_sugerido"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    documento_id: Mapped[str] = mapped_column(ForeignKey("documento.id", ondelete="CASCADE"), index=True)
+    campo: Mapped[str] = mapped_column(String(40))
+    valor: Mapped[str] = mapped_column(Text)  # JSON
+    origem: Mapped[str] = mapped_column(String(40))  # info_pdf | texto_pdf | heuristica_idioma
+    detalhe: Mapped[str | None] = mapped_column(String(300), nullable=True)  # ex.: "página 1"
+    estado: Mapped[str] = mapped_column(String(20), default="pendente")  # pendente | aceita | rejeitada
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    decidido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Colecao(Base):
+    __tablename__ = "colecao"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    nome: Mapped[str] = mapped_column(String(120), unique=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class ColecaoDocumento(Base):
+    __tablename__ = "colecao_documento"
+
+    colecao_id: Mapped[str] = mapped_column(ForeignKey("colecao.id", ondelete="CASCADE"), primary_key=True)
+    documento_id: Mapped[str] = mapped_column(ForeignKey("documento.id", ondelete="CASCADE"), primary_key=True)
+
+
+class Etiqueta(Base):
+    __tablename__ = "etiqueta"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    nome: Mapped[str] = mapped_column(String(60), unique=True)
+    cor: Mapped[str] = mapped_column(String(20), default="bronze")
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class EtiquetaDocumento(Base):
+    __tablename__ = "etiqueta_documento"
+
+    etiqueta_id: Mapped[str] = mapped_column(ForeignKey("etiqueta.id", ondelete="CASCADE"), primary_key=True)
+    documento_id: Mapped[str] = mapped_column(ForeignKey("documento.id", ondelete="CASCADE"), primary_key=True)
+
+
+CORES_DESTAQUE = ("amarelo", "verde", "azul", "rosa")
+
+
+class Destaque(Base):
+    """Marcação do pesquisador sobre o PDF. O PDF original não é alterado.
+
+    ``retangulos``: lista de [x, y, largura, altura] normalizados (0–1) em relação à página.
+    ``trecho``: texto selecionado, como a camada de texto do PDF o forneceu.
+    ``projeto_id`` NULL = biblioteca central (sem projeto ativo).
+    """
+
+    __tablename__ = "destaque"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    projeto_id: Mapped[str | None] = mapped_column(ForeignKey("projeto.id", ondelete="CASCADE"), nullable=True, index=True)
+    documento_id: Mapped[str] = mapped_column(ForeignKey("documento.id", ondelete="CASCADE"), index=True)
+    arquivo_sha256: Mapped[str] = mapped_column(String(64))
+    pagina: Mapped[int] = mapped_column(Integer)
+    cor: Mapped[str] = mapped_column(String(20), default="amarelo")
+    trecho: Mapped[str] = mapped_column(Text)
+    retangulos: Mapped[list] = mapped_column(JSON)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class Anotacao(Base):
+    """Texto AUTORAL do pesquisador, vinculado a documento e página (e opcionalmente a um destaque)."""
+
+    __tablename__ = "anotacao"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    projeto_id: Mapped[str | None] = mapped_column(ForeignKey("projeto.id", ondelete="CASCADE"), nullable=True, index=True)
+    documento_id: Mapped[str] = mapped_column(ForeignKey("documento.id", ondelete="CASCADE"), index=True)
+    destaque_id: Mapped[str | None] = mapped_column(ForeignKey("destaque.id", ondelete="CASCADE"), nullable=True)
+    pagina: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    texto: Mapped[str] = mapped_column(Text)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class EstadoLeitura(Base):
+    """Última página e zoom por documento (P1)."""
+
+    __tablename__ = "estado_leitura"
+
+    documento_id: Mapped[str] = mapped_column(ForeignKey("documento.id", ondelete="CASCADE"), primary_key=True)
+    pagina: Mapped[int] = mapped_column(Integer, default=1)
+    zoom: Mapped[str] = mapped_column(String(20), default="largura")
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)

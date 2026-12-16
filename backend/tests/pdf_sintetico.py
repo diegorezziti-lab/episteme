@@ -14,8 +14,18 @@ def _escapar(texto: str) -> bytes:
     return b.replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)")
 
 
-def gerar_pdf(paginas: list[list[str]], titulo_info: str | None = None) -> bytes:
-    """``paginas``: lista de páginas; cada página é uma lista de linhas de texto."""
+def gerar_pdf(
+    paginas: list[list[str]],
+    titulo_info: str | None = None,
+    autor_info: str | None = None,
+    rotulos: str | None = None,
+    sumario: list[tuple[str, int]] | None = None,
+) -> bytes:
+    """``paginas``: lista de páginas; cada página é uma lista de linhas de texto.
+
+    ``rotulos``: corpo de um dicionário /PageLabels (ex.: ``"/Nums [0 << /S /r >> 2 << /S /D >>]"``).
+    ``sumario``: marcadores (título, índice da página começando em 0).
+    """
     objetos: list[bytes] = []
 
     def add(conteudo: bytes) -> int:
@@ -38,14 +48,36 @@ def gerar_pdf(paginas: list[list[str]], titulo_info: str | None = None) -> bytes
             b"/Resources << /Font << /F1 %d 0 R >> >> /Contents %d 0 R >>" % (fonte, conteudo)
         )
         filhos.append(pagina)
-    objetos[catalogo - 1] = b"<< /Type /Catalog /Pages 2 0 R >>"
+    extra_cat = b""
+    if rotulos:
+        extra_cat += b" /PageLabels << " + rotulos.encode("ascii") + b" >>"
+    if sumario:
+        raiz_sum = add(b"")
+        itens = [add(b"") for _ in sumario]
+        for k, (tit, idx) in enumerate(sumario):
+            d = b"<< /Title (" + _escapar(tit) + b") /Parent %d 0 R /Dest [%d 0 R /Fit]" % (raiz_sum, filhos[idx])
+            if k > 0:
+                d += b" /Prev %d 0 R" % itens[k - 1]
+            if k < len(itens) - 1:
+                d += b" /Next %d 0 R" % itens[k + 1]
+            objetos[itens[k] - 1] = d + b" >>"
+        objetos[raiz_sum - 1] = b"<< /Type /Outlines /First %d 0 R /Last %d 0 R /Count %d >>" % (
+            itens[0], itens[-1], len(itens)
+        )
+        extra_cat += b" /Outlines %d 0 R" % raiz_sum
+    objetos[catalogo - 1] = b"<< /Type /Catalog /Pages 2 0 R" + extra_cat + b" >>"
     objetos[paginas_obj - 1] = b"<< /Type /Pages /Kids [%s] /Count %d >>" % (
         b" ".join(b"%d 0 R" % f for f in filhos),
         len(filhos),
     )
     info = None
-    if titulo_info:
-        info = add(b"<< /Title (" + _escapar(titulo_info) + b") >>")
+    if titulo_info or autor_info:
+        corpo = b""
+        if titulo_info:
+            corpo += b" /Title (" + _escapar(titulo_info) + b")"
+        if autor_info:
+            corpo += b" /Author (" + _escapar(autor_info) + b")"
+        info = add(b"<<" + corpo + b" >>")
 
     saida = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
     offsets = []

@@ -32,6 +32,7 @@ class ProjetoEntrada(BaseModel):
     titulo: str = Field(min_length=1, max_length=300)
     tipo: str = "livre"
     descricao: str | None = Field(default=None, max_length=20000)
+    nome_curto: str | None = Field(default=None, max_length=40)
 
     @field_validator("titulo")
     @classmethod
@@ -40,6 +41,8 @@ class ProjetoEntrada(BaseModel):
         if not v:
             raise ValueError("O título não pode ficar vazio.")
         return v
+
+    _curto = field_validator("nome_curto")(classmethod(lambda cls, v: _texto_opcional(v)))
 
     @field_validator("tipo")
     @classmethod
@@ -60,6 +63,7 @@ class ProjetoSaida(Saida):
     titulo: str
     tipo: str
     descricao: str | None
+    nome_curto: str | None = None
     arquivado: bool
     criado_em: datetime
     atualizado_em: datetime
@@ -142,6 +146,12 @@ class DocumentoSaida(Saida):
     num_paginas: int | None
     metadados: MetadadosSaida
     projetos: list[str] = []
+    colecoes: list[str] = []
+    etiquetas: list[str] = []
+    indexacao: dict | None = None
+    campos_faltantes: list[str] = []
+    sugestoes_pendentes: int = 0
+    possiveis_duplicatas: list[str] = []
 
 
 class ResultadoImportacaoSaida(BaseModel):
@@ -173,3 +183,101 @@ class RestauracaoEntrada(BaseModel):
 
 class AtivacaoEntrada(BaseModel):
     pasta: str = Field(min_length=1, max_length=1000)
+
+
+# ---------------- Incremento B ----------------
+CORES_ETIQUETA = ("bronze", "azul", "verde", "vermelho", "roxo", "cinza")
+
+
+class NomeEntrada(BaseModel):
+    nome: str = Field(min_length=1, max_length=120)
+
+    @field_validator("nome")
+    @classmethod
+    def _nome(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if not v:
+            raise ValueError("O nome não pode ficar vazio.")
+        return v
+
+
+class EtiquetaEntrada(NomeEntrada):
+    nome: str = Field(min_length=1, max_length=60)
+    cor: str = "bronze"
+
+    @field_validator("cor")
+    @classmethod
+    def _cor(cls, v):
+        if v not in CORES_ETIQUETA:
+            raise ValueError("Cor inválida.")
+        return v
+
+
+class DecisaoSugestao(BaseModel):
+    aceitar: bool
+    substituir: bool = False
+
+
+class DestaqueEntrada(BaseModel):
+    projeto_id: str | None = None
+    pagina: int = Field(ge=1)
+    cor: str = "amarelo"
+    trecho: str = Field(min_length=1, max_length=20000)
+    retangulos: list[list[float]] = Field(min_length=1, max_length=500)
+
+    @field_validator("retangulos")
+    @classmethod
+    def _rets(cls, v):
+        for r in v:
+            if len(r) != 4 or any(not (-0.01 <= x <= 1.01) for x in r):
+                raise ValueError("Retângulos devem ter 4 valores normalizados entre 0 e 1.")
+        return v
+
+
+class DestaqueAtualizacao(BaseModel):
+    cor: str
+
+
+class AnotacaoEntrada(BaseModel):
+    projeto_id: str | None = None
+    pagina: int | None = Field(default=None, ge=1)
+    destaque_id: str | None = None
+    texto: str = Field(min_length=1, max_length=100_000)
+
+    @field_validator("texto")
+    @classmethod
+    def _texto(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("A anotação não pode ficar vazia.")
+        return v
+
+
+class AnotacaoAtualizacao(BaseModel):
+    texto: str = Field(min_length=1, max_length=100_000)
+
+
+class EstadoLeituraEntrada(BaseModel):
+    pagina: int = Field(ge=1)
+    zoom: str = Field(max_length=20)
+
+    @field_validator("zoom")
+    @classmethod
+    def _zoom(cls, v):
+        if v in ("largura", "pagina"):
+            return v
+        try:
+            z = float(v)
+        except ValueError as exc:
+            raise ValueError("Zoom inválido.") from exc
+        if not 0.25 <= z <= 5:
+            raise ValueError("Zoom fora do intervalo.")
+        return v
+
+
+class BuscaEntrada(BaseModel):
+    consulta: str = Field(min_length=1, max_length=500)
+    escopo: str = "biblioteca"  # biblioteca | projeto | documentos
+    projeto_id: str | None = None
+    documentos: list[str] | None = Field(default=None, max_length=200)
+    deslocamento: int = Field(default=0, ge=0)
+    limite: int = Field(default=50, ge=1, le=200)

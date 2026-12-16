@@ -61,8 +61,24 @@ def _contagens(conn: sqlite3.Connection) -> dict[str, int]:
         "arquivos_originais": "arquivo_original",
         "vinculos_projeto_documento": "projeto_documento",
         "versoes_de_metadados": "metadado_documento",
+        # revisão 0002 (só contadas se existirem: backups da 0.1.0 não as têm)
+        "paginas_indexadas": "pagina",
+        "sugestoes_de_metadados": "metadado_sugerido",
+        "colecoes": "colecao",
+        "etiquetas": "etiqueta",
+        "destaques": "destaque",
+        "anotacoes": "anotacao",
     }
-    return {k: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for k, t in tabelas.items()}
+    existentes = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    return {
+        k: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for k, t in tabelas.items() if t in existentes
+    }
+
+
+def _contagens_conferem(no_manifesto: dict | None, restauradas: dict) -> bool:
+    if not isinstance(no_manifesto, dict) or not no_manifesto:
+        return False
+    return all(restauradas.get(k) == v for k, v in no_manifesto.items())
 
 
 def criar_backup(cfg: Configuracao, destino_pasta: Path | None = None) -> Path:
@@ -275,7 +291,9 @@ def restaurar_backup(caminho_zip: Path, destino: Path) -> dict:
             "arquivos_verificados": len(esperados),
             "contagens_no_manifesto": manifesto.get("contagens"),
             "contagens_restauradas": contagens,
-            "contagens_conferem": manifesto.get("contagens") == contagens,
+            # Compara só as contagens registradas no manifesto: um backup da 0.1.0 não tem as
+            # tabelas da 0.2.0, que passam a existir (vazias) após a migração da restauração.
+            "contagens_conferem": _contagens_conferem(manifesto.get("contagens"), contagens),
             "integridade": "ok",
         }
     except BaseException:

@@ -28,7 +28,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from episteme.config import TAMANHO_MAXIMO_PDF, Configuracao
-from episteme.modelos import ArquivoOriginal, Documento, Projeto, ProjetoDocumento
+from episteme.modelos import ArquivoOriginal, Documento, Indexacao, Projeto, ProjetoDocumento
 from episteme.servicos import auditoria
 from episteme.servicos.erros import ErroEpisteme, NaoEncontrado
 
@@ -100,6 +100,13 @@ def _gravar_temporario(cfg: Configuracao, fluxo: BinaryIO) -> tuple[Path, str, i
 
 
 def _contar_paginas(caminho: Path) -> int:
+    from episteme.servicos.extracao import TRAVA_PDFIUM  # noqa: PLC0415
+
+    with TRAVA_PDFIUM:
+        return _contar_paginas_sem_trava(caminho)
+
+
+def _contar_paginas_sem_trava(caminho: Path) -> int:
     try:
         pdf = pdfium.PdfDocument(str(caminho))
     except pdfium.PdfiumError as exc:
@@ -181,6 +188,7 @@ def importar_pdf(
                 sessao.add(arquivo)
                 sessao.add(doc)
                 sessao.flush()
+                sessao.add(Indexacao(documento_id=doc.id, arquivo_sha256=sha, estado="pendente", total_paginas=paginas))
                 _vincular(sessao, projeto_id, doc.id)
                 auditoria.registrar(sessao, "documento_importado", "documento", doc.id, f"{paginas} páginas")
                 sessao.commit()

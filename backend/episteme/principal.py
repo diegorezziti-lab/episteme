@@ -64,13 +64,46 @@ def _url_entrada(porta: int, token: str) -> str:
     return f"http://{HOST}:{porta}/entrar?t={token}"
 
 
+def preparar(cfg: Configuracao) -> dict:
+    """Etapas anteriores ao serviço: backup automático se houver migração, migração e limpeza.
+
+    Devolve um resumo (usado nos testes e no log). Separado de ``iniciar`` para ser testável.
+    """
+    from episteme.banco import criar_engine, migrar, precisa_migrar, revisao_atual
+    from episteme.servicos.armazenamento import limpar_orfaos
+    from episteme.servicos.backup import criar_backup
+
+    resumo: dict = {"backup_automatico": None, "revisao_anterior": None, "orfaos_removidos": 0}
+    if cfg.banco.exists():
+        engine = criar_engine(cfg.banco)
+        try:
+            resumo["revisao_anterior"] = revisao_atual(engine)
+            pendente = precisa_migrar(engine, cfg.banco) and resumo["revisao_anterior"] is not None
+        finally:
+            engine.dispose()
+        if pendente:
+            print("Atualizando o banco de dados; criando backup de segurança antes…")
+            caminho = criar_backup(cfg)
+            resumo["backup_automatico"] = caminho.name
+            log.info("backup automático antes de migração: %s", caminho.name)
+    migrar(cfg.banco)
+
+    engine = criar_engine(cfg.banco)
+    try:
+        resumo["orfaos_removidos"] = limpar_orfaos(cfg, engine)
+    finally:
+        engine.dispose()
+    if resumo["orfaos_removidos"]:
+        log.info("originais sem registro removidos na inicialização: %s", resumo["orfaos_removidos"])
+    return resumo
+
+
 def iniciar(cfg: Configuracao, abrir_navegador: bool = True) -> int:
     import uvicorn
 
     from episteme.aplicacao import criar_app
-    from episteme.banco import criar_engine, fts5_disponivel, migrar, precisa_migrar, revisao_atual
+    from episteme.banco import fts5_disponivel
     from episteme.seguranca import gerar_token
-    from episteme.servicos.backup import criar_backup
 
     cfg.garantir_pastas()
     _configurar_log(cfg)
@@ -86,29 +119,11 @@ def iniciar(cfg: Configuracao, abrir_navegador: bool = True) -> int:
         return 2
 
     if not fts5_disponivel():
-        log.warning("SQLite sem FTS5: a busca textual (Incremento B) não funcionará nesta instalação.")
+        print("ERRO: o SQLite deste Python não oferece FTS5, necessário à busca textual. "
+              "Nenhuma alteração foi feita nos dados. Reinstale o Python 3.14 indicado no README.")
+        return 3
 
-    if cfg.banco.exists():
-        engine = criar_engine(cfg.banco)
-        try:
-            pendente = precisa_migrar(engine, cfg.banco) and revisao_atual(engine) is not None
-        finally:
-            engine.dispose()
-        if pendente:
-            print("Atualizando o banco de dados; criando backup de segurança antes…")
-            caminho = criar_backup(cfg)
-            log.info("backup automático antes de migração: %s", caminho.name)
-    migrar(cfg.banco)
-
-    from episteme.servicos.armazenamento import limpar_orfaos
-
-    engine_limpeza = criar_engine(cfg.banco)
-    try:
-        orfaos = limpar_orfaos(cfg, engine_limpeza)
-    finally:
-        engine_limpeza.dispose()
-    if orfaos:
-        log.info("originais sem registro removidos na inicialização: %s", orfaos)
+    preparar(cfg)
 
     token = gerar_token()
     servidor: uvicorn.Server | None = None

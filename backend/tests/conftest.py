@@ -51,6 +51,7 @@ def _cliente(cfg, estado) -> TestClient:
         TOKEN,
         encerrar=lambda: setattr(estado, "encerrado", True),
         abrir_externo=lambda p: estado.abertos.append(p),
+        indexacao_automatica=False,  # os testes processam a fila de forma síncrona (indexar())
     )
     c = TestClient(app, base_url=BASE)
     c.cookies.set("episteme_sessao", TOKEN)
@@ -100,3 +101,8 @@ def importar(cliente, nome: str, conteudo: bytes, projeto_id: str | None = None)
     )
     assert r.status_code == 200, r.text
     return r.json()["resultados"][0]
+
+
+def indexar(cliente) -> int:
+    """Processa a fila de indexação na thread do teste (determinístico)."""
+    return cliente.app.state.indexador.processar_pendentes()

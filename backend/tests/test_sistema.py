@@ -3,16 +3,17 @@
 import json
 import sqlite3
 
+from episteme import __version__
 from episteme.banco import criar_engine, fts5_disponivel, migrar, precisa_migrar, revisao_atual
 from episteme.config import carregar, parece_pasta_sincronizada
 
 
 def test_estado_informa_ia_indisponivel_de_forma_explicita(cliente):
     e = cliente.get("/api/sistema/estado").json()
-    assert e["versao"] == "0.1.0"
+    assert e["versao"] == __version__
     assert e["ia"]["disponivel"] is False
     assert "Incremento C" in e["ia"]["motivo"]
-    assert e["revisao_esquema"] == "0001"
+    assert e["revisao_esquema"] == "0002"
 
 
 def test_fts5_disponivel():
@@ -54,7 +55,7 @@ def test_migracao_em_banco_novo_e_idempotente(tmp_path):
     migrar(banco)
     eng = criar_engine(banco)
     try:
-        assert revisao_atual(eng) == "0001"
+        assert revisao_atual(eng) == "0002"
         assert not precisa_migrar(eng, banco)
     finally:
         eng.dispose()
@@ -100,4 +101,4 @@ def test_cli_diagnostico(raiz, capsys):
 
     assert main(["diagnostico"]) == 0
     saida = json.loads(capsys.readouterr().out)
-    assert saida["versao_episteme"] == "0.1.0"
+    assert saida["versao_episteme"] == __version__

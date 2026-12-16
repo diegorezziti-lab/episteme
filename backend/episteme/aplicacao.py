@@ -1,4 +1,4 @@
-"""Criação da aplicação FastAPI e rotas da API do Incremento A."""
+"""Criação da aplicação FastAPI e rotas da API (Incremento A; as do Incremento B ficam em api/rotas_b.py)."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import uuid
 import subprocess
 import sys
 from collections.abc import Callable, Iterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -20,6 +21,8 @@ from sqlalchemy.orm import Session
 
 from episteme import __version__
 from episteme.api import esquemas as E
+from episteme.api import rotas_b
+from episteme.api.listagem import documentos_saida, filtrar_ordenar
 from episteme.banco import criar_engine, fabrica_sessoes, fts5_disponivel, revisao_atual
 from episteme.config import Configuracao, parece_pasta_sincronizada
 from episteme.modelos import (
@@ -27,13 +30,16 @@ from episteme.modelos import (
     TIPOS_DOCUMENTO,
     TIPOS_PROJETO,
     Documento,
+    ColecaoDocumento,
+    EtiquetaDocumento,
     MetadadoDocumento,
     NotaProjeto,
     Projeto,
     ProjetoDocumento,
 )
 from episteme.seguranca import COOKIE, MiddlewareSeguranca
-from episteme.servicos import armazenamento, auditoria, backup
+from episteme.servicos import armazenamento, auditoria, backup, sugestoes
+from episteme.servicos.indexador import Indexador
 from episteme.servicos.erros import ConfirmacaoNecessaria, ErroEpisteme, NaoEncontrado
 
 log = logging.getLogger("episteme")
@@ -56,11 +62,25 @@ def criar_app(
     token: str,
     encerrar: Callable[[], None] | None = None,
     abrir_externo: Callable[[Path], None] = abrir_no_sistema,
+    indexacao_automatica: bool = True,
 ) -> FastAPI:
     engine = criar_engine(cfg.banco)
     Sessoes = fabrica_sessoes(engine)
+    indexador = Indexador(cfg, engine, ao_concluir=lambda s, did: sugestoes.gerar(s, cfg, did))
 
-    app = FastAPI(title="Episteme", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
+    @asynccontextmanager
+    async def ciclo(_app: FastAPI):
+        if indexacao_automatica:
+            indexador.iniciar()
+        try:
+            yield
+        finally:
+            indexador.parar()
+
+    app = FastAPI(
+        title="Episteme", version=__version__, docs_url=None, redoc_url=None, openapi_url=None, lifespan=ciclo
+    )
+    app.state.indexador = indexador
     app.state.cfg = cfg
     app.state.engine = engine
     app.state.encerrar = encerrar
@@ -115,7 +135,7 @@ def criar_app(
             "tema": cfg.tema,
             "ultimo_backup": _ultimo_backup(),
             "reinicio_necessario": app.state.reinicio_necessario,
-            "ia": {"disponivel": False, "motivo": "A IA local não faz parte da versão 0.1.0 (prevista no Incremento C)."},
+            "ia": {"disponivel": False, "motivo": "A IA local não faz parte desta versão (prevista no Incremento C)."},
             "tipos_projeto": list(TIPOS_PROJETO),
             "tipos_documento": list(TIPOS_DOCUMENTO),
             "encerramento_disponivel": encerrar is not None,
@@ -215,7 +235,7 @@ def criar_app(
 
     @app.post("/api/projetos", status_code=201)
     def criar_projeto(dados: E.ProjetoEntrada, s: Session = Depends(sessao)):
-        p = Projeto(titulo=dados.titulo, tipo=dados.tipo, descricao=dados.descricao)
+        p = Projeto(titulo=dados.titulo, tipo=dados.tipo, descricao=dados.descricao, nome_curto=dados.nome_curto)
         s.add(p)
         s.flush()
         auditoria.registrar(s, "projeto_criado", "projeto", p.id)
@@ -230,6 +250,7 @@ def criar_app(
     def atualizar_projeto(pid: str, dados: E.ProjetoAtualizacao, s: Session = Depends(sessao)):
         p = _projeto(s, pid)
         p.titulo, p.tipo, p.descricao, p.arquivado = dados.titulo, dados.tipo, dados.descricao, dados.arquivado
+        p.nome_curto = dados.nome_curto
         auditoria.registrar(s, "projeto_atualizado", "projeto", p.id)
         s.commit()
         return _projeto_saida(s, p)
@@ -301,32 +322,36 @@ def criar_app(
         ).scalar_one_or_none()
 
     def _documento_saida(s: Session, d: Documento) -> E.DocumentoSaida:
-        m = _metadados_atuais(s, d.id)
-        meta = E.MetadadosSaida.model_validate(m) if m else E.MetadadosSaida()
-        projetos = s.execute(
-            select(ProjetoDocumento.projeto_id).where(ProjetoDocumento.documento_id == d.id)
-        ).scalars().all()
-        a = d.arquivo
-        return E.DocumentoSaida(
-            id=d.id,
-            criado_em=d.criado_em,
-            nome_original=a.nome_original if a else None,
-            sha256=a.sha256 if a else None,
-            tamanho=a.tamanho if a else None,
-            num_paginas=a.num_paginas if a else None,
-            metadados=meta,
-            projetos=list(projetos),
-        )
+        return documentos_saida(s, [d])[0]
 
     @app.get("/api/documentos")
-    def listar_documentos(projeto_id: str | None = None, s: Session = Depends(sessao)):
+    def listar_documentos(
+        projeto_id: str | None = None,
+        colecao_id: str | None = None,
+        etiqueta_id: str | None = None,
+        autor: str | None = None,
+        ano: str | None = None,
+        tipo: str | None = None,
+        incompletos: bool = False,
+        ordem: str = "recentes",
+        s: Session = Depends(sessao),
+    ):
         q = select(Documento).order_by(Documento.criado_em.desc())
         if projeto_id:
             _projeto(s, projeto_id)
             q = q.join(ProjetoDocumento, ProjetoDocumento.documento_id == Documento.id).where(
                 ProjetoDocumento.projeto_id == projeto_id
             )
-        return [_documento_saida(s, d) for d in s.execute(q).scalars()]
+        if colecao_id:
+            q = q.join(ColecaoDocumento, ColecaoDocumento.documento_id == Documento.id).where(
+                ColecaoDocumento.colecao_id == colecao_id
+            )
+        if etiqueta_id:
+            q = q.join(EtiquetaDocumento, EtiquetaDocumento.documento_id == Documento.id).where(
+                EtiquetaDocumento.etiqueta_id == etiqueta_id
+            )
+        itens = documentos_saida(s, list(s.execute(q).scalars()))
+        return filtrar_ordenar(itens, autor=autor, ano=ano, tipo=tipo, incompletos=incompletos, ordem=ordem)
 
     @app.post("/api/documentos/importar")
     def importar(
@@ -353,6 +378,7 @@ def criar_app(
                     armazenamento.nome_seguro(arq.filename), "erro", mensagem="Falha inesperada; nada foi gravado."
                 )
             resultados.append(E.ResultadoImportacaoSaida(**r.__dict__))
+        indexador.notificar()
         return {"resultados": resultados}
 
     @app.get("/api/documentos/{did}")
@@ -406,6 +432,8 @@ def criar_app(
     @app.delete("/api/documentos/{did}")
     def excluir_documento(did: str, confirmar: bool = False, s: Session = Depends(sessao)):
         armazenamento.excluir_documento(cfg, s, did, confirmar)
+        if indexador.atual == did:
+            indexador.cancelar(did)
         return {"excluido": did}
 
     # ---------- Vínculos projeto-documento ----------
@@ -472,6 +500,8 @@ def criar_app(
         app.state.reinicio_necessario = True
         auditoria_simples("pasta_restaurada_ativada")
         return {"pasta_dados_proxima_execucao": str(pasta), "reinicio_necessario": True}
+
+    rotas_b.registrar(app, cfg, sessao, indexador)
 
     # ---------- Interface ----------
     if PASTA_INTERFACE.exists():
