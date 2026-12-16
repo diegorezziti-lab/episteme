@@ -1,0 +1,12 @@
+# Arquitetura — proposta para avaliação do Claude
+Hardware alvo observado: Windows, Ryzen 7 5800H (8c/16t), RAM DDR4 16 GB (6,2 GB disponível no print), GTX 1650 4 GB VRAM dedicada, SSD NVMe 464 GB com 350 GB livres. Radeon integrada adicional. Não exigir upgrade. VRAM compartilhada não equivale a dedicada.
+
+Proposta simples: monólito modular local; interface React/TypeScript, backend Python/FastAPI, SQLite + FTS5, arquivos originais em diretório gerenciado, PDF.js, extração PDF por biblioteca licenciada adequadamente, python-docx, Tesseract opcional, Ollama ou llama.cpp. Busca semântica local somente quando útil e testada; índice em disco. Modelo inicial candidato compacto 3–4B quantizado (ex. Qwen3 4B), não obrigatório; validar português/inglês, citações, latência e RAM. Não depender de múltiplos agentes ou modelos simultâneos. Escolhas e versões definitivas cabem à engenharia, justificadas.
+
+Módulos: domínio projetos/documentos/evidências; persistência; importação/indexação; recuperação; adaptador IA local; verificações determinísticas; UI; exportação. Separar descoberta externa do motor de IA. Sem microserviços, contêiner obrigatório, servidor externo ou treinamento próprio no MVP.
+
+Dados: Project, Document, DocumentVersion, Metadata, Page/Segment, ProjectDocument, Collection/Tag, Annotation, Evidence, Claim, ClaimEvidence (supports/contradicts/contextualizes), Validation, Note/Fichamento, Matrix/Cell, QueryRun, Decision, AuditEvent. IDs estáveis, relações e migrações; hash do original; página PDF física separada da editorial; versionar evidência e metadados; não duplicar originais. Exclusão com integridade referencial. Esquema final a propor.
+
+Recursos: uma tarefa pesada por vez; carregar/descarregar IA sob demanda; limitar contexto e lotes, recuperar trechos em vez de livros integrais; monitorar RAM/VRAM e falhar de forma limpa, com cancelamento. Biblioteca funciona sem IA. Cache local com invalidação por versão/corpus. Priorizar busca textual determinística; medir se embeddings melhoram recuperação antes de complicar. Progresso real quando mensurável. Sem prometer desempenho não medido.
+
+Distribuição: instruções reproduzíveis para Windows, instalação e inicialização simples, dependências fixadas, migrações, logs de diagnóstico sem conteúdo sensível, backup/restore. Testar backend e interface. O Claude deve comparar alternativas e apontar licenças, riscos e lacunas antes de implementar.

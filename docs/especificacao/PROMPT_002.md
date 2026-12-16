@@ -1,0 +1,12 @@
+# EPISTEME — PROMPT 002
+Aprovação da arquitetura e implementação do Incremento A (16/12/2026, Product Owner).
+
+1. Decisões aprovadas: repositório Git privado (somente código, documentação e materiais de teste públicos ou sintéticos); monólito modular local com React, TypeScript, Python, FastAPI, SQLite, SQLAlchemy e Alembic; pypdfium2, condicionado à qualidade da extração nos testes posteriores; Ollama como IA local padrão, com possível troca futura por llama.cpp, sem nuvem e somente no Incremento C; armazenamento em %LOCALAPPDATA%\Episteme, fora do OneDrive, alterável; criptografia própria adiada até antes do uso de dados sensíveis; corpus e gabarito preparados pela engenharia e revisados antes da validação do Incremento C.
+2. Ajustes ao Incremento A: importação individual e múltipla de PDF, visualização básica, navegação entre páginas, zoom e abertura do original em aplicativo externo (sem destaques, OCR, indexação ou anotações); temas claro e escuro desde o início, com tokens centralizados e respeito integral ao DESIGN_SYSTEM; scripts de desenvolvimento, instalação e testes, atalho na área de trabalho que inicia o servidor e abre o navegador, e procedimento simples e documentado de encerramento; módulos futuros discretos no menu, identificados como planejados, sem telas fictícias.
+3. Diretrizes: preferir versões estáveis e compatíveis; reconferir versões, licenças e compatibilidade com Windows; registrar as versões instaladas; sem Docker, microsserviços, serviços externos ou nuvem; funcionar no hardware atual (Ryzen 7 5800H, 16 GB, GTX 1650 4 GB, SSD NVMe).
+4. Integridade científica: preservar a distinção entre existência bibliográfica, localização documental, correspondência literal, sustentação semântica, adequação contextual, qualidade metodológica e aprovação humana. A correspondência literal não implica aprovação semântica ou científica. A distinção deve permanecer prevista na arquitetura.
+5. Escopo autorizado: exclusivamente o Incremento A com estes ajustes; não iniciar B, C ou D; nenhum modelo de IA.
+6. Entrega obrigatória: código-fonte, v0.1.0, ZIP, instruções Windows, scripts, CHANGELOG, BACKLOG, DECISIONS, relatório de testes (Linux × Windows), limitações, checklist de aceitação, capturas de tela, procedimento de backup e restauração.
+7. Filosofia: o ótimo é inimigo do bom.
+
+(Resumo fiel do texto enviado pelo Product Owner na conversa do projeto; o texto integral está registrado no histórico da conversa.)

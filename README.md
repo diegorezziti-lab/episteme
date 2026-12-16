@@ -1,0 +1,95 @@
+# Episteme
+
+Estação de trabalho científica pessoal e local, usada pelo navegador do Windows e escrita em português brasileiro.
+
+**Versão atual: 0.1.0 (Incremento A, Fundação).** Esta versão inclui projetos com notas, a biblioteca central de PDFs com originais preservados por SHA-256, metadados manuais versionados, um visualizador básico de PDF e o backup e a restauração verificados.
+Ela **não** inclui inteligência artificial, extração de texto, busca no conteúdo, OCR, destaques nem anotações. Essas funções estão planejadas para os incrementos B a D (veja [BACKLOG.md](BACKLOG.md)).
+
+Os dados ficam no seu computador. Nenhum documento é enviado à internet: o serviço escuta somente em `127.0.0.1`.
+
+---
+
+## Instalação no Windows (uma vez)
+
+Requisitos: Windows 10 ou 11 de 64 bits e cerca de 500 MB livres. Não é preciso ter privilégio de administrador nem trocar o hardware.
+
+1. **Instale o `uv`**, o gerenciador que baixa o Python e as bibliotecas. Abra o PowerShell e execute **um** destes comandos:
+   ```powershell
+   winget install --id=astral-sh.uv -e
+   ```
+   ou
+   ```powershell
+   powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+   ```
+   Depois, feche e abra o PowerShell de novo.
+2. **Extraia o pacote** `Episteme-v0.1.0.zip` em uma pasta local, como `C:\Programas\Episteme`. Não use uma pasta do OneDrive.
+3. **Execute** `scripts\instalar.cmd` com um duplo clique. O script:
+   - baixa o Python 3.14 e as bibliotecas com as versões fixadas em `backend/uv.lock`;
+   - registra as versões instaladas em `versoes-instaladas.txt`;
+   - cria o atalho **Episteme** na área de trabalho.
+
+O pacote ZIP já traz a interface compilada, então o Node.js **não** é necessário. O Node só é exigido para quem instalar a partir do repositório Git (veja "Desenvolvimento").
+
+## Uso
+
+- **Abrir:** use o atalho **Episteme** na área de trabalho. Uma janela do PowerShell abre minimizada (é o serviço local) e o navegador padrão abre o Episteme automaticamente.
+- **Encerrar**, de qualquer um destes jeitos:
+  - clique em **Encerrar** no canto superior direito da interface;
+  - execute `scripts\encerrar.cmd`;
+  - feche a janela minimizada "Episteme — serviço local".
+- **Abrir de novo com o serviço já rodando:** use o atalho outra vez. Ele detecta a instância em execução e apenas abre o navegador.
+
+### Onde ficam os dados
+
+`%LOCALAPPDATA%\Episteme\dados\`, que normalmente é `C:\Users\<você>\AppData\Local\Episteme\dados\`. Lá ficam:
+
+| Pasta ou arquivo | Conteúdo |
+|---|---|
+| `episteme.db` | banco SQLite (projetos, notas, metadados, vínculos) |
+| `originais\` | cópias somente leitura dos PDFs importados, nomeadas pelo SHA-256 |
+| `backups\` | arquivos `episteme-backup-AAAAMMDD-HHMMSS.zip` |
+| `logs\` | diagnóstico sem conteúdo de documentos |
+
+A pasta pode ser alterada em **Configurações → Pasta de dados**. A mudança vale na próxima inicialização, e os dados não são movidos automaticamente: para levá-los, use backup e restauração.
+
+### Backup
+
+Use **Configurações → Backup e restauração**. O procedimento completo está em [docs/BACKUP_E_RESTAURACAO.md](docs/BACKUP_E_RESTAURACAO.md).
+
+## Testes no Windows
+
+Execute `scripts\testar.cmd`. O script instala as dependências de teste (pytest e Playwright para Python), roda os testes de backend e o teste de ponta a ponta no Microsoft Edge que já vem no Windows, e grava `relatorio-testes-windows.txt` na pasta do programa.
+
+## Documentação
+
+| Documento | Conteúdo |
+|---|---|
+| [CHANGELOG.md](CHANGELOG.md) | alterações por versão |
+| [BACKLOG.md](BACKLOG.md) | o que falta, por incremento |
+| [DECISIONS.md](DECISIONS.md) | decisões do Product Owner e da engenharia |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | arquitetura técnica implementada |
+| [docs/RELATORIO_v0.1.0.md](docs/RELATORIO_v0.1.0.md) | relatório de entrega: testes, critérios, limitações |
+| [docs/BACKUP_E_RESTAURACAO.md](docs/BACKUP_E_RESTAURACAO.md) | procedimento de backup e restauração |
+| [docs/LICENCAS.md](docs/LICENCAS.md) | licenças das dependências |
+| [docs/CONTRASTE.md](docs/CONTRASTE.md) | verificação de contraste das cores |
+| [docs/especificacao/](docs/especificacao/) | pacote de especificações aprovado (baseline 15/12/2026) |
+
+## Desenvolvimento
+
+```bash
+# backend
+cd backend
+uv sync                        # inclui dependências de teste
+uv run pytest                  # testes de backend
+uv run pytest -m e2e           # ponta a ponta (Chrome/Edge instalado)
+uv run episteme iniciar        # serviço em http://127.0.0.1:8765
+
+# interface (Node.js 22.13 ou mais recente)
+cd frontend
+npm ci
+npm run build                  # gera backend/episteme/static/interface
+```
+
+Para gerar o pacote de distribuição, execute `scripts/empacotar.sh`, que produz `dist/Episteme-v0.1.0.zip`.
+
+Somente dados públicos ou sintéticos devem ser usados nesta fase. Não coloque documentos institucionais restritos, dados de participantes ou credenciais no repositório.
