@@ -2,10 +2,34 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões seguem SemVer.
 
-## [Não lançado]
+## [0.2.0] — 16/12/2026 — Incremento B (Biblioteca científica)
 
-### Documentação
-- Resultado dos testes no Windows do pesquisador (54 + 2 aprovados) e instruções para o Controle de Aplicativo Inteligente (desbloquear o ZIP) e para o winget (`--source winget`).
+### Estabilização da fundação
+- TEC-001: importações simultâneas do mesmo arquivo não apagam mais o original já registrado (reproduzido em 3 de 3 execuções na v0.1.0; corrigido com serialização do registro e tratamento de conflito).
+- TEC-002: falha na remoção física após excluir um documento não gera mais erro; o arquivo órfão é removido na inicialização seguinte (somente arquivos `originais/xx/<sha256>.pdf` sem registro).
+- TEC-003: a restauração valida todos os caminhos do manifesto e do banco; o servidor deriva o caminho do original apenas do SHA-256.
+- TEC-004: backups simultâneos não colidem em arquivos temporários nem no nome final.
+- Detalhes e testes de reprodução em `docs/ESTABILIZACAO_TEC.md`.
+
+### Adicionado
+- Revisão de esquema `0002` (migração automática com backup prévio): páginas extraídas, índice FTS5, fila de indexação, sugestões de metadados, coleções, etiquetas, destaques, anotações, estado de leitura e nome curto de projeto.
+- Extração de texto por página (pypdfium2) vinculada a documento, SHA-256 do arquivo, página física e rótulo editorial declarado no PDF; páginas sem camada de texto e com extração duvidosa são marcadas; nada é inventado.
+- Indexação em segundo plano, uma página por vez, gravada em lotes de 20 páginas; progresso real no rodapé e na biblioteca; interromper e retomar sem perder o que já foi extraído; retomada automática após fechar o programa no meio; reindexação por documento.
+- Busca no texto (SQLite FTS5) na biblioteca inteira, no projeto ativo ou em documentos selecionados; frases exatas, E/OU/NÃO, prefixo; sem distinção de acentos e maiúsculas; trechos com termos realçados; link que abre o documento na página do resultado; aviso dos documentos ainda não pesquisáveis e das páginas sem texto.
+- Sugestões de metadados (título e autores das propriedades do PDF; DOI, ISBN com dígito verificador, ano junto a © e idioma estimado a partir do texto), sempre com a origem; aceitar cria nova versão; nunca substitui valor aprovado sem confirmação; nenhuma consulta externa.
+- Coleções e etiquetas (um documento em várias, sem cópia de arquivo); filtros por coleção, etiqueta, autor, ano, tipo e metadados incompletos; ordenação por data, título, autor e ano.
+- Possíveis duplicatas por DOI ou ISBN aprovados, apenas sinalizadas.
+- Visualizador: ajustar à largura e à página inteira, zoom, ir para página, seleção e cópia de texto (camada de texto do PDF.js), busca no documento com navegação entre ocorrências (F3/Shift+F3), sumário do PDF, destaques em quatro cores vinculados à posição e ao trecho, anotações por documento, página e projeto, painel lateral recolhível, última página e zoom lembrados por documento.
+- Configurações → Manutenção: verificação de originais ausentes, com tamanho divergente ou com SHA-256 divergente.
+- `episteme iniciar` passa a exigir FTS5 e falha sem alterar dados se ele não existir.
+
+### Alterado
+- Seletor de projeto mostra o nome curto (ou o título abreviado, com o título completo na dica).
+- Biblioteca mais densa; ação Excluir em vermelho e com ícone próprio; detalhes técnicos (SHA-256, extrator) recolhidos no painel do documento.
+- A restauração compara apenas as contagens registradas no manifesto, para que backups da 0.1.0 continuem verificáveis após a migração.
+
+### Testes
+- 112 testes de backend (54 anteriores + 8 de estabilização + 50 do Incremento B) e 3 de ponta a ponta em navegador real (2 anteriores + 1 do Incremento B).
 
 ## [0.1.0] — 16/12/2026 — Incremento A (Fundação)
 

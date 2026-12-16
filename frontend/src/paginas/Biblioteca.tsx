@@ -80,11 +80,18 @@ export function Biblioteca({ selecionado, aoSelecionar }: { selecionado: Documen
   useEffect(() => { if (!projetoAtivoId) definir("escopo", "todos"); }, [projetoAtivoId]);
   // Atualiza o estado de indexação enquanto houver documentos na fila
   const emAndamento = (docs ?? []).some((d) => d.indexacao && ["pendente", "processando"].includes(d.indexacao.estado));
+  const interrompidos = (docs ?? []).filter((d) => d.indexacao && ["cancelado", "erro"].includes(d.indexacao.estado)).length;
   useEffect(() => {
     if (!emAndamento) return;
     const t = window.setInterval(() => void carregar(), 2500);
     return () => window.clearInterval(t);
   }, [emAndamento, carregar]);
+  // Mantém o painel coerente com a lista (ex.: progresso da indexação)
+  useEffect(() => {
+    if (!selecionado || !docs) return;
+    const atual = docs.find((d) => d.id === selecionado.id);
+    if (atual && JSON.stringify(atual) !== JSON.stringify(selecionado)) aoSelecionar(atual);
+  }, [docs]); // eslint-disable-line react-hooks/exhaustive-deps
   // Mantém a lista coerente com edições feitas no painel de propriedades
   useEffect(() => {
     if (selecionado) setDocs((ds) => ds?.map((d) => (d.id === selecionado.id ? selecionado : d)) ?? ds);
@@ -214,6 +221,22 @@ export function Biblioteca({ selecionado, aoSelecionar }: { selecionado: Documen
           </>
         )}
       </div>
+
+      {(emAndamento || interrompidos > 0) && (
+        <div className="aviso informacao linha-status" role="status">
+          {emAndamento ? (
+            <>
+              <span>Extraindo o texto dos PDFs em segundo plano, página por página. Você pode continuar trabalhando.</span>
+              <button className="botao" onClick={() => api.post("/api/indexacao/cancelar").then(() => { avisar("Indexação interrompida. O texto já extraído foi mantido."); void carregar(); }).catch(avisarErro)}>Interromper indexação</button>
+            </>
+          ) : (
+            <>
+              <span>{interrompidos} documento(s) com indexação interrompida ou com erro. O texto já extraído foi mantido.</span>
+              <button className="botao" onClick={() => api.post("/api/indexacao/retomar").then(() => { avisar("Indexação retomada."); void carregar(); }).catch(avisarErro)}>Retomar indexação</button>
+            </>
+          )}
+        </div>
+      )}
 
       {resultados && (
         <div className="aviso informacao" role="status">

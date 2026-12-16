@@ -44,7 +44,8 @@ export function PainelDocumento({ documento, aoAtualizar }: { documento: Documen
   const [form, setForm] = useState<Form>(() => paraForm(documento.metadados));
   const [salvando, setSalvando] = useState(false);
   const [versoes, setVersoes] = useState<Metadados[] | null>(null);
-  useEffect(() => { setForm(paraForm(documento.metadados)); setVersoes(null); }, [documento]);
+  // Só recarrega o formulário quando muda o documento ou a versão aprovada (não a cada atualização do estado de indexação)
+  useEffect(() => { setForm(paraForm(documento.metadados)); setVersoes(null); }, [documento.id, documento.metadados.versao]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const alterado = JSON.stringify(form) !== JSON.stringify(paraForm(documento.metadados));
   const definir = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
@@ -90,6 +91,9 @@ export function PainelDocumento({ documento, aoAtualizar }: { documento: Documen
           {ix && ix.estado === "concluido" && ix.paginas_sem_texto ? ` · ${ix.paginas_sem_texto} sem texto (não pesquisáveis)` : ""}
           {ix && ix.paginas_problema ? ` · ${ix.paginas_problema} com extração duvidosa` : ""}
         </span>
+        {ix && ["pendente", "processando"].includes(ix.estado) && (
+          <button className="botao discreto" onClick={() => api.post(`/api/indexacao/cancelar?documento_id=${documento.id}`).then(recarregarDoc).catch(avisarErro)}>Interromper</button>
+        )}
         {ix && ["cancelado", "erro"].includes(ix.estado) && (
           <button className="botao discreto" onClick={() => api.post(`/api/indexacao/retomar?documento_id=${documento.id}`).then(recarregarDoc).catch(avisarErro)}>Retomar</button>
         )}

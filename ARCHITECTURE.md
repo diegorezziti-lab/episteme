@@ -1,4 +1,4 @@
-# Arquitetura técnica — Episteme v0.1.0
+# Arquitetura técnica — Episteme v0.2.0
 
 O documento conceitual original está em [docs/especificacao/ARCHITECTURE.md](docs/especificacao/ARCHITECTURE.md). Este arquivo descreve **o que está implementado** e as regras para os próximos incrementos.
 
@@ -9,6 +9,7 @@ O Episteme é um monólito modular local. Um único processo Python atende a API
 ```
 Navegador (React + PDF.js)  ⇄  FastAPI/Uvicorn (127.0.0.1)  ⇄  SQLite (WAL)
                                         │
+                                        ├─ indexador (thread única: PDFium → páginas → FTS5)
                                         ├─ originais/ (PDFs somente leitura, nomeados por SHA-256)
                                         ├─ backups/   (.zip com manifesto)
                                         └─ logs/      (sem conteúdo de documentos)
@@ -23,14 +24,20 @@ backend/
   pyproject.toml, uv.lock        dependências fixadas (Python 3.14)
   episteme/
     principal.py                 linha de comando: iniciar, encerrar, abrir, backup, restaurar, diagnostico
-    aplicacao.py                 FastAPI: rotas da API e entrega da interface
+    aplicacao.py                 FastAPI: rotas do Incremento A e entrega da interface
+    api/rotas_b.py               rotas do Incremento B (indexação, busca, sugestões, coleções, destaques…)
+    api/listagem.py              listagem de documentos em lote, filtros e possíveis duplicatas
     seguranca.py                 Host, token de sessão, anti-CSRF, CSP
     config.py                    pastas e configuracao.json
     banco.py                     engine SQLite, migrações (Alembic), verificações
     modelos.py                   modelo de dados (SQLAlchemy 2)
-    migracoes/versions/          migrações versionadas (0001 = esquema inicial)
+    migracoes/versions/          migrações versionadas (0001 = esquema inicial; 0002 = biblioteca científica)
     servicos/armazenamento.py    importação de PDF, hash, deduplicação, exclusão
     servicos/backup.py           backup e restauração verificados
+    servicos/extracao.py         texto por página, rótulos editoriais, propriedades e sumário do PDF (pypdfium2)
+    servicos/indexador.py        fila de indexação em segundo plano (lotes, cancelamento, retomada)
+    servicos/busca.py            tradução segura da consulta para FTS5, trechos e cobertura
+    servicos/sugestoes.py        sugestões de metadados com origem; aceitar/rejeitar
     servicos/auditoria.py        eventos sem conteúdo sensível
     api/esquemas.py              validação de entrada e saída (Pydantic)
     static/interface/            interface compilada (gerada; fora do Git, dentro do ZIP)
@@ -38,8 +45,8 @@ backend/
 frontend/
   src/                           React + TypeScript
     estilos/tokens.css           tokens visuais: fonte única de cores dos temas
-    componentes/                 Layout (três painéis), VisualizadorPdf, PainelDocumento…
-    paginas/                     VisaoGeral, Projetos, ProjetoDetalhe, Biblioteca, DocumentoVisualizar, Configuracoes
+    componentes/                 Layout (três painéis), VisualizadorPdf, PainelLeitura, PainelDocumento, GerenciarAgrupadores…
+    paginas/                     VisaoGeral, Projetos, ProjetoDetalhe, Biblioteca, Busca, DocumentoVisualizar, Configuracoes
 scripts/                         instalar/iniciar/encerrar/testar (.cmd + .ps1), atalho, empacotamento
 docs/                            relatório, backup, licenças, contraste, especificação, capturas
 ```
@@ -56,7 +63,34 @@ docs/                            relatório, backup, licenças, contraste, espec
 | `projeto_documento` | vínculo N:N | apagado junto com o projeto ou o documento |
 | `evento_auditoria` | registro de operações | apenas tipo, entidade e ID; **nunca** títulos ou conteúdo |
 
-As tabelas de incrementos futuros (páginas, destaques, consultas, evidências, verificações, matrizes) serão criadas por migrações próprias quando forem usadas, e não antecipadamente.
+### Revisão 0002 (Incremento B)
+
+| Tabela | Finalidade | Regras |
+|---|---|---|
+| `pagina` | texto **extraído** de uma página física | chave (documento, número); guarda SHA-256 do arquivo, rótulo editorial (se o PDF declarar), `origem` (`camada_texto` ou `ocr`), `estado` (`ok`, `sem_texto`, `problema`), extrator e data; derivado e reconstruível |
+| `pagina_fts` | índice FTS5 externo sobre `pagina.texto` | `unicode61 remove_diacritics 2`; mantido por gatilhos de inserção, exclusão e atualização |
+| `indexacao` | fila e progresso por documento | `pendente`, `processando`, `concluido`, `erro`, `cancelado`; páginas processadas, sem texto e com problema |
+| `metadado_sugerido` | sugestão automática | campo, valor, origem, detalhe, estado (`pendente`, `aceita`, `rejeitada`); só vira metadado aprovado por decisão humana |
+| `colecao`, `colecao_documento` | agrupamento virtual | N:N; excluir a coleção não exclui documentos |
+| `etiqueta`, `etiqueta_documento` | etiquetas com cor | N:N |
+| `destaque` | marcação do pesquisador | projeto (ou biblioteca central), documento, SHA-256, página, cor, trecho, retângulos normalizados |
+| `anotacao` | texto autoral | projeto (ou biblioteca central), documento, página e, opcionalmente, destaque |
+| `estado_leitura` | última página e zoom por documento | — |
+| `projeto.nome_curto` | nome para o seletor | opcional, até 40 caracteres |
+
+A migração 0002 também enfileira, como `pendente`, todos os documentos já existentes. Tabelas de incrementos futuros (consultas, evidências, verificações, matrizes) só serão criadas por migrações próprias quando forem usadas.
+
+### Tipos de texto distinguidos (PROMPT 003, item 7)
+
+| Tipo | Onde fica | Como é identificado |
+|---|---|---|
+| Texto original | o PDF em `originais/` | imutável, SHA-256 |
+| Texto extraído | `pagina.texto` | `origem = camada_texto`, extrator e data |
+| Texto de OCR | `pagina.texto` | `origem = ocr` (previsto; OCR não implementado nesta versão) |
+| Trecho destacado | `destaque.trecho` | cópia do que a camada de texto forneceu na seleção, com página e posição |
+| Anotação do pesquisador | `anotacao.texto` | sempre autoral; rotulada "Anotação" na interface |
+| Metadado sugerido | `metadado_sugerido` | origem e detalhe (ex.: "Texto extraído da página 1") |
+| Metadado aprovado | `metadado_documento` | versionado; `origem` = `manual` ou `sugestao_aceita` |
 
 ### Distinções de integridade científica previstas (PROMPT 002, item 4)
 
@@ -92,22 +126,25 @@ O Incremento A já prepara essa base: originais imutáveis identificados por has
 
 1. cria as pastas;
 2. se já houver uma instância respondendo, apenas abre o navegador;
-3. se o banco existe e há migração pendente, cria um **backup automático**;
-4. aplica as migrações;
+3. verifica se o SQLite oferece FTS5 (sem ele, para sem alterar os dados);
+4. `preparar()`: se o banco existe e há migração pendente, cria um **backup automático**; aplica as migrações; remove originais órfãos (TEC-002);
 5. gera o token, grava `instancia.json` e inicia o Uvicorn;
-6. abre o navegador quando o serviço está pronto.
+6. ao iniciar o serviço, o indexador devolve à fila o que estava `processando` e começa a trabalhar;
+7. abre o navegador quando o serviço está pronto.
 
 O encerramento acontece pela rota `/api/sistema/encerrar` (botão na interface ou `episteme encerrar`). Se o serviço não responder, o processo é terminado pelo PID.
 
 ## Testes
 
-- `backend/tests/` (pytest): segurança, projetos, notas, biblioteca, backup e sistema. Usam pastas temporárias e PDFs sintéticos gerados por `tests/pdf_sintetico.py`.
+- `backend/tests/` (pytest): segurança, projetos, notas, biblioteca, backup, sistema, estabilização (TEC), indexação, busca, organização (sugestões, coleções, destaques, anotações) e migração entre versões. Usam pastas temporárias e PDFs sintéticos gerados por `tests/pdf_sintetico.py` (que também gera rótulos de página, propriedades e sumário). Nos testes, a fila de indexação é processada de forma síncrona; um teste cobre a thread real.
 - `backend/tests/e2e/` (marcador `e2e`): inicia o Episteme como processo real e percorre o fluxo no navegador (Chrome no Linux, Edge no Windows).
 - `scripts/verificar_contraste.py`: verifica o contraste WCAG dos tokens visuais.
 
 ## Regras para os próximos incrementos
 
-- Toda mudança de esquema passa por uma nova migração Alembic com teste. Nunca editar a migração 0001.
+- Toda mudança de esquema passa por uma nova migração Alembic com teste. Nunca editar migrações publicadas (0001, 0002).
 - Nenhuma chamada de rede de saída sem decisão aprovada e sem teste correspondente.
 - Cores só pelos tokens de `tokens.css`, nunca valores soltos nos componentes.
 - Módulos ainda não implementados aparecem apenas como "Planejado", sem telas.
+- Toda chamada ao PDFium passa por `extracao.TRAVA_PDFIUM`.
+- O conteúdo dos documentos é dado: nunca é interpretado como instrução, e a consulta de busca nunca chega crua ao FTS5.

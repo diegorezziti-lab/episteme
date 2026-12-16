@@ -16,4 +16,4 @@ PROMPT 003, item 2. As hipóteses vieram da inspeção estática feita pela dire
 
 ## Impacto em instalações existentes
 
-TEC-001 só ocorre com duas importações **simultâneas** do **mesmo** arquivo, por exemplo dois cliques rápidos em "Importar" com o mesmo PDF. Na v0.2.0, a tela de manutenção aponta documentos cujo original está ausente no disco, o que permite detectar ocorrências anteriores.
+TEC-001 só ocorre com duas importações **simultâneas** do **mesmo** arquivo, por exemplo dois cliques rápidos em "Importar" com o mesmo PDF. Na v0.2.0, **Configurações → Manutenção → Verificar originais** aponta documentos cujo original está ausente no disco, o que permite detectar ocorrências anteriores (teste: `test_original_ausente_gera_erro_explicito`).

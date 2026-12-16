@@ -2,8 +2,10 @@
 
 Estação de trabalho científica pessoal e local, usada pelo navegador do Windows e escrita em português brasileiro.
 
-**Versão atual: 0.1.0 (Incremento A, Fundação).** Esta versão inclui projetos com notas, a biblioteca central de PDFs com originais preservados por SHA-256, metadados manuais versionados, um visualizador básico de PDF e o backup e a restauração verificados.
-Ela **não** inclui inteligência artificial, extração de texto, busca no conteúdo, OCR, destaques nem anotações. Essas funções estão planejadas para os incrementos B a D (veja [BACKLOG.md](BACKLOG.md)).
+**Versão atual: 0.2.0 (Incremento B, Biblioteca científica).** Inclui projetos com notas; biblioteca central de PDFs com originais preservados por SHA-256; extração de texto por página e busca no conteúdo (frases, E/OU/NÃO, sem distinção de acentos); sugestões de metadados com origem, sempre sujeitas à sua aprovação; coleções e etiquetas; visualizador com seleção de texto, busca no documento, destaques e anotações por projeto; backup e restauração verificados.
+Ela **não** inclui inteligência artificial, OCR, importação de DOCX/TXT/RIS/BibTeX nem consultas a bases externas (veja [BACKLOG.md](BACKLOG.md)).
+
+**Já usa a v0.1.0?** Siga [docs/ATUALIZACAO_v0.2.0.md](docs/ATUALIZACAO_v0.2.0.md): instale em outra pasta; o primeiro início faz backup e atualiza o banco sozinho.
 
 Os dados ficam no seu computador. Nenhum documento é enviado à internet: o serviço escuta somente em `127.0.0.1`.
 
@@ -22,7 +24,7 @@ Requisitos: Windows 10 ou 11 de 64 bits e cerca de 500 MB livres. Não é precis
    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
    ```
    Depois, feche e abra o PowerShell de novo.
-2. **Desbloqueie e extraia o pacote.** Clique com o botão direito em `Episteme-v0.1.0.zip`, vá em **Propriedades**, marque **Desbloquear** e clique em **OK**. Sem isso, o Controle de Aplicativo Inteligente do Windows 11 bloqueia os scripts. Depois, extraia em uma pasta local, como `C:\Programas\Episteme`. Não use uma pasta do OneDrive.
+2. **Desbloqueie e extraia o pacote.** Clique com o botão direito em `Episteme-v0.2.0.zip`, vá em **Propriedades**, marque **Desbloquear** e clique em **OK**. Sem isso, o Controle de Aplicativo Inteligente do Windows 11 bloqueia os scripts. Depois, extraia em uma pasta local, como `C:\Programas\Episteme`. Não use uma pasta do OneDrive.
 3. **Execute** `scripts\instalar.cmd` com um duplo clique. O script:
    - baixa o Python 3.14 e as bibliotecas com as versões fixadas em `backend/uv.lock`;
    - registra as versões instaladas em `versoes-instaladas.txt`;
@@ -45,12 +47,19 @@ O pacote ZIP já traz a interface compilada, então o Node.js **não** é necess
 
 | Pasta ou arquivo | Conteúdo |
 |---|---|
-| `episteme.db` | banco SQLite (projetos, notas, metadados, vínculos) |
+| `episteme.db` | banco SQLite (projetos, notas, metadados, vínculos, texto extraído e índice de busca, destaques e anotações) |
 | `originais\` | cópias somente leitura dos PDFs importados, nomeadas pelo SHA-256 |
 | `backups\` | arquivos `episteme-backup-AAAAMMDD-HHMMSS.zip` |
 | `logs\` | diagnóstico sem conteúdo de documentos |
 
 A pasta pode ser alterada em **Configurações → Pasta de dados**. A mudança vale na próxima inicialização, e os dados não são movidos automaticamente: para levá-los, use backup e restauração.
+
+### Busca, destaques e anotações
+
+- Ao importar, o texto de cada PDF é extraído em segundo plano, página por página. O rodapé mostra o progresso, e a biblioteca permite interromper e retomar. O PDF nunca é alterado.
+- Busque pela caixa no topo da tela ou pelo menu **Busca no texto**. Use aspas para frases exatas, `OU`, `NÃO` (ou `-palavra`) e `palavra*` para prefixo. Acentos e maiúsculas são ignorados. Um clique no resultado abre o documento na página certa.
+- No visualizador, selecione um trecho para destacar (quatro cores) ou copiar. **Ctrl+F** busca no documento e **F3** vai à próxima ocorrência. Destaques e anotações pertencem ao projeto ativo; sem projeto ativo, ficam na biblioteca central.
+- Páginas digitalizadas, sem camada de texto, não são pesquisáveis nesta versão (não há OCR) e aparecem sinalizadas.
 
 ### Backup
 
@@ -68,7 +77,10 @@ Execute `scripts\testar.cmd`. O script instala as dependências de teste (pytest
 | [BACKLOG.md](BACKLOG.md) | o que falta, por incremento |
 | [DECISIONS.md](DECISIONS.md) | decisões do Product Owner e da engenharia |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | arquitetura técnica implementada |
-| [docs/RELATORIO_v0.1.0.md](docs/RELATORIO_v0.1.0.md) | relatório de entrega: testes, critérios, limitações |
+| [docs/RELATORIO_v0.2.0.md](docs/RELATORIO_v0.2.0.md) | relatório de entrega da v0.2.0: testes, critérios, limitações |
+| [docs/ATUALIZACAO_v0.2.0.md](docs/ATUALIZACAO_v0.2.0.md) | atualização da v0.1.0 e procedimento de volta |
+| [docs/ESTABILIZACAO_TEC.md](docs/ESTABILIZACAO_TEC.md) | correções TEC-001 a TEC-004 |
+| [docs/RELATORIO_v0.1.0.md](docs/RELATORIO_v0.1.0.md) | relatório de entrega da v0.1.0 |
 | [docs/BACKUP_E_RESTAURACAO.md](docs/BACKUP_E_RESTAURACAO.md) | procedimento de backup e restauração |
 | [docs/LICENCAS.md](docs/LICENCAS.md) | licenças das dependências |
 | [docs/CONTRASTE.md](docs/CONTRASTE.md) | verificação de contraste das cores |
@@ -90,6 +102,6 @@ npm ci
 npm run build                  # gera backend/episteme/static/interface
 ```
 
-Para gerar o pacote de distribuição, execute `scripts/empacotar.sh`, que produz `dist/Episteme-v0.1.0.zip`.
+Para gerar o pacote de distribuição, execute `scripts/empacotar.sh`, que produz `dist/Episteme-v0.2.0.zip`.
 
 Somente dados públicos ou sintéticos devem ser usados nesta fase. Não coloque documentos institucionais restritos, dados de participantes ou credenciais no repositório.
