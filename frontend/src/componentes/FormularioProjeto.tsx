@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ROTULOS_TIPO_PROJETO, type Projeto } from "../tipos";
 
-export interface DadosProjeto { titulo: string; tipo: string; descricao: string | null; arquivado?: boolean }
+export interface DadosProjeto { titulo: string; tipo: string; descricao: string | null; nome_curto: string | null; arquivado?: boolean }
 
 export function FormularioProjeto({
   inicial, aoSalvar, aoCancelar, rotulo,
@@ -14,6 +14,7 @@ export function FormularioProjeto({
   const [titulo, setTitulo] = useState(inicial?.titulo ?? "");
   const [tipo, setTipo] = useState(inicial?.tipo ?? "mestrado_profissional");
   const [descricao, setDescricao] = useState(inicial?.descricao ?? "");
+  const [nomeCurto, setNomeCurto] = useState(inicial?.nome_curto ?? "");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const ref = useRef<HTMLInputElement>(null);
@@ -27,7 +28,7 @@ export function FormularioProjeto({
         setSalvando(true);
         setErro(null);
         try {
-          await aoSalvar({ titulo, tipo, descricao: descricao || null, arquivado: inicial?.arquivado });
+          await aoSalvar({ titulo, tipo, descricao: descricao || null, nome_curto: nomeCurto.trim() || null, arquivado: inicial?.arquivado });
         } catch (er) {
           setErro(er instanceof Error ? er.message : "Erro ao salvar.");
         } finally {
@@ -39,6 +40,11 @@ export function FormularioProjeto({
       <div className="campo">
         <label htmlFor="proj-titulo">Título</label>
         <input id="proj-titulo" ref={ref} type="text" value={titulo} maxLength={300} onChange={(e) => setTitulo(e.target.value)} required />
+      </div>
+      <div className="campo">
+        <label htmlFor="proj-curto">Nome curto (opcional)</label>
+        <input id="proj-curto" type="text" value={nomeCurto} maxLength={40} onChange={(e) => setNomeCurto(e.target.value)} placeholder="Ex.: PAAPM" />
+        <span className="ajuda">Exibido no seletor de projeto e em listas. Até 40 caracteres.</span>
       </div>
       <div className="campo">
         <label htmlFor="proj-tipo">Tipo de projeto</label>

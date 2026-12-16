@@ -35,7 +35,7 @@ export function ProjetoDetalhe({ id }: { id: string }) {
   if (!projeto) return <p className="subtitulo">Carregando…</p>;
 
   const salvar = async (d: Partial<Projeto>) => {
-    const p = await api.put<Projeto>(`/api/projetos/${id}`, { titulo: projeto.titulo, tipo: projeto.tipo, descricao: projeto.descricao, arquivado: projeto.arquivado, ...d });
+    const p = await api.put<Projeto>(`/api/projetos/${id}`, { titulo: projeto.titulo, tipo: projeto.tipo, descricao: projeto.descricao, nome_curto: projeto.nome_curto, arquivado: projeto.arquivado, ...d });
     setProjeto(p);
     await recarregarProjetos();
   };
@@ -64,7 +64,7 @@ export function ProjetoDetalhe({ id }: { id: string }) {
       <div className="cabecalho-pagina">
         <div style={{ flex: 1 }}>
           <div className="subtitulo"><a href="#/projetos">Projetos</a> / {ROTULOS_TIPO_PROJETO[projeto.tipo] ?? projeto.tipo}</div>
-          <h1>{projeto.titulo} {projeto.arquivado && <span className="chip">arquivado</span>}</h1>
+          <h1>{projeto.titulo} {projeto.nome_curto && <span className="chip acento">{projeto.nome_curto}</span>} {projeto.arquivado && <span className="chip">arquivado</span>}</h1>
           <div className="subtitulo">Criado em {formatarData(projeto.criado_em)} · atualizado em {formatarData(projeto.atualizado_em)}</div>
         </div>
         <div className="grupo-botoes">

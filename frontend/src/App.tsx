@@ -3,6 +3,7 @@ import { Layout } from "./componentes/Layout";
 import { PainelDocumento } from "./componentes/PainelDocumento";
 import { useEpisteme } from "./contexto";
 import { Biblioteca } from "./paginas/Biblioteca";
+import { Busca } from "./paginas/Busca";
 import { Configuracoes } from "./paginas/Configuracoes";
 import { DocumentoVisualizar } from "./paginas/DocumentoVisualizar";
 import { ProjetoDetalhe } from "./paginas/ProjetoDetalhe";
@@ -44,9 +45,11 @@ export function App() {
     case "documento":
       return (
         <Layout rota={rota} direita={painelDoc} semMargem>
-          <DocumentoVisualizar id={rota.id} aoCarregar={setDocSelecionado} />
+          <DocumentoVisualizar id={rota.id} pagina={rota.pagina} busca={rota.busca} aoCarregar={setDocSelecionado} />
         </Layout>
       );
+    case "busca":
+      return <Layout rota={rota}><Busca q={rota.q} escopo={rota.escopo} docs={rota.docs} /></Layout>;
     case "configuracoes":
       return <Layout rota={rota}><Configuracoes /></Layout>;
     default:

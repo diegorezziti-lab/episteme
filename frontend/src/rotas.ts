@@ -1,4 +1,4 @@
-// Roteamento mínimo por hash (#/biblioteca, #/projetos/<id>, #/documentos/<id>).
+// Roteamento mínimo por hash (#/biblioteca, #/projetos/<id>, #/documentos/<id>?pagina=3&busca=x, #/busca?q=...).
 import { useEffect, useState } from "react";
 
 export type Rota =
@@ -6,19 +6,38 @@ export type Rota =
   | { nome: "projetos"; novo?: boolean }
   | { nome: "projeto"; id: string }
   | { nome: "biblioteca" }
-  | { nome: "documento"; id: string }
+  | { nome: "documento"; id: string; pagina?: number; busca?: string }
+  | { nome: "busca"; q: string; escopo?: string; docs?: string[] }
   | { nome: "configuracoes" };
 
 export function lerRota(hash: string): Rota {
-  const partes = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  const bruto = hash.replace(/^#\/?/, "");
+  const [caminho, consulta = ""] = bruto.split("?");
+  const params = new URLSearchParams(consulta);
+  const partes = caminho.split("/").filter(Boolean);
   switch (partes[0]) {
     case "projetos":
       if (partes[1] === "novo") return { nome: "projetos", novo: true };
       return partes[1] ? { nome: "projeto", id: decodeURIComponent(partes[1]) } : { nome: "projetos" };
     case "biblioteca":
       return { nome: "biblioteca" };
-    case "documentos":
-      return partes[1] ? { nome: "documento", id: decodeURIComponent(partes[1]) } : { nome: "biblioteca" };
+    case "documentos": {
+      if (!partes[1]) return { nome: "biblioteca" };
+      const pagina = parseInt(params.get("pagina") ?? "", 10);
+      return {
+        nome: "documento",
+        id: decodeURIComponent(partes[1]),
+        pagina: Number.isFinite(pagina) && pagina > 0 ? pagina : undefined,
+        busca: params.get("busca") ?? undefined,
+      };
+    }
+    case "busca":
+      return {
+        nome: "busca",
+        q: params.get("q") ?? "",
+        escopo: params.get("escopo") ?? undefined,
+        docs: params.get("docs")?.split(",").filter(Boolean),
+      };
     case "configuracoes":
       return { nome: "configuracoes" };
     default:
@@ -28,6 +47,21 @@ export function lerRota(hash: string): Rota {
 
 export function irPara(caminho: string) {
   window.location.hash = caminho;
+}
+
+export function linkDocumento(id: string, pagina?: number, busca?: string): string {
+  const p = new URLSearchParams();
+  if (pagina) p.set("pagina", String(pagina));
+  if (busca) p.set("busca", busca);
+  const q = p.toString();
+  return `#/documentos/${encodeURIComponent(id)}${q ? `?${q}` : ""}`;
+}
+
+export function linkBusca(q: string, escopo?: string, docs?: string[]): string {
+  const p = new URLSearchParams({ q });
+  if (escopo) p.set("escopo", escopo);
+  if (docs?.length) p.set("docs", docs.join(","));
+  return `#/busca?${p.toString()}`;
 }
 
 export function useRota(): Rota {

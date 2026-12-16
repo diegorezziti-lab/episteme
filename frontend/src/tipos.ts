@@ -3,6 +3,7 @@ export interface Projeto {
   titulo: string;
   tipo: string;
   descricao: string | null;
+  nome_curto: string | null;
   arquivado: boolean;
   criado_em: string;
   atualizado_em: string;
@@ -54,7 +55,121 @@ export interface Documento {
   num_paginas: number | null;
   metadados: Metadados;
   projetos: string[];
+  colecoes: string[];
+  etiquetas: string[];
+  indexacao: Indexacao | null;
+  campos_faltantes: string[];
+  sugestoes_pendentes: number;
+  possiveis_duplicatas: string[];
 }
+
+export interface Indexacao {
+  estado: "pendente" | "processando" | "concluido" | "erro" | "cancelado";
+  paginas_processadas: number;
+  total_paginas: number | null;
+  paginas_sem_texto: number;
+  paginas_problema: number;
+  mensagem: string | null;
+  extrator: string | null;
+}
+
+export interface ResumoIndexacao {
+  pendentes: number;
+  processando: number;
+  concluidos: number;
+  erros: number;
+  cancelados: number;
+  atual: { documento_id: string; paginas_processadas: number; total_paginas: number | null } | null;
+}
+
+export interface Sugestao {
+  id: string;
+  documento_id: string;
+  campo: string;
+  valor: string | string[];
+  origem: "info_pdf" | "texto_pdf" | "heuristica_idioma" | string;
+  detalhe: string | null;
+  estado: "pendente" | "aceita" | "rejeitada";
+}
+
+export interface Agrupador {
+  id: string;
+  nome: string;
+  cor?: string;
+  num_documentos: number;
+}
+
+export interface Destaque {
+  id: string;
+  projeto_id: string | null;
+  documento_id: string;
+  pagina: number;
+  cor: string;
+  trecho: string;
+  retangulos: number[][];
+  criado_em: string;
+}
+
+export interface Anotacao {
+  id: string;
+  projeto_id: string | null;
+  documento_id: string;
+  destaque_id: string | null;
+  pagina: number | null;
+  texto: string;
+  criado_em: string;
+  atualizado_em: string;
+}
+
+export interface Segmento { texto: string; realce: boolean }
+
+export interface ResultadoBusca {
+  documento_id: string;
+  titulo: string | null;
+  pagina: number;
+  rotulo: string | null;
+  origem_texto: string;
+  estado_pagina: string;
+  trecho: Segmento[];
+}
+
+export interface Cobertura {
+  documentos_no_escopo: number;
+  documentos_indexados: number;
+  nao_indexados: { documento_id: string; titulo: string | null; estado: string; paginas_processadas: number; total_paginas: number | null }[];
+  paginas_sem_texto: number;
+  paginas_com_problema: number;
+}
+
+export interface RespostaBusca {
+  consulta: string;
+  termos: string[];
+  total: number;
+  resultados: ResultadoBusca[];
+  cobertura: Cobertura;
+}
+
+export const ROTULOS_CAMPO: Record<string, string> = {
+  titulo: "Título", autores: "Autores", ano: "Ano", tipo_documento: "Tipo", idioma: "Idioma",
+  doi: "DOI", isbn: "ISBN", editora: "Editora", periodico: "Periódico",
+};
+
+export const ROTULOS_ORIGEM: Record<string, string> = {
+  info_pdf: "Propriedades internas do PDF",
+  texto_pdf: "Texto do próprio PDF",
+  heuristica_idioma: "Estimativa automática de idioma",
+};
+
+export const ROTULOS_INDEXACAO: Record<string, string> = {
+  pendente: "Aguardando indexação",
+  processando: "Indexando",
+  concluido: "Pesquisável",
+  erro: "Erro na indexação",
+  cancelado: "Indexação interrompida",
+  sem_registro: "Não indexado",
+};
+
+export const CORES_DESTAQUE = ["amarelo", "verde", "azul", "rosa"] as const;
 
 export interface ResultadoImportacao {
   nome: string;

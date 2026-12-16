@@ -1,8 +1,12 @@
-import { useEffect, useState } from "react";
-import { ExternalLink, History } from "lucide-react";
-import { api, formatarData, formatarTamanho } from "../api";
+import { useCallback, useEffect, useState } from "react";
+import { Check, ExternalLink, History, RefreshCw, X } from "lucide-react";
+import { api, ErroApi, formatarData, formatarTamanho } from "../api";
 import { useEpisteme } from "../contexto";
-import { ROTULOS_TIPO_DOCUMENTO, type Documento, type Metadados } from "../tipos";
+import { linkDocumento } from "../rotas";
+import { avisarAgrupadoresAlterados, SeloIndexacao, useAgrupadores } from "../paginas/Biblioteca";
+import {
+  ROTULOS_CAMPO, ROTULOS_ORIGEM, ROTULOS_TIPO_DOCUMENTO, type Documento, type Metadados, type Sugestao,
+} from "../tipos";
 
 const CAMPOS: { chave: keyof Metadados; rotulo: string; ajuda?: string }[] = [
   { chave: "titulo", rotulo: "Título" },
@@ -59,22 +63,18 @@ export function PainelDocumento({ documento, aoAtualizar }: { documento: Documen
     }
   };
 
+  const recarregarDoc = useCallback(async () => {
+    try { aoAtualizar(await api.get<Documento>(`/api/documentos/${documento.id}`)); } catch (e) { avisarErro(e); }
+  }, [documento.id, aoAtualizar, avisarErro]);
+
   const m = documento.metadados;
+  const ix = documento.indexacao;
   return (
     <div>
       <h3>Propriedades do documento</h3>
-      <dl className="propriedades">
-        <dt>Arquivo original</dt>
-        <dd>{documento.nome_original ?? "—"}</dd>
-        <dt>Páginas · tamanho</dt>
-        <dd>{documento.num_paginas ?? "—"} · {formatarTamanho(documento.tamanho)}</dd>
-        <dt>SHA-256 (identidade do original)</dt>
-        <dd className="mono">{documento.sha256 ?? "—"}</dd>
-        <dt>Importado em</dt>
-        <dd>{formatarData(documento.criado_em)}</dd>
-      </dl>
-      <div className="grupo-botoes" style={{ margin: "12px 0" }}>
-        <a className="botao" href={`#/documentos/${documento.id}`}>Visualizar</a>
+      <p className="nome-arquivo" title={documento.nome_original ?? undefined}>{documento.nome_original ?? "—"}</p>
+      <div className="grupo-botoes" style={{ margin: "8px 0 12px" }}>
+        <a className="botao" href={linkDocumento(documento.id)}>Visualizar</a>
         <button
           className="botao"
           onClick={() => api.post(`/api/documentos/${documento.id}/abrir-externo`).then(() => avisar("Abrindo no aplicativo padrão do sistema…", "informacao")).catch(avisarErro)}
@@ -83,9 +83,52 @@ export function PainelDocumento({ documento, aoAtualizar }: { documento: Documen
         </button>
       </div>
 
+      <div className="linha-status">
+        <SeloIndexacao d={documento} />
+        <span className="subtitulo">
+          {documento.num_paginas ?? "—"} páginas
+          {ix && ix.estado === "concluido" && ix.paginas_sem_texto ? ` · ${ix.paginas_sem_texto} sem texto (não pesquisáveis)` : ""}
+          {ix && ix.paginas_problema ? ` · ${ix.paginas_problema} com extração duvidosa` : ""}
+        </span>
+        {ix && ["cancelado", "erro"].includes(ix.estado) && (
+          <button className="botao discreto" onClick={() => api.post(`/api/indexacao/retomar?documento_id=${documento.id}`).then(recarregarDoc).catch(avisarErro)}>Retomar</button>
+        )}
+      </div>
+
+      {documento.possiveis_duplicatas.length > 0 && (
+        <div className="aviso atencao" role="note">
+          Possível duplicata: mesmo DOI ou ISBN de{" "}
+          {documento.possiveis_duplicatas.map((id, i) => <a key={id} href={linkDocumento(id)}>{i ? ", " : ""}outro documento</a>)}.
+          Nada foi unido nem apagado; decida manualmente.
+        </div>
+      )}
+      <Sugestoes documento={documento} aoMudar={recarregarDoc} />
+      <Organizacao documento={documento} aoMudar={recarregarDoc} />
+
+      <details className="detalhes-tecnicos">
+        <summary>Detalhes técnicos</summary>
+        <dl className="propriedades">
+          <dt>Tamanho</dt>
+          <dd>{formatarTamanho(documento.tamanho)}</dd>
+          <dt>SHA-256 (identidade do original)</dt>
+          <dd className="mono">{documento.sha256 ?? "—"}</dd>
+          <dt>Importado em</dt>
+          <dd>{formatarData(documento.criado_em)}</dd>
+          <dt>Extração de texto</dt>
+          <dd>{ix?.extrator ?? "—"}{ix?.mensagem ? ` · ${ix.mensagem}` : ""}</dd>
+        </dl>
+        <button
+          className="botao discreto"
+          title="Apaga apenas o texto extraído e extrai de novo. O PDF original não é tocado."
+          onClick={() => api.post(`/api/documentos/${documento.id}/reindexar`).then(() => { avisar("Reindexação enfileirada."); void recarregarDoc(); }).catch(avisarErro)}
+        >
+          <RefreshCw aria-hidden /> Reindexar texto
+        </button>
+      </details>
+
       <h3 className="secao">Metadados bibliográficos</h3>
       <p className="subtitulo">
-        Preenchimento manual. Campos vazios permanecem em branco: o Episteme não presume metadados.
+        Metadados aprovados pelo pesquisador. Campos vazios permanecem em branco: o Episteme não presume metadados.
         {m.versao ? ` Versão ${m.versao}, editada em ${formatarData(m.editado_em)}.` : " Ainda não preenchidos."}
       </p>
       <form onSubmit={(e) => { e.preventDefault(); void salvar(); }}>
@@ -136,5 +179,95 @@ export function PainelDocumento({ documento, aoAtualizar }: { documento: Documen
         </div>
       ) : null}
     </div>
+  );
+}
+
+function valorTexto(v: string | string[]): string {
+  return Array.isArray(v) ? v.join("; ") : v;
+}
+
+function Sugestoes({ documento, aoMudar }: { documento: Documento; aoMudar: () => Promise<void> }) {
+  const { avisar, avisarErro, confirmar } = useEpisteme();
+  const [itens, setItens] = useState<Sugestao[]>([]);
+  const carregar = useCallback(() => {
+    api.get<Sugestao[]>(`/api/documentos/${documento.id}/sugestoes`).then(setItens).catch(() => setItens([]));
+  }, [documento.id]);
+  useEffect(() => { carregar(); }, [carregar, documento.sugestoes_pendentes]);
+  if (itens.length === 0) return null;
+
+  const decidir = async (s: Sugestao, aceitar: boolean, substituir = false) => {
+    try {
+      await api.post(`/api/sugestoes/${s.id}/decidir`, { aceitar, substituir });
+      avisar(aceitar ? `${ROTULOS_CAMPO[s.campo] ?? s.campo} aprovado (nova versão dos metadados).` : "Sugestão rejeitada.");
+      carregar();
+      await aoMudar();
+    } catch (e) {
+      if (e instanceof ErroApi && e.status === 409) {
+        const atual = documento.metadados[s.campo as keyof Metadados];
+        const ok = await confirmar({
+          titulo: "Substituir valor aprovado?",
+          mensagem: `O campo “${ROTULOS_CAMPO[s.campo] ?? s.campo}” já tem o valor “${Array.isArray(atual) ? atual.join("; ") : atual}”. Substituir por “${valorTexto(s.valor)}”? O valor anterior fica no histórico de versões.`,
+          rotuloConfirmar: "Substituir",
+        });
+        if (ok) await decidir(s, true, true);
+      } else avisarErro(e);
+    }
+  };
+
+  return (
+    <section className="secao-compacta" aria-labelledby="titulo-sugestoes">
+      <h3 id="titulo-sugestoes">Sugestões extraídas do arquivo</h3>
+      <p className="subtitulo">Não são metadados aprovados. Confira com o documento antes de aceitar.</p>
+      <ul className="lista-sugestoes">
+        {itens.map((s) => (
+          <li key={s.id}>
+            <div><strong>{ROTULOS_CAMPO[s.campo] ?? s.campo}:</strong> {valorTexto(s.valor)}</div>
+            <div className="subtitulo">Origem: {ROTULOS_ORIGEM[s.origem] ?? s.origem}{s.detalhe ? ` — ${s.detalhe}` : ""}</div>
+            <div className="grupo-botoes">
+              <button className="botao" onClick={() => void decidir(s, true)}><Check aria-hidden /> Aceitar</button>
+              <button className="botao discreto" onClick={() => void decidir(s, false)}><X aria-hidden /> Rejeitar</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Organizacao({ documento, aoMudar }: { documento: Documento; aoMudar: () => Promise<void> }) {
+  const { avisarErro } = useEpisteme();
+  const { colecoes, etiquetas } = useAgrupadores();
+  if (colecoes.length === 0 && etiquetas.length === 0) {
+    return <p className="subtitulo secao-compacta">Crie coleções e etiquetas na biblioteca para organizar os documentos.</p>;
+  }
+  const alternar = async (tipo: "colecoes" | "etiquetas", id: string, marcado: boolean) => {
+    try {
+      if (marcado) await api.del(`/api/${tipo}/${id}/documentos/${documento.id}`);
+      else await api.put(`/api/${tipo}/${id}/documentos/${documento.id}`);
+      await aoMudar();
+      avisarAgrupadoresAlterados();
+    } catch (e) { avisarErro(e); }
+  };
+  return (
+    <section className="secao-compacta">
+      {colecoes.length > 0 && (
+        <fieldset className="grupo-chips">
+          <legend>Coleções</legend>
+          {colecoes.map((c) => {
+            const marcado = documento.colecoes.includes(c.id);
+            return <button key={c.id} className={`chip alternavel${marcado ? " marcado" : ""}`} aria-pressed={marcado} onClick={() => void alternar("colecoes", c.id, marcado)}>{c.nome}</button>;
+          })}
+        </fieldset>
+      )}
+      {etiquetas.length > 0 && (
+        <fieldset className="grupo-chips">
+          <legend>Etiquetas</legend>
+          {etiquetas.map((c) => {
+            const marcado = documento.etiquetas.includes(c.id);
+            return <button key={c.id} className={`chip alternavel etiqueta-${c.cor}${marcado ? " marcado" : ""}`} aria-pressed={marcado} onClick={() => void alternar("etiquetas", c.id, marcado)}>{c.nome}</button>;
+          })}
+        </fieldset>
+      )}
+    </section>
   );
 }

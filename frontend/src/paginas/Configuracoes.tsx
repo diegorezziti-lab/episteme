@@ -172,15 +172,58 @@ export function Configuracoes() {
         )}
       </section>
 
+      <Manutencao />
+
       <section className="cartao secao">
         <h2>Sobre esta versão</h2>
         <dl className="propriedades">
           <dt>Versão</dt><dd>Episteme {estado?.versao}</dd>
           <dt>Revisão do esquema do banco</dt><dd className="mono">{estado?.revisao_esquema ?? "—"}</dd>
-          <dt>Busca textual (SQLite FTS5)</dt><dd>{estado?.fts5_disponivel ? "disponível no sistema (uso previsto no Incremento B)" : "indisponível neste sistema"}</dd>
+          <dt>Busca textual (SQLite FTS5)</dt><dd>{estado?.fts5_disponivel ? "disponível (em uso pela busca no texto)" : "indisponível neste sistema"}</dd>
           <dt>Inteligência artificial local</dt><dd>{estado?.ia.motivo}</dd>
         </dl>
       </section>
     </>
+  );
+}
+
+interface Verificacao { verificados: number; completo: boolean; problemas: { documento_id: string; nome: string; problema: string }[] }
+
+const PROBLEMAS: Record<string, string> = {
+  ausente: "arquivo original ausente no disco",
+  tamanho_divergente: "tamanho diferente do registrado",
+  hash_divergente: "conteúdo diferente do registrado (SHA-256 não confere)",
+};
+
+function Manutencao() {
+  const { avisarErro } = useEpisteme();
+  const [r, setR] = useState<Verificacao | null>(null);
+  const [rodando, setRodando] = useState(false);
+  const verificar = async (completo: boolean) => {
+    setRodando(true);
+    try { setR(await api.get<Verificacao>(`/api/sistema/verificar-originais?completo=${completo}`)); } catch (e) { avisarErro(e); } finally { setRodando(false); }
+  };
+  return (
+    <section className="cartao secao">
+      <h2>Manutenção</h2>
+      <p className="subtitulo">Confere se cada original registrado está presente na pasta de dados. A conferência completa recalcula o SHA-256 de todos os arquivos (mais lenta).</p>
+      <div className="grupo-botoes">
+        <button className="botao" disabled={rodando} onClick={() => void verificar(false)}>Verificar originais</button>
+        <button className="botao" disabled={rodando} onClick={() => void verificar(true)}>Conferência completa (SHA-256)</button>
+        {rodando && <span className="subtitulo">Verificando…</span>}
+      </div>
+      {r && (
+        r.problemas.length === 0 ? (
+          <div className="aviso sucesso secao-compacta" role="status">{r.verificados} original(is) verificado(s){r.completo ? " com SHA-256" : ""}: nenhum problema.</div>
+        ) : (
+          <div className="aviso erro secao-compacta" role="alert">
+            {r.problemas.length} problema(s) em {r.verificados} original(is). Restaure um backup ou reimporte o arquivo.
+            <ul className="lista-compacta">
+              {r.problemas.map((x) => <li key={x.documento_id}><a href={`#/documentos/${x.documento_id}`}>{x.nome}</a>: {PROBLEMAS[x.problema] ?? x.problema}</li>)}
+            </ul>
+          </div>
+        )
+      )}
+    </section>
   );
 }

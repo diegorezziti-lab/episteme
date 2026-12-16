@@ -1,28 +1,90 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BookOpen, Upload } from "lucide-react";
-import { api, formatarData, ErroApi } from "../api";
+import { BookOpen, Copy, FolderPlus, Search, Tags, Trash2, Upload } from "lucide-react";
+import { api, ErroApi } from "../api";
 import { useEpisteme } from "../contexto";
-import { irPara } from "../rotas";
-import type { Documento, ResultadoImportacao } from "../tipos";
+import { irPara, linkBusca, linkDocumento } from "../rotas";
+import { ROTULOS_INDEXACAO, ROTULOS_TIPO_DOCUMENTO, type Agrupador, type Documento, type ResultadoImportacao } from "../tipos";
+import { GerenciarAgrupadores } from "../componentes/GerenciarAgrupadores";
+
+interface Filtros {
+  escopo: "todos" | "projeto";
+  colecao_id: string;
+  etiqueta_id: string;
+  autor: string;
+  ano: string;
+  tipo: string;
+  incompletos: boolean;
+  ordem: string;
+}
+
+const FILTROS_PADRAO: Filtros = { escopo: "todos", colecao_id: "", etiqueta_id: "", autor: "", ano: "", tipo: "", incompletos: false, ordem: "recentes" };
+
+export function useAgrupadores() {
+  const [colecoes, setColecoes] = useState<Agrupador[]>([]);
+  const [etiquetas, setEtiquetas] = useState<Agrupador[]>([]);
+  const recarregar = useCallback(async () => {
+    const [c, e] = await Promise.all([api.get<Agrupador[]>("/api/colecoes"), api.get<Agrupador[]>("/api/etiquetas")]);
+    setColecoes(c);
+    setEtiquetas(e);
+  }, []);
+  useEffect(() => {
+    void recarregar().catch(() => undefined);
+    const ouvir = () => void recarregar().catch(() => undefined);
+    window.addEventListener(EVENTO_AGRUPADORES, ouvir);
+    return () => window.removeEventListener(EVENTO_AGRUPADORES, ouvir);
+  }, [recarregar]);
+  return { colecoes, etiquetas, recarregar };
+}
+
+/** Avisa todas as telas que coleções ou etiquetas mudaram. */
+export const EVENTO_AGRUPADORES = "episteme:agrupadores";
+export function avisarAgrupadoresAlterados() {
+  window.dispatchEvent(new Event(EVENTO_AGRUPADORES));
+}
+
+export function SeloIndexacao({ d }: { d: Documento }) {
+  const ix = d.indexacao;
+  if (!ix) return <span className="chip">Não indexado</span>;
+  const rotulo = ROTULOS_INDEXACAO[ix.estado] ?? ix.estado;
+  const progresso = ix.estado === "processando" && ix.total_paginas ? ` ${ix.paginas_processadas}/${ix.total_paginas}` : "";
+  const classe = ix.estado === "concluido" ? "chip sucesso" : ix.estado === "erro" ? "chip perigo" : "chip";
+  const dica = [ix.mensagem, ix.paginas_sem_texto ? `${ix.paginas_sem_texto} página(s) sem texto` : ""].filter(Boolean).join(" · ");
+  return <span className={classe} title={dica || undefined}>{rotulo}{progresso}{ix.estado === "concluido" && ix.paginas_sem_texto ? " (parcial)" : ""}</span>;
+}
 
 export function Biblioteca({ selecionado, aoSelecionar }: { selecionado: Documento | null; aoSelecionar: (d: Documento | null) => void }) {
   const { avisar, avisarErro, confirmar, projetos, projetoAtivoId, recarregarProjetos } = useEpisteme();
   const [docs, setDocs] = useState<Documento[] | null>(null);
-  const [filtro, setFiltro] = useState<"todos" | "projeto">("todos");
+  const [filtros, setFiltros] = useState<Filtros>(FILTROS_PADRAO);
   const [importando, setImportando] = useState(false);
   const [resultados, setResultados] = useState<ResultadoImportacao[] | null>(null);
-  const [busca, setBusca] = useState("");
+  const [texto, setTexto] = useState("");
+  const [marcados, setMarcados] = useState<Set<string>>(new Set());
+  const [gerenciar, setGerenciar] = useState(false);
   const entrada = useRef<HTMLInputElement>(null);
   const projetoAtivo = projetos.find((p) => p.id === projetoAtivoId) ?? null;
+  const { colecoes, etiquetas } = useAgrupadores();
+
+  const definir = <K extends keyof Filtros>(k: K, v: Filtros[K]) => setFiltros((f) => ({ ...f, [k]: v }));
 
   const carregar = useCallback(async () => {
     try {
-      const url = filtro === "projeto" && projetoAtivoId ? `/api/documentos?projeto_id=${projetoAtivoId}` : "/api/documentos";
-      setDocs(await api.get<Documento[]>(url));
+      const p = new URLSearchParams({ ordem: filtros.ordem });
+      if (filtros.escopo === "projeto" && projetoAtivoId) p.set("projeto_id", projetoAtivoId);
+      for (const k of ["colecao_id", "etiqueta_id", "autor", "ano", "tipo"] as const) if (filtros[k]) p.set(k, filtros[k]);
+      if (filtros.incompletos) p.set("incompletos", "true");
+      setDocs(await api.get<Documento[]>(`/api/documentos?${p}`));
     } catch (e) { avisarErro(e); }
-  }, [filtro, projetoAtivoId, avisarErro]);
+  }, [filtros, projetoAtivoId, avisarErro]);
   useEffect(() => { void carregar(); }, [carregar]);
-  useEffect(() => { if (!projetoAtivoId) setFiltro("todos"); }, [projetoAtivoId]);
+  useEffect(() => { if (!projetoAtivoId) definir("escopo", "todos"); }, [projetoAtivoId]);
+  // Atualiza o estado de indexação enquanto houver documentos na fila
+  const emAndamento = (docs ?? []).some((d) => d.indexacao && ["pendente", "processando"].includes(d.indexacao.estado));
+  useEffect(() => {
+    if (!emAndamento) return;
+    const t = window.setInterval(() => void carregar(), 2500);
+    return () => window.clearInterval(t);
+  }, [emAndamento, carregar]);
   // Mantém a lista coerente com edições feitas no painel de propriedades
   useEffect(() => {
     if (selecionado) setDocs((ds) => ds?.map((d) => (d.id === selecionado.id ? selecionado : d)) ?? ds);
@@ -39,7 +101,7 @@ export function Biblioteca({ selecionado, aoSelecionar }: { selecionado: Documen
       const r = await api.post<{ resultados: ResultadoImportacao[] }>("/api/documentos/importar", fd);
       setResultados(r.resultados);
       const ok = r.resultados.filter((x) => x.status !== "erro").length;
-      avisar(`${ok} de ${r.resultados.length} arquivo(s) processado(s).`, ok === r.resultados.length ? "sucesso" : "atencao");
+      avisar(`${ok} de ${r.resultados.length} arquivo(s) processado(s). A indexação do texto segue em segundo plano.`, ok === r.resultados.length ? "sucesso" : "atencao");
       await carregar();
       await recarregarProjetos();
     } catch (e) {
@@ -54,7 +116,7 @@ export function Biblioteca({ selecionado, aoSelecionar }: { selecionado: Documen
     const nome = d.metadados.titulo ?? d.nome_original ?? "documento";
     const ok = await confirmar({
       titulo: "Excluir documento da biblioteca?",
-      mensagem: `"${nome}" será removido da biblioteca central${d.projetos.length ? ` e de ${d.projetos.length} projeto(s)` : ""}, junto com seus metadados. A cópia guardada pelo Episteme será apagada (o arquivo que você importou, na pasta de origem, não é afetado).`,
+      mensagem: `"${nome}" será removido da biblioteca central${d.projetos.length ? ` e de ${d.projetos.length} projeto(s)` : ""}, junto com metadados, texto indexado, destaques e anotações. A cópia guardada pelo Episteme será apagada (o arquivo que você importou, na pasta de origem, não é afetado).`,
       rotuloConfirmar: "Excluir documento",
       perigo: true,
     });
@@ -82,12 +144,18 @@ export function Biblioteca({ selecionado, aoSelecionar }: { selecionado: Documen
     } catch (e) { if (!(e instanceof ErroApi && e.status === 404)) avisarErro(e); }
   };
 
-  const termo = busca.trim().toLocaleLowerCase("pt-BR");
+  const alternarMarcado = (id: string) =>
+    setMarcados((m) => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+
+  const termo = texto.trim().toLocaleLowerCase("pt-BR");
   const visiveis = (docs ?? []).filter((d) =>
     !termo ||
     [d.metadados.titulo, d.nome_original, ...(d.metadados.autores ?? []), d.metadados.ano]
       .some((v) => v?.toLocaleLowerCase("pt-BR").includes(termo)),
   );
+  const nomeColecao = (id: string) => colecoes.find((c) => c.id === id)?.nome;
+  const etiqueta = (id: string) => etiquetas.find((c) => c.id === id);
+  const filtrosAtivos = JSON.stringify({ ...filtros, ordem: "", escopo: "" }) !== JSON.stringify({ ...FILTROS_PADRAO, ordem: "", escopo: "" });
 
   return (
     <>
@@ -95,30 +163,56 @@ export function Biblioteca({ selecionado, aoSelecionar }: { selecionado: Documen
         <div style={{ flex: 1 }}>
           <h1>Biblioteca</h1>
           <div className="subtitulo">
-            Biblioteca central de PDFs. Os originais são preservados sem alteração e identificados pelo hash SHA-256.
-            {projetoAtivo ? ` Novas importações também serão vinculadas ao projeto “${projetoAtivo.titulo}”.` : ""}
+            Os originais são preservados sem alteração. O texto é extraído para a busca, sem modificar o PDF.
+            {projetoAtivo ? ` Novas importações também serão vinculadas ao projeto “${projetoAtivo.nome_curto ?? projetoAtivo.titulo}”.` : ""}
           </div>
         </div>
+        <button className="botao" onClick={() => setGerenciar(true)}><Tags aria-hidden /> Coleções e etiquetas</button>
         <input ref={entrada} id="entrada-pdf" type="file" accept="application/pdf,.pdf" multiple hidden onChange={(e) => void importar(e.target.files)} />
         <button className="botao primario" onClick={() => entrada.current?.click()} disabled={importando}>
           <Upload aria-hidden /> {importando ? "Importando…" : "Importar PDFs"}
         </button>
       </div>
 
-      <div className="grupo-botoes" style={{ marginBottom: 12 }}>
-        <label htmlFor="filtro-docs" className="visualmente-oculto">Filtro</label>
-        <select id="filtro-docs" className="entrada" style={{ width: "auto" }} value={filtro} onChange={(e) => setFiltro(e.target.value as "todos" | "projeto")}>
+      <div className="filtros" role="group" aria-label="Filtros da biblioteca">
+        <select aria-label="Escopo" className="entrada" value={filtros.escopo} onChange={(e) => definir("escopo", e.target.value as Filtros["escopo"])}>
           <option value="todos">Todos os documentos</option>
           <option value="projeto" disabled={!projetoAtivoId}>Somente do projeto ativo</option>
         </select>
+        <select aria-label="Coleção" className="entrada" value={filtros.colecao_id} onChange={(e) => definir("colecao_id", e.target.value)}>
+          <option value="">Todas as coleções</option>
+          {colecoes.map((c) => <option key={c.id} value={c.id}>{c.nome} ({c.num_documentos})</option>)}
+        </select>
+        <select aria-label="Etiqueta" className="entrada" value={filtros.etiqueta_id} onChange={(e) => definir("etiqueta_id", e.target.value)}>
+          <option value="">Todas as etiquetas</option>
+          {etiquetas.map((c) => <option key={c.id} value={c.id}>{c.nome} ({c.num_documentos})</option>)}
+        </select>
+        <select aria-label="Tipo de documento" className="entrada" value={filtros.tipo} onChange={(e) => definir("tipo", e.target.value)}>
+          <option value="">Todos os tipos</option>
+          {Object.entries(ROTULOS_TIPO_DOCUMENTO).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
+        </select>
+        <input aria-label="Autor" type="search" placeholder="Autor" value={filtros.autor} onChange={(e) => definir("autor", e.target.value)} style={{ maxWidth: 150 }} />
+        <input aria-label="Ano" type="search" placeholder="Ano" value={filtros.ano} onChange={(e) => definir("ano", e.target.value)} style={{ maxWidth: 80 }} />
+        <label className="caixa"><input type="checkbox" checked={filtros.incompletos} onChange={(e) => definir("incompletos", e.target.checked)} /> Metadados incompletos</label>
+        <select aria-label="Ordenar por" className="entrada" value={filtros.ordem} onChange={(e) => definir("ordem", e.target.value)}>
+          <option value="recentes">Mais recentes</option>
+          <option value="antigos">Mais antigos</option>
+          <option value="titulo">Título (A–Z)</option>
+          <option value="autor">Primeiro autor (A–Z)</option>
+          <option value="ano">Ano (mais novo)</option>
+        </select>
+        {filtrosAtivos && <button className="botao discreto" onClick={() => setFiltros({ ...FILTROS_PADRAO, escopo: filtros.escopo, ordem: filtros.ordem })}>Limpar filtros</button>}
+      </div>
+      <div className="grupo-botoes" style={{ marginBottom: 12 }}>
         <label htmlFor="filtro-lista" className="visualmente-oculto">Filtrar lista por título, autor, ano ou nome de arquivo</label>
-        <input
-          id="filtro-lista" type="search" style={{ maxWidth: 360 }} value={busca} onChange={(e) => setBusca(e.target.value)}
-          placeholder="Filtrar por título, autor, ano ou nome do arquivo"
-        />
-        <span className="subtitulo" title="A busca no texto dos documentos será implementada no Incremento B.">
-          Filtra apenas metadados; busca no conteúdo dos PDFs: Incremento B.
-        </span>
+        <input id="filtro-lista" type="search" style={{ maxWidth: 340 }} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Filtrar esta lista (título, autor, arquivo)" />
+        {marcados.size > 0 && (
+          <>
+            <span className="subtitulo">{marcados.size} selecionado(s)</span>
+            <button className="botao" onClick={() => irPara(linkBusca("", "documentos", [...marcados]).slice(1))}><Search aria-hidden /> Buscar nos selecionados</button>
+            <button className="botao discreto" onClick={() => setMarcados(new Set())}>Limpar seleção</button>
+          </>
+        )}
       </div>
 
       {resultados && (
@@ -141,13 +235,13 @@ export function Biblioteca({ selecionado, aoSelecionar }: { selecionado: Documen
       ) : visiveis.length === 0 ? (
         <div className="estado-vazio">
           <BookOpen aria-hidden />
-          <p>{docs.length === 0 ? "Nenhum documento nesta visualização." : "Nenhum documento corresponde ao filtro."}</p>
-          {docs.length === 0 && <button className="botao primario" onClick={() => entrada.current?.click()}>Importar PDFs</button>}
+          <p>{docs.length === 0 && !filtrosAtivos ? "Nenhum documento nesta visualização." : "Nenhum documento corresponde aos filtros."}</p>
+          {docs.length === 0 && !filtrosAtivos && <button className="botao primario" onClick={() => entrada.current?.click()}>Importar PDFs</button>}
         </div>
       ) : (
-        <table className="tabela" aria-label="Documentos">
+        <table className="tabela densa" aria-label="Documentos">
           <thead>
-            <tr><th>Título / arquivo</th><th>Autores</th><th>Ano</th><th>Pág.</th><th>Importado</th><th></th></tr>
+            <tr><th style={{ width: 28 }}><span className="visualmente-oculto">Selecionar</span></th><th>Título / arquivo</th><th>Autores</th><th>Ano</th><th>Pág.</th><th>Texto</th><th></th></tr>
           </thead>
           <tbody>
             {visiveis.map((d) => (
@@ -156,31 +250,45 @@ export function Biblioteca({ selecionado, aoSelecionar }: { selecionado: Documen
                 aria-selected={selecionado?.id === d.id}
                 tabIndex={0}
                 onClick={() => aoSelecionar(d)}
-                onDoubleClick={() => irPara(`/documentos/${d.id}`)}
-                onKeyDown={(e) => { if (e.key === "Enter") irPara(`/documentos/${d.id}`); if (e.key === " ") { e.preventDefault(); aoSelecionar(d); } }}
+                onDoubleClick={() => irPara(linkDocumento(d.id).slice(1))}
+                onKeyDown={(e) => { if (e.key === "Enter") irPara(linkDocumento(d.id).slice(1)); if (e.key === " ") { e.preventDefault(); aoSelecionar(d); } }}
               >
+                <td onClick={(e) => e.stopPropagation()}>
+                  <input type="checkbox" aria-label="Selecionar para busca" checked={marcados.has(d.id)} onChange={() => alternarMarcado(d.id)} />
+                </td>
                 <td>
                   {d.metadados.titulo ?? <span className="vazio-campo">(sem título)</span>}
-                  <div className="subtitulo">{d.nome_original}</div>
+                  <div className="subtitulo linha-chips">
+                    <span>{d.nome_original}</span>
+                    {d.campos_faltantes.length > 0 && <span className="chip atencao" title={`Faltam: ${d.campos_faltantes.join(", ")}`}>Metadados incompletos</span>}
+                    {d.sugestoes_pendentes > 0 && <span className="chip acento" title="Sugestões extraídas do arquivo aguardando sua revisão">{d.sugestoes_pendentes} sugestão(ões)</span>}
+                    {d.possiveis_duplicatas.length > 0 && <span className="chip atencao" title="Mesmo DOI ou ISBN de outro documento. Nada é unido ou apagado automaticamente."><Copy aria-hidden size={11} /> Possível duplicata</span>}
+                    {d.colecoes.map((c) => <span key={c} className="chip">{nomeColecao(c)}</span>)}
+                    {d.etiquetas.map((id) => { const e = etiqueta(id); return e ? <span key={id} className={`chip etiqueta-${e.cor}`}>{e.nome}</span> : null; })}
+                  </div>
                 </td>
                 <td>{d.metadados.autores?.join("; ") ?? <span className="vazio-campo">—</span>}</td>
                 <td>{d.metadados.ano ?? <span className="vazio-campo">—</span>}</td>
                 <td>{d.num_paginas ?? "—"}</td>
-                <td>{formatarData(d.criado_em)}</td>
+                <td><SeloIndexacao d={d} /></td>
                 <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                  <a className="botao discreto" href={`#/documentos/${d.id}`} onClick={(e) => e.stopPropagation()}>Abrir</a>
+                  <a className="botao discreto" href={linkDocumento(d.id)} onClick={(e) => e.stopPropagation()}>Abrir</a>
                   {projetoAtivoId && (
-                    <button className="botao discreto" onClick={(e) => { e.stopPropagation(); void alternarVinculo(d); }}>
-                      {d.projetos.includes(projetoAtivoId) ? "Remover do projeto" : "Adicionar ao projeto"}
+                    <button className="botao discreto" onClick={(e) => { e.stopPropagation(); void alternarVinculo(d); }} title={d.projetos.includes(projetoAtivoId) ? "Remover do projeto ativo (o documento continua na biblioteca)" : "Adicionar ao projeto ativo"}>
+                      <FolderPlus aria-hidden /> {d.projetos.includes(projetoAtivoId) ? "Remover do projeto" : "Ao projeto"}
                     </button>
                   )}
-                  <button className="botao discreto" onClick={(e) => { e.stopPropagation(); void excluir(d); }}>Excluir</button>
+                  <button className="botao discreto perigo" aria-label={`Excluir ${d.nome_original ?? "documento"}`} title="Excluir documento" onClick={(e) => { e.stopPropagation(); void excluir(d); }}>
+                    <Trash2 aria-hidden />
+                  </button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
+      <p className="subtitulo" style={{ marginTop: 8 }}>{visiveis.length} documento(s) nesta visualização.</p>
+      {gerenciar && <GerenciarAgrupadores aoFechar={() => { setGerenciar(false); avisarAgrupadoresAlterados(); void carregar(); }} />}
     </>
   );
 }

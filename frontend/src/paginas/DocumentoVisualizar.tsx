@@ -4,8 +4,8 @@ import { useEpisteme } from "../contexto";
 import type { Documento } from "../tipos";
 import { VisualizadorPdf } from "../componentes/VisualizadorPdf";
 
-export function DocumentoVisualizar({ id, aoCarregar }: { id: string; aoCarregar: (d: Documento | null) => void }) {
-  const { avisar, avisarErro } = useEpisteme();
+export function DocumentoVisualizar({ id, pagina, busca, aoCarregar }: { id: string; pagina?: number; busca?: string; aoCarregar: (d: Documento | null) => void }) {
+  const { avisar, avisarErro, projetoAtivoId } = useEpisteme();
   const [doc, setDoc] = useState<Documento | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -21,6 +21,11 @@ export function DocumentoVisualizar({ id, aoCarregar }: { id: string; aoCarregar
   if (!doc) return <p className="subtitulo" style={{ padding: 24 }}>Carregando…</p>;
   return (
     <VisualizadorPdf
+      key={doc.id}
+      documentoId={doc.id}
+      paginaInicial={pagina}
+      buscaInicial={busca}
+      projetoId={projetoAtivoId}
       url={`/api/documentos/${doc.id}/arquivo`}
       titulo={doc.metadados.titulo ?? doc.nome_original ?? "Documento"}
       aoAbrirExterno={() =>
