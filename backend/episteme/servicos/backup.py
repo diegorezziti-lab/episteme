@@ -15,8 +15,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import sqlite3
+import threading
+import uuid
 import zipfile
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
@@ -28,6 +31,10 @@ from episteme.servicos.erros import ErroEpisteme
 
 FORMATO = 1
 PREFIXO = "episteme-backup-"
+PADRAO_ORIGINAL = re.compile(r"originais/([0-9a-f]{2})/([0-9a-f]{64})\.pdf")
+
+# TEC-004: um backup por vez dentro do processo; nomes temporários únicos.
+_TRAVA_BACKUP = threading.Lock()
 
 
 def _sha256_arquivo(caminho: Path) -> str:
@@ -59,6 +66,16 @@ def _contagens(conn: sqlite3.Connection) -> dict[str, int]:
 
 
 def criar_backup(cfg: Configuracao, destino_pasta: Path | None = None) -> Path:
+    with _TRAVA_BACKUP:
+        return _criar_backup(cfg, destino_pasta)
+
+
+def _original_valido(rel: str, sha: str) -> bool:
+    m = PADRAO_ORIGINAL.fullmatch(rel or "")
+    return bool(m) and m.group(2) == sha and m.group(1) == sha[:2]
+
+
+def _criar_backup(cfg: Configuracao, destino_pasta: Path | None) -> Path:
     if not cfg.banco.exists():
         raise ErroEpisteme("Não há banco de dados para copiar.")
     pasta = destino_pasta or cfg.pasta_backups
@@ -69,8 +86,9 @@ def criar_backup(cfg: Configuracao, destino_pasta: Path | None = None) -> Path:
     while final.exists():
         n += 1
         final = pasta / f"{PREFIXO}{carimbo}-{n}.zip"
-    parcial = final.with_suffix(".zip.parcial")
-    copia_banco = cfg.pasta_temporaria / f"backup-{carimbo}.db"
+    final.touch(exist_ok=False)  # reserva o nome
+    parcial = pasta / f"{final.name}.{uuid.uuid4().hex[:8]}.parcial"
+    copia_banco = cfg.pasta_temporaria / f"backup-{uuid.uuid4().hex}.db"
     cfg.pasta_temporaria.mkdir(parents=True, exist_ok=True)
 
     origem = sqlite3.connect(cfg.banco)
@@ -92,6 +110,8 @@ def criar_backup(cfg: Configuracao, destino_pasta: Path | None = None) -> Path:
                 {"caminho": "banco/episteme.db", "sha256": _sha256_arquivo(copia_banco), "tamanho": copia_banco.stat().st_size}
             )
             for sha, rel, tamanho in originais:
+                if not _original_valido(rel, sha):
+                    raise ErroEpisteme("Registro de original com caminho inválido no banco. Backup cancelado.")
                 caminho = cfg.pasta_dados / rel
                 if not caminho.exists():
                     raise ErroEpisteme(f"Original ausente no disco (sha256 {sha[:12]}…). Backup cancelado.")
@@ -115,6 +135,7 @@ def criar_backup(cfg: Configuracao, destino_pasta: Path | None = None) -> Path:
         parcial.replace(final)
     except BaseException:
         parcial.unlink(missing_ok=True)
+        final.unlink(missing_ok=True)
         raise
     finally:
         copia_banco.unlink(missing_ok=True)
@@ -127,6 +148,8 @@ def listar_backups(cfg: Configuracao) -> list[dict]:
     itens = []
     for p in sorted(cfg.pasta_backups.glob(f"{PREFIXO}*.zip"), reverse=True):
         st = p.stat()
+        if st.st_size == 0:  # nome reservado por um backup em andamento
+            continue
         itens.append(
             {
                 "nome": p.name,
@@ -178,6 +201,16 @@ def restaurar_backup(caminho_zip: Path, destino: Path) -> dict:
                 if not _membro_seguro(m.filename):
                     raise ErroEpisteme(f"Backup contém caminho não permitido: {m.filename!r}.")
             esperados = {a["caminho"]: a for a in manifesto.get("arquivos", [])}
+            # TEC-003: o manifesto só pode listar caminhos permitidos e exatamente os arquivos do ZIP.
+            for rel in esperados:
+                if not _membro_seguro(rel) or rel == "manifesto.json":
+                    raise ErroEpisteme(f"Manifesto contém caminho não permitido: {rel!r}.")
+            no_zip = {m.filename for m in membros if not m.is_dir()} - {"manifesto.json"}
+            if set(esperados) != no_zip:
+                raise ErroEpisteme("O manifesto não corresponde aos arquivos do backup.")
+            for rel, info in esperados.items():
+                if rel.startswith("originais/") and not _original_valido(rel, info.get("sha256", "")):
+                    raise ErroEpisteme(f"Original com nome divergente do hash: {rel!r}.")
             for m in membros:
                 if m.is_dir() or m.filename == "manifesto.json":
                     continue
@@ -216,6 +249,8 @@ def restaurar_backup(caminho_zip: Path, destino: Path) -> dict:
         finally:
             conn.close()
         for sha, rel in refs:
+            if not _original_valido(rel, sha):
+                raise ErroEpisteme("O banco do backup contém caminho de original inválido.")
             alvo = destino / rel
             if not alvo.exists() or _sha256_arquivo(alvo) != sha:
                 raise ErroEpisteme(f"Original referenciado ausente ou alterado: {rel}")

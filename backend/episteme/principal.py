@@ -100,6 +100,16 @@ def iniciar(cfg: Configuracao, abrir_navegador: bool = True) -> int:
             log.info("backup automático antes de migração: %s", caminho.name)
     migrar(cfg.banco)
 
+    from episteme.servicos.armazenamento import limpar_orfaos
+
+    engine_limpeza = criar_engine(cfg.banco)
+    try:
+        orfaos = limpar_orfaos(cfg, engine_limpeza)
+    finally:
+        engine_limpeza.dispose()
+    if orfaos:
+        log.info("originais sem registro removidos na inicialização: %s", orfaos)
+
     token = gerar_token()
     servidor: uvicorn.Server | None = None
 

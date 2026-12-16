@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import uuid
 import subprocess
 import sys
 from collections.abc import Callable, Iterator
@@ -382,7 +383,7 @@ def criar_app(
         d = _documento(s, did)
         if d.arquivo is None:
             raise NaoEncontrado("Este registro não possui arquivo.")
-        caminho = cfg.pasta_dados / d.arquivo.caminho_relativo
+        caminho = armazenamento.caminho_original(cfg, d.arquivo.sha256)
         if not caminho.exists():
             raise NaoEncontrado("Arquivo original ausente no disco. Verifique a pasta de dados ou restaure um backup.")
         return FileResponse(
@@ -396,7 +397,7 @@ def criar_app(
         d = _documento(s, did)
         if d.arquivo is None:
             raise NaoEncontrado("Este registro não possui arquivo.")
-        caminho = cfg.pasta_dados / d.arquivo.caminho_relativo
+        caminho = armazenamento.caminho_original(cfg, d.arquivo.sha256)
         if not caminho.exists():
             raise NaoEncontrado("Arquivo original ausente no disco.")
         _abrir(caminho)
@@ -455,7 +456,7 @@ def criar_app(
     def restaurar(dados: E.RestauracaoEntrada):
         origem = _backup_por_nome(dados.nome_backup)
         carimbo = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
-        destino = cfg.raiz / "restauracoes" / f"restauracao-{carimbo}"
+        destino = cfg.raiz / "restauracoes" / f"restauracao-{carimbo}-{uuid.uuid4().hex[:6]}"
         relatorio = backup.restaurar_backup(origem, destino)
         auditoria_simples("backup_restaurado_em_pasta_nova")
         return relatorio
