@@ -2,6 +2,18 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões seguem SemVer.
 
+## [0.2.1] — 17/12/2026 — Correção do ciclo de reinício (testes e início do serviço)
+
+Sem mudança no banco (continua na revisão `0002`) nem nas funções do Incremento B.
+
+### Corrigido
+- Testes de ponta a ponta: o reinício do servidor no meio do fluxo do Incremento A falhava no Windows (`net::ERR_CONNECTION_REFUSED` na porta 8799). Causa: o mecanismo de testes parava o serviço com `terminate()` (no Windows, `TerminateProcess`, sem limpeza, que deixa `instancia.json` da execução anterior) e considerava o serviço novo pronto quando "o arquivo existe e a porta aceita conexão". Esse critério aceitava o arquivo velho e a porta ainda aberta pelo processo antigo, entregando ao navegador o token velho antes de o serviço novo escutar. Não é regressão da aplicação. Detalhes em `docs/RELATORIO_v0.2.1.md`.
+- Mecanismo de testes (`tests/servidor_teste.py`, compartilhado): encerra pelo caminho real (`POST /api/sistema/encerrar`), só força se o serviço não terminar; exige a porta fechada após encerrar e livre antes de iniciar; considera o serviço pronto apenas quando há token novo e uma requisição autenticada com ele é aceita; saída do serviço em arquivo (não em PIPE não lido).
+- `episteme iniciar` e `episteme abrir`: deixam de confiar em `instancia.json` só porque a porta responde; confirmam que o serviço registrado reconhece o token. `iniciar --sem-navegador` não abre mais o navegador quando o serviço já está em execução.
+
+### Adicionado
+- `tests/test_ciclo_servidor.py` (6 testes): instância remanescente com porta ocupada, token não reconhecido, três reinícios seguidos do serviço real com encerramento ordenado, e o comportamento de `iniciar` diante de instância remanescente.
+
 ## [0.2.0] — 16/12/2026 — Incremento B (Biblioteca científica)
 
 ### Estabilização da fundação

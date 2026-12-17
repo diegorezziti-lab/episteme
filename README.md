@@ -2,10 +2,10 @@
 
 Estação de trabalho científica pessoal e local, usada pelo navegador do Windows e escrita em português brasileiro.
 
-**Versão atual: 0.2.0 (Incremento B, Biblioteca científica).** Inclui projetos com notas; biblioteca central de PDFs com originais preservados por SHA-256; extração de texto por página e busca no conteúdo (frases, E/OU/NÃO, sem distinção de acentos); sugestões de metadados com origem, sempre sujeitas à sua aprovação; coleções e etiquetas; visualizador com seleção de texto, busca no documento, destaques e anotações por projeto; backup e restauração verificados.
+**Versão atual: 0.2.1 (Incremento B, Biblioteca científica, com correção do ciclo de reinício nos testes).** Inclui projetos com notas; biblioteca central de PDFs com originais preservados por SHA-256; extração de texto por página e busca no conteúdo (frases, E/OU/NÃO, sem distinção de acentos); sugestões de metadados com origem, sempre sujeitas à sua aprovação; coleções e etiquetas; visualizador com seleção de texto, busca no documento, destaques e anotações por projeto; backup e restauração verificados.
 Ela **não** inclui inteligência artificial, OCR, importação de DOCX/TXT/RIS/BibTeX nem consultas a bases externas (veja [BACKLOG.md](BACKLOG.md)).
 
-**Já usa a v0.1.0?** Siga [docs/ATUALIZACAO_v0.2.0.md](docs/ATUALIZACAO_v0.2.0.md): instale em outra pasta; o primeiro início faz backup e atualiza o banco sozinho.
+**Já usa a v0.1.0?** Siga [docs/ATUALIZACAO_v0.2.0.md](docs/ATUALIZACAO_v0.2.0.md) com o pacote da 0.2.1: instale em outra pasta; o primeiro início faz backup e atualiza o banco sozinho. **Já usa a v0.2.0?** Siga [docs/ATUALIZACAO_v0.2.1.md](docs/ATUALIZACAO_v0.2.1.md) (sem mudança no banco).
 
 Os dados ficam no seu computador. Nenhum documento é enviado à internet: o serviço escuta somente em `127.0.0.1`.
 
@@ -24,7 +24,7 @@ Requisitos: Windows 10 ou 11 de 64 bits e cerca de 500 MB livres. Não é precis
    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
    ```
    Depois, feche e abra o PowerShell de novo.
-2. **Desbloqueie e extraia o pacote.** Clique com o botão direito em `Episteme-v0.2.0.zip`, vá em **Propriedades**, marque **Desbloquear** e clique em **OK**. Sem isso, o Controle de Aplicativo Inteligente do Windows 11 bloqueia os scripts. Depois, extraia em uma pasta local, como `C:\Programas\Episteme`. Não use uma pasta do OneDrive.
+2. **Desbloqueie e extraia o pacote.** Clique com o botão direito em `Episteme-v0.2.1.zip`, vá em **Propriedades**, marque **Desbloquear** e clique em **OK**. Sem isso, o Controle de Aplicativo Inteligente do Windows 11 bloqueia os scripts. Depois, extraia em uma pasta local, como `C:\Programas\Episteme`. Não use uma pasta do OneDrive.
 3. **Execute** `scripts\instalar.cmd` com um duplo clique. O script:
    - baixa o Python 3.14 e as bibliotecas com as versões fixadas em `backend/uv.lock`;
    - registra as versões instaladas em `versoes-instaladas.txt`;
@@ -78,6 +78,8 @@ Execute `scripts\testar.cmd`. O script instala as dependências de teste (pytest
 | [DECISIONS.md](DECISIONS.md) | decisões do Product Owner e da engenharia |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | arquitetura técnica implementada |
 | [docs/RELATORIO_v0.2.0.md](docs/RELATORIO_v0.2.0.md) | relatório de entrega da v0.2.0: testes, critérios, limitações |
+| [docs/RELATORIO_v0.2.1.md](docs/RELATORIO_v0.2.1.md) | v0.2.1: causa da falha do teste e2e no Windows e correção |
+| [docs/ATUALIZACAO_v0.2.1.md](docs/ATUALIZACAO_v0.2.1.md) | atualização da v0.2.0 para a v0.2.1 |
 | [docs/ATUALIZACAO_v0.2.0.md](docs/ATUALIZACAO_v0.2.0.md) | atualização da v0.1.0 e procedimento de volta |
 | [docs/ESTABILIZACAO_TEC.md](docs/ESTABILIZACAO_TEC.md) | correções TEC-001 a TEC-004 |
 | [docs/RELATORIO_v0.1.0.md](docs/RELATORIO_v0.1.0.md) | relatório de entrega da v0.1.0 |
@@ -102,6 +104,6 @@ npm ci
 npm run build                  # gera backend/episteme/static/interface
 ```
 
-Para gerar o pacote de distribuição, execute `scripts/empacotar.sh`, que produz `dist/Episteme-v0.2.0.zip`.
+Para gerar o pacote de distribuição, execute `scripts/empacotar.sh`, que produz `dist/Episteme-v0.2.1.zip`.
 
 Somente dados públicos ou sintéticos devem ser usados nesta fase. Não coloque documentos institucionais restritos, dados de participantes ou credenciais no repositório.

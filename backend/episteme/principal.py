@@ -60,6 +60,29 @@ def _porta_respondendo(porta: int) -> bool:
         return s.connect_ex((HOST, porta)) == 0
 
 
+def _instancia_ativa(inst: dict) -> bool:
+    """Confirma que o serviço registrado em instancia.json está vivo e reconhece o token.
+
+    Porta aberta não basta: o arquivo pode ter ficado de uma execução encerrada à força
+    (no Windows, sem limpeza) enquanto outro processo ocupa a porta.
+    """
+    try:
+        porta, token = int(inst["porta"]), str(inst["token"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    if not _porta_respondendo(porta):
+        return False
+    req = urllib.request.Request(
+        f"http://{HOST}:{porta}/api/sistema/estado",
+        headers={"Cookie": f"episteme_sessao={token}", "Host": f"{HOST}:{porta}"},
+    )
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=3) as r:
+            return r.status == 200
+    except OSError:
+        return False
+
+
 def _url_entrada(porta: int, token: str) -> str:
     return f"http://{HOST}:{porta}/entrar?t={token}"
 
@@ -109,9 +132,12 @@ def iniciar(cfg: Configuracao, abrir_navegador: bool = True) -> int:
     _configurar_log(cfg)
 
     inst = _ler_instancia(cfg)
-    if inst and _porta_respondendo(int(inst.get("porta", 0))):
-        print("O Episteme já está em execução. Abrindo o navegador…")
-        webbrowser.open(_url_entrada(inst["porta"], inst["token"]))
+    if inst and _instancia_ativa(inst):
+        if abrir_navegador:
+            print("O Episteme já está em execução. Abrindo o navegador…")
+            webbrowser.open(_url_entrada(inst["porta"], inst["token"]))
+        else:
+            print("O Episteme já está em execução.")
         return 0
     if _porta_respondendo(cfg.porta):
         print(f"ERRO: a porta {cfg.porta} já está em uso por outro programa. "
@@ -202,7 +228,7 @@ def encerrar(cfg: Configuracao) -> int:
 
 def abrir(cfg: Configuracao) -> int:
     inst = _ler_instancia(cfg)
-    if not inst or not _porta_respondendo(int(inst["porta"])):
+    if not inst or not _instancia_ativa(inst):
         print("O Episteme não está em execução. Use o atalho ou scripts\\iniciar.ps1.")
         return 1
     webbrowser.open(_url_entrada(inst["porta"], inst["token"]))

@@ -12,54 +12,18 @@ Navegador: variável EPISTEME_NAVEGADOR (caminho do executável) ou canal
 
 from __future__ import annotations
 
-import json
 import os
 import socket
-import subprocess
 import sys
-import time
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from pdf_sintetico import gerar_pdf  # noqa: E402
+from pdf_sintetico import gerar_pdf
+from servidor_teste import PORTA, Servidor, aguardar_porta_fechada
 
 pytestmark = pytest.mark.e2e
-PORTA = 8799
-RAIZ_BACKEND = Path(__file__).resolve().parents[2]
-
-
-def _porta_aberta(porta: int) -> bool:
-    with socket.socket() as s:
-        s.settimeout(0.3)
-        return s.connect_ex(("127.0.0.1", porta)) == 0
-
-
-class Servidor:
-    def __init__(self, home: Path):
-        self.home = home
-        self.proc: subprocess.Popen | None = None
-
-    def iniciar(self) -> str:
-        env = {**os.environ, "EPISTEME_HOME": str(self.home), "PYTHONIOENCODING": "utf-8"}
-        self.proc = subprocess.Popen(
-            [sys.executable, "-m", "episteme", "iniciar", "--sem-navegador", "--porta", str(PORTA)],
-            cwd=RAIZ_BACKEND, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-        )
-        inst = self.home / "execucao" / "instancia.json"
-        for _ in range(150):
-            if inst.exists() and _porta_aberta(PORTA):
-                return json.loads(inst.read_text(encoding="utf-8"))["token"]
-            if self.proc.poll() is not None:
-                raise RuntimeError(self.proc.stdout.read().decode("utf-8", "replace"))
-            time.sleep(0.1)
-        raise TimeoutError("servidor não iniciou")
-
-    def parar(self):
-        if self.proc and self.proc.poll() is None:
-            self.proc.terminate()
-            self.proc.wait(timeout=10)
 
 
 def _abrir_navegador(pw):
@@ -241,11 +205,7 @@ def test_fluxo_completo_incremento_a(tmp_path, capturas):
             p.get_by_role("button", name="Encerrar").click()
             p.get_by_role("alertdialog").get_by_role("button", name="Encerrar").click()
             expect(p.get_by_text("Episteme encerrado")).to_be_visible()
-            for _ in range(50):
-                if not _porta_aberta(PORTA):
-                    break
-                time.sleep(0.1)
-            assert not _porta_aberta(PORTA), "o serviço deveria ter sido encerrado"
+            aguardar_porta_fechada()  # falha com mensagem se o serviço continuar escutando
             ctx.close()
             nav.close()
             assert [e for e in erros_console if "401" not in e] == []
