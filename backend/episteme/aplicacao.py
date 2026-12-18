@@ -375,6 +375,10 @@ def criar_app(
             q = q.join(ProjetoDocumento, ProjetoDocumento.documento_id == Documento.id).where(
                 ProjetoDocumento.projeto_id == projeto_id
             )
+        if colecao_id and s.get(Colecao, colecao_id) is None:
+            raise NaoEncontrado("Coleção não encontrada (pode ter sido excluída). Limpe o filtro.")
+        if etiqueta_id and s.get(Etiqueta, etiqueta_id) is None:
+            raise NaoEncontrado("Etiqueta não encontrada (pode ter sido unificada ou excluída). Limpe o filtro.")
         if colecao_id:
             # BIB-010: por padrão, a coleção inclui os documentos das subcoleções (sem duplicar).
             alvo = {colecao_id}

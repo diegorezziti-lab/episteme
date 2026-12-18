@@ -25,6 +25,16 @@ def _x(t: object) -> str:
     return escape(_INVALIDOS_XML.sub("", str(t if t is not None else "")))
 
 
+def cabecalho_anexo(nome: str, extensao: str) -> dict:
+    """Content-Disposition seguro: nome ASCII de reserva + nome UTF-8 (RFC 6266/5987)."""
+    from urllib.parse import quote  # noqa: PLC0415
+    import unicodedata  # noqa: PLC0415
+
+    limpo = "".join(c if c.isalnum() or c in "-_ " else "_" for c in nome)[:80].strip() or "exportacao"
+    ascii_ = unicodedata.normalize("NFKD", limpo).encode("ascii", "ignore").decode() or "exportacao"
+    return {"Content-Disposition": f'attachment; filename="{ascii_}.{extensao}"; filename*=UTF-8\'\'{quote(limpo)}.{extensao}'}
+
+
 def _seg(texto: str, negrito: bool = False, italico: bool = False) -> dict:
     return {"texto": texto, "negrito": negrito, "italico": italico}
 

@@ -543,10 +543,10 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             blocos = [("titulo", m.titulo), ("nota", f"Versão {m.versao}. Exportado pelo Episteme."), ("tabela", (cab, linhas)),
                       ("secao", "Rastreabilidade por célula"), ("tabela", (cab_f, fontes_ln)), ("secao", "Referências"), ("tabela", (cab_r, lin_r))]
             return Response(exportacao.markdown(blocos).encode("utf-8"), media_type="text/markdown; charset=utf-8",
-                            headers={"Content-Disposition": f'attachment; filename="{nome}.md"'})
+                            headers=exportacao.cabecalho_anexo(nome, "md"))
         conteudo = exportacao.xlsx([(m.titulo, cab, linhas), ("Rastreabilidade", cab_f, fontes_ln), ("Referências", cab_r, lin_r)], m.titulo)
         return Response(conteudo, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        headers={"Content-Disposition": f'attachment; filename="{nome}.xlsx"'})
+                        headers=exportacao.cabecalho_anexo(nome, "xlsx"))
 
     # ================== CONCEITOS ==================
     def _conceito_saida(s: Session, c: Conceito) -> dict:
@@ -812,9 +812,9 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
         seguro = "".join(ch if ch.isalnum() or ch in "-_ " else "_" for ch in nome)[:80].strip() or "exportacao"
         if formato == "md":
             return Response(exportacao.markdown(blocos).encode("utf-8"), media_type="text/markdown; charset=utf-8",
-                            headers={"Content-Disposition": f'attachment; filename="{seguro}.md"'})
+                            headers=exportacao.cabecalho_anexo(seguro, "md"))
         return Response(exportacao.docx(blocos, titulo), media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                        headers={"Content-Disposition": f'attachment; filename="{seguro}.docx"'})
+                        headers=exportacao.cabecalho_anexo(seguro, "docx"))
 
     @app.get("/api/projetos/{pid}/conceitos/exportar")
     def exportar_conceitos(pid: str, formato: str = Query(default="docx", pattern="^(docx|md)$"), s: Session = Depends(sessao)):

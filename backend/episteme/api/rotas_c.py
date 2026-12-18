@@ -26,6 +26,7 @@ from episteme.modelos import (
     SignificadoCor,
 )
 from episteme.servicos import auditoria, crossref, paginacao, sugestoes
+from episteme.servicos.busca import _titulos
 from episteme.servicos.erros import ErroEpisteme, NaoEncontrado
 from episteme.api import esquemas as E
 
@@ -246,6 +247,9 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
                 for e in etiquetas
             ],
             "documentos_resultantes": len(todos),
+            "documentos_envolvidos": [{"id": did, "titulo": t} for did, t in sorted(
+                _titulos(s, sorted(todos)).items(), key=lambda x: (x[1] or "").casefold())][:200],
+            "documentos_excluidos": 0,  # unificar nunca exclui documentos
             "simulacao": dados.simular,
         }
         if dados.simular:

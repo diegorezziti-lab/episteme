@@ -212,6 +212,8 @@ class ExecutorTarefas:
 
     # ---------- processamento ----------
     def processar_pendentes(self) -> int:
+        """Processa a fila na thread atual (testes). Não roda junto com a thread do executor."""
+        self._parar.clear()
         n = 0
         while self.processar_proxima():
             n += 1

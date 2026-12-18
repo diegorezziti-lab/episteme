@@ -576,10 +576,10 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
         seguro = "".join(c if c.isalnum() or c in "-_ " else "_" for c in nome)[:80].strip() or "fichamento"
         if formato == "md":
             return Response(exportacao.markdown(blocos).encode("utf-8"), media_type="text/markdown; charset=utf-8",
-                            headers={"Content-Disposition": f'attachment; filename="{seguro}.md"'})
+                            headers=exportacao.cabecalho_anexo(seguro, "md"))
         return Response(exportacao.docx(blocos, titulo),
                         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                        headers={"Content-Disposition": f'attachment; filename="{seguro}.docx"'})
+                        headers=exportacao.cabecalho_anexo(seguro, "docx"))
 
     @app.get("/api/fichamentos/{fid}/exportar")
     def exportar_fichamento(fid: str, formato: str = Query(default="docx", pattern="^(docx|md)$"), s: Session = Depends(sessao)):
