@@ -27,7 +27,7 @@ from episteme.modelos import (
 )
 from episteme.servicos import abnt, auditoria, exportacao, fontes, modelos_padrao
 from episteme.servicos.busca import _titulos
-from episteme.servicos.erros import ErroEpisteme, NaoEncontrado
+from episteme.servicos.erros import ErroEpisteme, IntegridadeBloqueada, NaoEncontrado
 
 ROTULOS_TRECHO = {
     "citacao_direta": "Citação direta (texto do documento)",
@@ -57,6 +57,8 @@ ROTULOS_EDITORIAL = {
 
 
 class FonteEntrada(BaseModel):
+    # reaproveita uma fonte já registrada (de qualquer módulo) por cópia com origem registrada
+    reutilizar_fonte_id: str | None = None
     documento_id: str | None = None
     pagina: int | None = Field(default=None, ge=1)
     trecho: str = Field(default="", max_length=20000)
@@ -114,10 +116,66 @@ class EditorialEntrada(BaseModel):
 class ConferenciaEntrada(BaseModel):
     conferida: bool
     nota: str | None = Field(default=None, max_length=2000)
+    resultado: str | None = Field(default=None, pattern="^(confere|diverge)$")
+    justificativa: str | None = Field(default=None, max_length=4000)
+
+
+class FonteAlteracao(BaseModel):
+    """Correção de trecho, documento ou localização: gera nova versão e invalida a conferência humana."""
+    documento_id: str | None = None
+    pagina: int | None = Field(default=None, ge=1)
+    trecho: str | None = Field(default=None, max_length=20000)
+    pagina_editorial: str | None = Field(default=None, max_length=40)
+    motivo: str | None = Field(default=None, max_length=200)
 
 
 class ReutilizarEntrada(BaseModel):
     projeto_id: str
+
+
+def fonte_de_entrada(s: Session, entrada: FonteEntrada | None, trecho_padrao: str = "") -> FonteDocumental | None:
+    """Cria a fonte de um conteúdo a partir da entrada do componente de seleção de fontes:
+    reaproveitando uma fonte registrada (cópia com ``origem_fonte_id``), um destaque, ou
+    documento/página/trecho informados."""
+    if entrada is None:
+        return None
+    if entrada.reutilizar_fonte_id:
+        original = s.get(FonteDocumental, entrada.reutilizar_fonte_id)
+        if original is None:
+            raise NaoEncontrado("Fonte registrada não encontrada.")
+        return fontes.copiar_fonte(s, original)
+    if not (entrada.documento_id or entrada.destaque_id):
+        return None
+    return fontes.criar_fonte(s, entrada.documento_id, entrada.pagina, entrada.trecho or trecho_padrao,
+                              entrada.pagina_editorial, entrada.destaque_id, entrada.origem_texto)
+
+
+def sincronizar_textos(s: Session, fo: FonteDocumental) -> None:
+    """O texto de uma citação direta É o trecho da fonte: mantém os registros que a exibem iguais."""
+    from episteme.modelos import DefinicaoConceito  # noqa: PLC0415
+
+    for t in s.execute(select(FichamentoTrecho).where(FichamentoTrecho.fonte_id == fo.id,
+                                                      FichamentoTrecho.tipo == "citacao_direta")).scalars():
+        t.texto = fo.trecho
+    for d in s.execute(select(DefinicaoConceito).where(DefinicaoConceito.fonte_id == fo.id,
+                                                       DefinicaoConceito.natureza == "citacao_direta")).scalars():
+        d.texto = fo.trecho
+
+
+def verificar_exportacao(pend: list[dict], modo: str) -> None:
+    """Exportação FINAL recusada se houver citação direta bloqueada (regra aplicada no servidor,
+    independentemente da interface). Em modo rascunho, segue com as pendências marcadas."""
+    if pend and modo == "final":
+        raise IntegridadeBloqueada(
+            f"Há {len(pend)} citação(ões) direta(s) que não podem ser exportadas como citações acadêmicas válidas. "
+            "Confira-as no original ou exporte como rascunho, com as pendências identificadas.", pend)
+
+
+def cabecalho_rascunho(pend: list[dict]) -> list[tuple]:
+    if not pend:
+        return []
+    return [("alerta", f"RASCUNHO DE TRABALHO — contém {len(pend)} citação(ões) direta(s) não verificada(s), marcadas abaixo. "
+                       "Não use este arquivo como texto final sem conferir cada uma no original.")]
 
 
 def _limpar_campos(c: dict[str, str]) -> dict[str, str]:
@@ -174,13 +232,7 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
         return f
 
     def _novo_trecho(s: Session, fich: Fichamento, ordem: int, dados: TrechoEntrada) -> FichamentoTrecho:
-        fonte = None
-        if dados.fonte is not None and (dados.fonte.documento_id or dados.fonte.destaque_id):
-            fonte = fontes.criar_fonte(
-                s, dados.fonte.documento_id, dados.fonte.pagina,
-                dados.fonte.trecho or (dados.texto if dados.tipo == "citacao_direta" else ""),
-                dados.fonte.pagina_editorial, dados.fonte.destaque_id, dados.fonte.origem_texto,
-            )
+        fonte = fonte_de_entrada(s, dados.fonte, dados.texto if dados.tipo == "citacao_direta" else "")
         texto = dados.texto.strip()
         if dados.tipo == "citacao_direta":
             if fonte is None:
@@ -218,7 +270,8 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
         for t in trechos:
             fo = fts.get(t.fonte_id or "")
             item = {"id": t.id, "ordem": t.ordem, "tipo": t.tipo, "rotulo_tipo": ROTULOS_TRECHO[t.tipo], "texto": t.texto,
-                    "autoral": t.tipo != "citacao_direta", "fonte": fontes.fonte_saida(fo, titulos)}
+                    "autoral": t.tipo != "citacao_direta", "fonte": fontes.fonte_saida(fo, titulos),
+                    "integridade": fontes.integridade(fo, t.tipo == "citacao_direta")}
             if fo is not None and fo.documento_id:
                 item["chamada"] = abnt.chamada(s, fo.documento_id, fo.pagina_editorial, fo.pagina_editorial_origem, fo.pagina)
             lista.append(item)
@@ -409,17 +462,24 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
         f = _fich(s, t.fichamento_id)
         versionar(s, f, "item editado")
         if dados.tipo is not None and dados.tipo != t.tipo:
-            if dados.tipo == "citacao_direta" and not t.fonte_id:
-                raise ErroEpisteme("Para virar citação direta, o item precisa de documento e página de origem.")
-            if t.tipo == "citacao_direta" and dados.texto is None:
-                pass  # o texto permanece; passa a ser tratado como redação do pesquisador
+            if dados.tipo == "citacao_direta":
+                if not t.fonte_id:
+                    raise ErroEpisteme("Para virar citação direta, o item precisa de documento e página de origem.")
+                # o texto passa a ser afirmado como literal do documento: conferência refeita do zero
+                fo = s.get(FonteDocumental, t.fonte_id)
+                novo = (dados.texto if dados.texto is not None else t.texto).strip()
+                if not fontes.alterar_fonte(s, fo, trecho=novo, motivo="item passou a citação direta"):
+                    fontes.invalidar_conferencia(fo)
+                    fontes.verificar(s, fo)
+                t.texto = fo.trecho
+                dados.texto = None
+            # de citação direta para paráfrase etc.: o texto permanece, agora como redação do pesquisador
             t.tipo = dados.tipo
         if dados.texto is not None:
             if t.tipo == "citacao_direta":
                 fo = s.get(FonteDocumental, t.fonte_id)
-                fo.trecho = dados.texto.strip()
-                fontes.verificar(s, fo)
-                fo.conferido_em = None  # o texto mudou: a conferência humana anterior não vale mais
+                # o texto mudou: nova versão da fonte, conferência automática refeita, humana invalidada
+                fontes.alterar_fonte(s, fo, trecho=dados.texto, motivo="citação direta editada")
                 t.texto = fo.trecho
             else:
                 t.texto = dados.texto.strip()
@@ -475,15 +535,106 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
         return _saida(s, novo)
 
     # ---------- fontes ----------
+    @app.get("/api/fontes")
+    def listar_fontes(
+        documento_id: str | None = None,
+        projeto_id: str | None = None,
+        q: str | None = Query(default=None, max_length=300),
+        limite: int = Query(default=100, ge=1, le=500),
+        s: Session = Depends(sessao),
+    ):
+        """Fontes já registradas em qualquer módulo, para reaproveitar sem redigitar (seletor de fontes).
+        Fontes iguais (mesmo arquivo, página, página editorial e trecho) aparecem uma vez, com os usos."""
+        from episteme.modelos import (  # noqa: PLC0415
+            ArgumentoEvidencia, Argumento, CelulaFonte, Conceito, DefinicaoConceito, Matriz, MatrizCelula, MatrizLinha,
+        )
+
+        usos: dict[str, list[dict]] = {}
+
+        def uso(fid, modulo, oid, titulo, pid):
+            usos.setdefault(fid, []).append({"modulo": modulo, "id": oid, "titulo": titulo, "projeto_id": pid})
+
+        for fid, fich_id, titulo, pid in s.execute(
+                select(FichamentoTrecho.fonte_id, Fichamento.id, Fichamento.titulo, Fichamento.projeto_id)
+                .join(Fichamento, Fichamento.id == FichamentoTrecho.fichamento_id).where(FichamentoTrecho.fonte_id.is_not(None))).all():
+            uso(fid, "fichamento", fich_id, titulo, pid)
+        for fid, mid, titulo, pid in s.execute(
+                select(CelulaFonte.fonte_id, Matriz.id, Matriz.titulo, Matriz.projeto_id)
+                .join(MatrizCelula, MatrizCelula.id == CelulaFonte.celula_id).join(MatrizLinha, MatrizLinha.id == MatrizCelula.linha_id)
+                .join(Matriz, Matriz.id == MatrizLinha.matriz_id)).all():
+            uso(fid, "matriz", mid, titulo, pid)
+        for fid, cid, nome, pid in s.execute(
+                select(DefinicaoConceito.fonte_id, Conceito.id, Conceito.nome, Conceito.projeto_id)
+                .join(Conceito, Conceito.id == DefinicaoConceito.conceito_id).where(DefinicaoConceito.fonte_id.is_not(None))).all():
+            uso(fid, "conceito", cid, nome, pid)
+        for fid, aid, enun, pid in s.execute(
+                select(ArgumentoEvidencia.fonte_id, Argumento.id, Argumento.enunciado, Argumento.projeto_id)
+                .join(Argumento, Argumento.id == ArgumentoEvidencia.argumento_id).where(ArgumentoEvidencia.fonte_id.is_not(None))).all():
+            uso(fid, "argumento", aid, enun[:120], pid)
+        consulta = select(FonteDocumental).where(FonteDocumental.documento_id.is_not(None)).order_by(FonteDocumental.criado_em.desc())
+        if documento_id:
+            consulta = consulta.where(FonteDocumental.documento_id == documento_id)
+        itens = list(s.execute(consulta).scalars())
+        if projeto_id:
+            itens = [f for f in itens if any(u["projeto_id"] in (projeto_id, None) for u in usos.get(f.id, []))]
+        if q and q.strip():
+            alvo = fontes.dobrar_estrito(q)
+            itens = [f for f in itens if alvo in fontes.dobrar_estrito(f.trecho)]
+        vistos: dict[tuple, dict] = {}
+        titulos = _titulos(s, sorted({f.documento_id for f in itens if f.documento_id}))
+        for f in itens:
+            chave = (f.arquivo_sha256, f.pagina, f.pagina_editorial, fontes.colapsar(f.trecho))
+            if chave in vistos:
+                vistos[chave]["usos"] += usos.get(f.id, [])
+                vistos[chave]["equivalentes"] += 1
+                continue
+            if len(vistos) >= limite:
+                continue
+            saida = fontes.fonte_saida(f, titulos)
+            saida["usos"] = list(usos.get(f.id, []))
+            saida["equivalentes"] = 1
+            vistos[chave] = saida
+        return {"fontes": list(vistos.values()),
+                "aviso": "Reaproveitar cria uma cópia vinculada à fonte escolhida (origem registrada); alterar uma não altera a outra."}
+
     @app.get("/api/fontes/{fid}")
     def obter_fonte(fid: str, s: Session = Depends(sessao)):
         fo = _fonte(s, fid)
         return fontes.fonte_saida(fo, _titulos(s, [fo.documento_id] if fo.documento_id else []))
 
+    @app.get("/api/fontes/{fid}/versoes")
+    def versoes_fonte(fid: str, s: Session = Depends(sessao)):
+        fo = _fonte(s, fid)
+        regs = s.execute(select(RegistroVersao).where(RegistroVersao.entidade == "fonte", RegistroVersao.entidade_id == fid)
+                         .order_by(RegistroVersao.versao.desc())).scalars().all()
+        return {"versao_atual": fo.versao or 1,
+                "versoes": [{"versao": r.versao, "motivo": r.motivo, "criado_em": r.criado_em, "dados": r.dados} for r in regs]}
+
+    @app.put("/api/fontes/{fid}")
+    def alterar_fonte(fid: str, dados: FonteAlteracao, s: Session = Depends(sessao)):
+        fo = _fonte(s, fid)
+        campos = dados.model_fields_set
+        mudou = fontes.alterar_fonte(
+            s, fo, documento_id=dados.documento_id if "documento_id" in campos else None,
+            pagina=dados.pagina if "pagina" in campos else None,
+            trecho=dados.trecho if "trecho" in campos else None,
+            pagina_editorial=dados.pagina_editorial, editorial_informada="pagina_editorial" in campos,
+            motivo=dados.motivo or "fonte corrigida",
+        )
+        if mudou:
+            sincronizar_textos(s, fo)
+            auditoria.registrar(s, "fonte_alterada", "fonte", fo.id, f"versão {fo.versao}")
+        s.commit()
+        return fontes.fonte_saida(fo, _titulos(s, [fo.documento_id] if fo.documento_id else []))
+
     @app.put("/api/fontes/{fid}/editorial")
     def confirmar_editorial(fid: str, dados: EditorialEntrada, s: Session = Depends(sessao)):
         fo = _fonte(s, fid)
-        fontes.confirmar_editorial(s, fo, dados.pagina_editorial)
+        # a página editorial faz parte da localização: mudar invalida a conferência humana anterior
+        fontes.alterar_fonte(s, fo, pagina_editorial=dados.pagina_editorial, editorial_informada=True,
+                             motivo="página editorial do trecho")
+        if not dados.pagina_editorial:
+            fontes.confirmar_editorial(s, fo, None)
         s.commit()
         return fontes.fonte_saida(fo)
 
@@ -497,28 +648,53 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
     @app.put("/api/fontes/{fid}/conferencia")
     def conferir_fonte(fid: str, dados: ConferenciaEntrada, s: Session = Depends(sessao)):
         fo = _fonte(s, fid)
-        fontes.registrar_conferencia(fo, dados.conferida, dados.nota)
-        auditoria.registrar(s, "conferencia_humana", "fonte", fo.id, "conferida" if dados.conferida else "desfeita")
+        fontes.registrar_conferencia(fo, dados.conferida, dados.nota, dados.resultado, dados.justificativa)
+        auditoria.registrar(s, "conferencia_humana", "fonte", fo.id,
+                            (fo.conferencia_resultado or "conferida") if dados.conferida else "desfeita")
         s.commit()
         return fontes.fonte_saida(fo)
 
     @app.get("/api/fontes/{fid}/citacao")
-    def citacao_formatada(fid: str, s: Session = Depends(sessao)):
-        """Cópia formatada de um trecho com chamada autor-data e referência (só metadados aprovados)."""
+    def citacao_formatada(
+        fid: str,
+        tipo: str = Query(default="citacao_direta", pattern="^(citacao_direta|indireta)$"),
+        modo: str = Query(default="final", pattern="^(final|rascunho)$"),
+        s: Session = Depends(sessao),
+    ):
+        """Cópia de uma citação com chamada autor-data e referência (só metadados aprovados).
+
+        ``tipo=citacao_direta``: o trecho literal entre aspas (ou recuado, se longo). Recusada (409)
+        em modo final quando a integridade está bloqueada; em ``modo=rascunho`` sai com a marca
+        inequívoca de pendência. ``tipo=indireta`` (paráfrase, síntese): só chamada e referência; o
+        trecho literal não é copiado, e não há teste de correspondência literal."""
         fo = _fonte(s, fid)
         ch = abnt.chamada(s, fo.documento_id, fo.pagina_editorial, fo.pagina_editorial_origem, fo.pagina)
         ref = abnt.referencia(s, fo.documento_id)
         avisos = list(ch["pendencias"]) + [f"referência incompleta: {p}" for p in ref["pendencias"]]
-        if fo.conferido_em is None:
-            avisos.append("trecho ainda não conferido pelo pesquisador no original")
+        base = {"chamada": ch["texto"], "referencia": ref["texto"], "referencia_completa": ref["completa"]}
+        if tipo == "indireta":
+            return {**base, "citacao": ch["texto"], "avisos": avisos, "integridade": fontes.integridade(fo, False), "rascunho": False}
+        integ = fontes.integridade(fo, True)
+        if integ["estado"] == "bloqueada" and modo == "final":
+            raise IntegridadeBloqueada(
+                "Esta citação direta não pode ser copiada como citação acadêmica válida: " + "; ".join(integ["motivos"]) + ".",
+                [{"fonte_id": fo.id, "motivos": integ["motivos"]}],
+            )
         if fo.origem_texto == "ocr":
             avisos.append("trecho de OCR: confira a transcrição no original")
-        return {"citacao": f"“{fo.trecho}” {ch['texto']}.", "chamada": ch["texto"], "referencia": ref["texto"],
-                "referencia_completa": ref["completa"], "avisos": avisos}
+        longa = abnt.citacao_longa(fo.trecho)
+        texto = f"{fo.trecho} {ch['texto']}." if longa else f"“{fo.trecho}” {ch['texto']}."
+        rascunho = integ["estado"] == "bloqueada"
+        if rascunho:
+            texto = "[RASCUNHO — CITAÇÃO NÃO VERIFICADA: " + "; ".join(integ["motivos"]) + "] " + texto
+        return {**base, "citacao": texto, "longa": longa, "avisos": avisos + integ["motivos"], "integridade": integ,
+                "rascunho": rascunho}
 
     # ---------- exportação ----------
-    def _blocos_fichamento(s: Session, f: Fichamento, nivel: str = "titulo") -> tuple[list[tuple], set[str]]:
+    def _blocos_fichamento(s: Session, f: Fichamento, nivel: str = "titulo", modo: str = "final",
+                           pend: list | None = None) -> tuple[list[tuple], set[str]]:
         d = _saida(s, f)
+        pend = pend if pend is not None else []
         B: list[tuple] = [(nivel, d["titulo"])]
         meta = [f"Modalidade: {modelos_padrao.MODALIDADES[f.modalidade]['nome']}",
                 f"Estado de revisão: {f.estado_revisao.replace('_', ' ')}", f"Versão: {f.versao}"]
@@ -549,7 +725,12 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             B.append(("rotulo", t["rotulo_tipo"]))
             fo = t["fonte"]
             if t["tipo"] == "citacao_direta":
-                B.append(("citacao", f"{t['texto']} {t.get('chamada', {}).get('texto', '')}".strip()))
+                integ = t["integridade"]
+                if integ["estado"] == "bloqueada":
+                    pend.append({"fichamento": f.titulo, "item_id": t["id"], "fonte_id": fo["id"] if fo else None,
+                                 "trecho": t["texto"][:160], "motivos": integ["motivos"]})
+                    B.append(("alerta", "CITAÇÃO NÃO VERIFICADA — não usar como citação acadêmica: " + "; ".join(integ["motivos"]) + "."))
+                B += exportacao.citacao_abnt(t["texto"], t.get("chamada", {}).get("texto", ""))
             else:
                 B.append(exportacao.p(t["texto"]))
             if fo:
@@ -587,23 +768,31 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
                         headers=exportacao.cabecalho_anexo(seguro, "docx"))
 
     @app.get("/api/fichamentos/{fid}/exportar")
-    def exportar_fichamento(fid: str, formato: str = Query(default="docx", pattern="^(docx|md)$"), s: Session = Depends(sessao)):
+    def exportar_fichamento(fid: str, formato: str = Query(default="docx", pattern="^(docx|md)$"),
+                            modo: str = Query(default="final", pattern="^(final|rascunho)$"), s: Session = Depends(sessao)):
         f = _fich(s, fid)
-        blocos, docs = _blocos_fichamento(s, f)
+        pend: list[dict] = []
+        blocos, docs = _blocos_fichamento(s, f, "titulo", modo, pend)
+        verificar_exportacao(pend, modo)
+        blocos = cabecalho_rascunho(pend) + blocos
         blocos += _referencias(s, docs)
         blocos.append(("nota", "Exportado pelo Episteme. Citações diretas são texto do documento; os demais itens são do pesquisador."))
-        return _resposta(blocos, formato, f.titulo, f.titulo)
+        return _resposta(blocos, formato, f.titulo + (" (rascunho)" if pend else ""), f.titulo)
 
     @app.get("/api/projetos/{pid}/fichamentos/exportar")
-    def exportar_fichamentos_projeto(pid: str, formato: str = Query(default="docx", pattern="^(docx|md)$"), s: Session = Depends(sessao)):
+    def exportar_fichamentos_projeto(pid: str, formato: str = Query(default="docx", pattern="^(docx|md)$"),
+                                     modo: str = Query(default="final", pattern="^(final|rascunho)$"), s: Session = Depends(sessao)):
         p = s.get(Projeto, pid)
         if p is None:
             raise NaoEncontrado("Projeto não encontrado.")
         blocos: list[tuple] = [("titulo", f"Fichamentos — {p.titulo}")]
         todos: set[str] = set()
+        pend: list[dict] = []
         for f in s.execute(select(Fichamento).where(Fichamento.projeto_id == pid).order_by(Fichamento.titulo)).scalars():
-            b, docs = _blocos_fichamento(s, f, "secao")
+            b, docs = _blocos_fichamento(s, f, "secao", modo, pend)
             blocos += b
             todos |= docs
+        verificar_exportacao(pend, modo)
+        blocos = blocos[:1] + cabecalho_rascunho(pend) + blocos[1:]
         blocos += _referencias(s, todos)
-        return _resposta(blocos, formato, f"Fichamentos - {p.titulo}", p.titulo)
+        return _resposta(blocos, formato, f"Fichamentos - {p.titulo}" + (" (rascunho)" if pend else ""), p.titulo)

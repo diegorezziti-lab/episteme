@@ -126,7 +126,10 @@ def criar_app(
     # ---------- Erros ----------
     @app.exception_handler(ErroEpisteme)
     async def _erro(_: Request, exc: ErroEpisteme):
-        return JSONResponse({"detalhe": exc.mensagem}, status_code=exc.status)
+        corpo = {"detalhe": exc.mensagem}
+        if getattr(exc, "pendencias", None) is not None:
+            corpo["pendencias"] = exc.pendencias
+        return JSONResponse(corpo, status_code=exc.status)
 
     @app.exception_handler(RequestValidationError)
     async def _validacao(_: Request, exc: RequestValidationError):

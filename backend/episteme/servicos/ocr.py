@@ -126,14 +126,22 @@ def diagnosticar(caminho_configurado: str | None = None, renovar: bool = False) 
     return d
 
 
-def renderizar_pgm(caminho_pdf: Path, numero: int, dpi: int = DPI_PADRAO) -> bytes:
-    """Renderiza a página física ``numero`` em tons de cinza e devolve a imagem PGM (P5)."""
+def rotacao_da_pagina(rotacoes: dict | None, numero: int) -> int:
+    """Rotação de visualização escolhida pelo pesquisador para a página (graus, sentido horário)."""
+    if not rotacoes:
+        return 0
+    return int((rotacoes.get("paginas") or {}).get(str(numero), rotacoes.get("documento") or 0)) % 360
+
+
+def renderizar_pgm(caminho_pdf: Path, numero: int, dpi: int = DPI_PADRAO, rotacao: int = 0) -> bytes:
+    """Renderiza a página física ``numero`` em tons de cinza e devolve a imagem PGM (P5).
+    ``rotacao`` (0/90/180/270, horário) gira só a imagem enviada ao OCR; o PDF não muda."""
     with TRAVA_PDFIUM:
         pdf = pdfium.PdfDocument(str(caminho_pdf))
         try:
             pg = pdf[numero - 1]
             try:
-                bmp = pg.render(scale=dpi / 72, grayscale=True)
+                bmp = pg.render(scale=dpi / 72, grayscale=True, rotation=rotacao if rotacao in (90, 180, 270) else 0)
                 w, h, stride = bmp.width, bmp.height, bmp.stride
                 buf = bytes(bmp.buffer)
             finally:

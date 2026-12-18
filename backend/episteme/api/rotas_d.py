@@ -40,6 +40,8 @@ class OcrEntrada(BaseModel):
     idioma: str = Field(default="por+eng", max_length=20)
     paginas: list[int] | None = Field(default=None, max_length=20000)
     intervalo: str | None = Field(default=None, max_length=500)  # ex.: "1-5, 9, 12-14"
+    # 006-A: usar a rotação de visualização escolhida pelo pesquisador (documento/página) ao reconhecer
+    considerar_rotacao: bool = False
 
 
 class CaminhoTesseractEntrada(BaseModel):
@@ -138,7 +140,14 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable, indexador, exec
         if dados.modo == "selecionadas" and dados.intervalo:
             paginas = interpretar_intervalo(dados.intervalo, (doc.arquivo.num_paginas if doc.arquivo else 0) or 0)
         diag = ocr.diagnosticar(cfg.extras.get("caminho_tesseract"))
-        t = tarefas.criar_tarefa_ocr(s, did, dados.modo, dados.idioma, paginas, diag)
+        rotacoes = None
+        if dados.considerar_rotacao:
+            from episteme.modelos import EstadoLeitura  # noqa: PLC0415
+
+            e = s.get(EstadoLeitura, did)
+            if e is not None and (e.rotacao or e.rotacoes):
+                rotacoes = {"documento": e.rotacao or 0, "paginas": dict(e.rotacoes or {})}
+        t = tarefas.criar_tarefa_ocr(s, did, dados.modo, dados.idioma, paginas, diag, rotacoes)
         auditoria.registrar(s, "ocr_solicitado", "documento", did, f"{t.total} página(s); {dados.idioma}")
         s.commit()
         executor.notificar()

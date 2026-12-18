@@ -150,6 +150,8 @@ CAMPOS_METADADO = (
     "data_disponibilizacao",
     "outros_identificadores",
     "numero_paginas",
+    "organizadores",
+    "editores",
 )
 VERSOES_DOCUMENTAIS = ("versao_editorial", "manuscrito_aceito", "manuscrito_autor", "preprint", "outra")
 
@@ -191,6 +193,9 @@ class MetadadoDocumento(Base):
     outros_identificadores: Mapped[str | None] = mapped_column(Text, nullable=True)
     # rev. 0004 (BIB-016): total de páginas de um LIVRO (≠ ``paginas``, intervalo de artigo/capítulo)
     numero_paginas: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # rev. 0005: responsáveis pela obra (org., ed.), separados dos autores; mesma forma "Sobrenome, Nome"
+    organizadores: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    editores: Mapped[list | None] = mapped_column(JSON, nullable=True)
 
     documento: Mapped[Documento] = relationship(back_populates="metadados")
 
@@ -371,6 +376,9 @@ class EstadoLeitura(Base):
     documento_id: Mapped[str] = mapped_column(ForeignKey("documento.id", ondelete="CASCADE"), primary_key=True)
     pagina: Mapped[int] = mapped_column(Integer, default=1)
     zoom: Mapped[str] = mapped_column(String(20), default="largura")
+    # rev. 0005: rotação de VISUALIZAÇÃO (0/90/180/270) do documento e por página ({"12": 90}); o PDF não muda
+    rotacao: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    rotacoes: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
 
 
@@ -519,6 +527,12 @@ class FonteDocumental(Base):
     conferido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     conferencia_nota: Mapped[str | None] = mapped_column(Text, nullable=True)
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    # rev. 0005 (006-A): conferência humana explícita e fontes reaproveitáveis com versão
+    conferencia_resultado: Mapped[str | None] = mapped_column(String(20), nullable=True)  # confere | diverge
+    conferencia_justificativa: Mapped[str | None] = mapped_column(Text, nullable=True)
+    conferencia_verificacao: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    versao: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    origem_fonte_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
 
 class ModeloRegistro(Base):
@@ -588,7 +602,7 @@ class RegistroVersao(Base):
 
 
 TIPOS_COLUNA = ("texto", "numero", "data", "selecao", "documento", "trecho", "conceito", "estado_revisao")
-NATUREZAS_CELULA = ("documental", "autoral", "nao_informada")
+NATUREZAS_CELULA = ("documental", "autoral", "metadado", "nao_informada")
 
 
 class Matriz(Base):
@@ -629,6 +643,11 @@ class MatrizCelula(Base):
     observacao: Mapped[str | None] = mapped_column(Text, nullable=True)
     versao: Mapped[int] = mapped_column(Integer, default=1)
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+    # rev. 0005: distingue célula vazia (ainda não trabalhada), não informado pela fonte e não aplicável
+    estado_preenchimento: Mapped[str] = mapped_column(String(20), default="preenchida", server_default="preenchida")
+
+
+ESTADOS_PREENCHIMENTO = ("preenchida", "vazia", "nao_informado", "nao_aplicavel")
 
 
 class CelulaFonte(Base):

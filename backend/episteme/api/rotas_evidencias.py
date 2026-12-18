@@ -18,9 +18,18 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from episteme.api.rotas_fichamentos import ROTULOS_EDITORIAL, ROTULOS_VERIFICACAO, FonteEntrada
+from episteme.api.rotas_fichamentos import (
+    ROTULOS_EDITORIAL,
+    ROTULOS_VERIFICACAO,
+    FonteEntrada,
+    cabecalho_rascunho,
+    fonte_de_entrada,
+    sincronizar_textos,
+    verificar_exportacao,
+)
 from episteme.config import Configuracao
 from episteme.modelos import (
+    ESTADOS_PREENCHIMENTO,
     ESTADOS_REVISAO,
     NATUREZAS_CELULA,
     RELACOES_EVIDENCIA,
@@ -50,7 +59,12 @@ from episteme.servicos.erros import ErroEpisteme, NaoEncontrado
 
 ROTULOS_RELACAO = {"favoravel": "Favoráveis", "contraria": "Contrárias", "contextual": "Contextuais", "limitadora": "Limitadoras"}
 ROTULOS_NOTA = {"observacao": "Observação", "interpretacao": "Interpretação", "hipotese": "Hipótese", "lacuna": "Lacuna"}
-ROTULOS_NATUREZA = {"documental": "documental", "autoral": "autoral (pesquisador)", "nao_informada": "não informada"}
+ROTULOS_NATUREZA = {"documental": "documental", "autoral": "autoral (pesquisador)", "metadado": "metadados aprovados",
+                    "nao_informada": "não informada"}
+ROTULOS_PREENCHIMENTO = {"preenchida": "", "vazia": "", "nao_informado": "[não informado pela fonte]",
+                         "nao_aplicavel": "[não se aplica]"}
+ROTULOS_NATUREZA_DEF = {"citacao_direta": "Citação direta", "parafrase": "Paráfrase do pesquisador",
+                        "sintese": "Síntese do pesquisador", "autoral": "Formulação autoral do pesquisador"}
 
 
 class Coluna(BaseModel):
@@ -58,6 +72,7 @@ class Coluna(BaseModel):
     nome: str = Field(min_length=1, max_length=200)
     tipo: str = Field(pattern="^(" + "|".join(TIPOS_COLUNA) + ")$")
     opcoes: list[str] | None = Field(default=None, max_length=100)
+    largura: int | None = Field(default=None, ge=80, le=1200)  # px na interface (ajuste do pesquisador)
 
 
 class MatrizEntrada(BaseModel):
@@ -88,6 +103,8 @@ class CelulaEntrada(BaseModel):
     valor: str | int | float | None = None
     natureza: str | None = Field(default=None, pattern="^(" + "|".join(NATUREZAS_CELULA) + ")$")
     observacao: str | None = Field(default=None, max_length=10000)
+    # vazia (não trabalhada), nao_informado (a fonte não traz), nao_aplicavel; omitido = deduzido do valor
+    estado_preenchimento: str | None = Field(default=None, pattern="^(" + "|".join(ESTADOS_PREENCHIMENTO) + ")$")
 
 
 class FonteCelulaEntrada(BaseModel):
@@ -96,8 +113,16 @@ class FonteCelulaEntrada(BaseModel):
     nota: str | None = Field(default=None, max_length=5000)
 
 
+class MapeamentoColuna(BaseModel):
+    # "metadado:autor_ano", "metadado:documento", "campo:<id>", "item:<id>" ou None (não preencher)
+    origem: str | None = Field(default=None, max_length=80)
+    estado: str | None = Field(default=None, pattern="^(vazia|nao_informado|nao_aplicavel)$")
+
+
 class DeFichamentoEntrada(BaseModel):
     fichamento_id: str
+    # coluna -> conteúdo escolhido pelo pesquisador na prévia. Omitido: só as correspondências explícitas.
+    mapeamento: dict[str, MapeamentoColuna] | None = None
 
 
 class ReutilizarEntrada(BaseModel):
@@ -111,12 +136,29 @@ class ConceitoEntrada(BaseModel):
 
 class DefinicaoEntrada(BaseModel):
     texto: str = Field(default="", max_length=20000)
-    natureza: str = Field(default="citacao_direta", pattern="^(citacao_direta|parafrase|autoral)$")
+    natureza: str = Field(default="citacao_direta", pattern="^(citacao_direta|parafrase|sintese|autoral)$")
     autor: str | None = Field(default=None, max_length=300)
     ano: str | None = Field(default=None, max_length=20)
     referencial: str | None = Field(default=None, max_length=300)
     observacoes: str | None = Field(default=None, max_length=10000)
     fonte: FonteEntrada | None = None
+
+
+class DefinicaoAtualizacao(BaseModel):
+    texto: str | None = Field(default=None, max_length=20000)
+    natureza: str | None = Field(default=None, pattern="^(citacao_direta|parafrase|sintese|autoral)$")
+    autor: str | None = Field(default=None, max_length=300)
+    ano: str | None = Field(default=None, max_length=20)
+    referencial: str | None = Field(default=None, max_length=300)
+    observacoes: str | None = Field(default=None, max_length=10000)
+    fonte: FonteEntrada | None = None  # substitui a fonte (nova ou reaproveitada)
+    remover_fonte: bool = False
+    motivo: str | None = Field(default=None, max_length=200)
+
+
+class RelacaoAtualizacao(BaseModel):
+    tipo: str | None = Field(default=None, pattern="^(convergencia|divergencia|complementaridade)$")
+    nota: str | None = Field(default=None, max_length=5000)
 
 
 class RelacaoEntrada(BaseModel):
@@ -138,6 +180,17 @@ class EvidenciaEntrada(BaseModel):
     nota: str | None = Field(default=None, max_length=10000)
 
 
+class EvidenciaAtualizacao(BaseModel):
+    relacao: str | None = Field(default=None, pattern="^(" + "|".join(RELACOES_EVIDENCIA) + ")$")
+    nota: str | None = Field(default=None, max_length=10000)  # justificativa da relação evidência–argumento
+    fonte: FonteEntrada | None = None
+
+
+class NotaArgumentoAtualizacao(BaseModel):
+    tipo: str | None = Field(default=None, pattern="^(" + "|".join(TIPOS_NOTA_ARGUMENTO) + ")$")
+    texto: str | None = Field(default=None, min_length=1, max_length=20000)
+
+
 class NotaArgumentoEntrada(BaseModel):
     tipo: str = Field(pattern="^(" + "|".join(TIPOS_NOTA_ARGUMENTO) + ")$")
     texto: str = Field(min_length=1, max_length=20000)
@@ -150,6 +203,8 @@ def _validar_colunas(colunas: list[Coluna]) -> list[dict]:
     out = []
     for c in colunas:
         d = {"id": c.id, "nome": c.nome.strip(), "tipo": c.tipo}
+        if c.largura:
+            d["largura"] = c.largura
         if c.tipo == "selecao":
             ops = [o.strip()[:120] for o in (c.opcoes or []) if o and o.strip()]
             if not ops:
@@ -185,10 +240,15 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
     def _criar_fonte(s: Session, entrada: FonteEntrada | None, fonte_id: str | None) -> FonteDocumental:
         if fonte_id:
             return fontes.copiar_fonte(s, _obter(s, FonteDocumental, fonte_id, "Fonte"))
-        if entrada is None or not (entrada.documento_id or entrada.destaque_id):
+        fo = fonte_de_entrada(s, entrada)
+        if fo is None:
             raise ErroEpisteme("Informe o documento (e, de preferência, a página e o trecho) da fonte.")
-        return fontes.criar_fonte(s, entrada.documento_id, entrada.pagina, entrada.trecho, entrada.pagina_editorial,
-                                  entrada.destaque_id, entrada.origem_texto)
+        return fo
+
+    def _integ_trecho(fo: FonteDocumental | None) -> dict:
+        """Trecho transcrito do documento (célula, evidência) é afirmado como literal; fonte sem trecho
+        (só documento/página como apoio) não passa por teste literal."""
+        return fontes.integridade(fo, bool(fo is not None and (fo.trecho or "").strip()))
 
     def _versao(s: Session, entidade: str, oid: str, versao: int, dados: dict, motivo: str | None) -> None:
         s.add(RegistroVersao(entidade=entidade, entidade_id=oid, versao=versao, dados=_json(dados), motivo=motivo))
@@ -259,16 +319,19 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             fo = fontes.fonte_saida(fts.get(v.fonte_id), titulos)
             if fo:
                 fo["nota"] = v.nota
+                fo["integridade"] = _integ_trecho(fts.get(v.fonte_id))
                 por_celula[v.celula_id].append(fo)
         por_linha = defaultdict(dict)
         for c in celulas:
             fs = por_celula.get(c.id, [])
             # A coluna "documento" identifica a própria fonte da linha: não é afirmação que precise de suporte.
             identifica_fonte = tipos.get(c.coluna_id) == "documento"
-            sem_suporte = not identifica_fonte and (
+            estado = c.estado_preenchimento or ("preenchida" if c.valor not in (None, "") else "vazia")
+            sem_suporte = not identifica_fonte and estado == "preenchida" and c.natureza != "metadado" and (
                 (c.natureza == "documental" and not fs) or (c.natureza != "autoral" and not fs and c.valor not in (None, "")))
             por_linha[c.linha_id][c.coluna_id] = {
                 "id": c.id, "valor": c.valor, "natureza": c.natureza, "observacao": c.observacao, "versao": c.versao,
+                "estado_preenchimento": estado,
                 "fontes": fs, "sem_suporte_documental": sem_suporte,
                 "coluna_removida": c.coluna_id not in tipos,
                 "exibicao": titulos.get(c.valor) if tipos.get(c.coluna_id) == "documento" else
@@ -381,9 +444,19 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             elif col["tipo"] == "documento" and s.get(Documento, str(valor)) is None:
                 raise NaoEncontrado("Documento não encontrado.")
         if cel.valor is not None or cel.observacao:
-            _versao(s, "celula", cel.id, cel.versao, {"valor": cel.valor, "natureza": cel.natureza, "observacao": cel.observacao}, "célula editada")
+            _versao(s, "celula", cel.id, cel.versao, {"valor": cel.valor, "natureza": cel.natureza, "observacao": cel.observacao,
+                    "estado_preenchimento": cel.estado_preenchimento}, "célula editada")
+            cel.versao += 1
+        if cel.valor is None and not cel.observacao and cel.estado_preenchimento not in (None, "preenchida", "vazia"):
+            _versao(s, "celula", cel.id, cel.versao, {"valor": cel.valor, "natureza": cel.natureza, "observacao": cel.observacao,
+                    "estado_preenchimento": cel.estado_preenchimento}, "célula editada")
             cel.versao += 1
         cel.valor = valor
+        if dados.estado_preenchimento in ("nao_informado", "nao_aplicavel"):
+            cel.valor = None
+            cel.estado_preenchimento = dados.estado_preenchimento
+        else:
+            cel.estado_preenchimento = "preenchida" if valor is not None else "vazia"
         if dados.observacao is not None:
             cel.observacao = dados.observacao.strip() or None
         if dados.natureza is not None:
@@ -418,42 +491,125 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
         s.commit()
         return _matriz_saida(s, _matriz(s, ln.matriz_id))
 
+    def _conteudos_fichamento(s: Session, f: Fichamento) -> dict[str, dict]:
+        """Conteúdos de um fichamento disponíveis para a matriz, cada um com a sua natureza."""
+        out: dict[str, dict] = {}
+        if f.documento_id:
+            out["metadado:documento"] = {"rotulo": "Documento do fichamento", "valor": f.documento_id, "natureza": "documental",
+                                         "exibicao": _titulos(s, [f.documento_id]).get(f.documento_id)}
+            m = abnt.metadados_aprovados(s, f.documento_id)
+            if m is not None:
+                ch = abnt.chamada(s, f.documento_id, None, "sem_numero", None)["texto"].strip("()")
+                if m.autores or m.organizadores or m.editores or m.emissor:
+                    out["metadado:autor_ano"] = {"rotulo": "Autor/ano (metadados aprovados)", "valor": ch, "natureza": "metadado"}
+        rotulos = dict(modelos_padrao.ROTULOS_CAMPOS)
+        if f.modelo_id and (mod := s.get(ModeloRegistro, f.modelo_id)):
+            rotulos.update({c["id"]: c["nome"] for c in mod.definicao.get("campos", [])})
+        for k, v in (f.campos or {}).items():
+            out[f"campo:{k}"] = {"rotulo": f"Campo “{rotulos.get(k, k)}” (redação do pesquisador)", "valor": v, "natureza": "autoral",
+                                 "campo": k}
+        from episteme.api.rotas_fichamentos import ROTULOS_TRECHO  # noqa: PLC0415
+
+        for t in s.execute(select(FichamentoTrecho).where(FichamentoTrecho.fichamento_id == f.id).order_by(FichamentoTrecho.ordem)).scalars():
+            out[f"item:{t.id}"] = {"rotulo": ROTULOS_TRECHO.get(t.tipo, t.tipo), "valor": t.texto,
+                                   "natureza": "documental" if t.tipo == "citacao_direta" else "autoral",
+                                   "tipo_item": t.tipo, "fonte_id": t.fonte_id}
+        return out
+
+    def _sugestoes(m: Matriz, conteudos: dict[str, dict]) -> dict[str, dict]:
+        """Só correspondências EXPLÍCITAS: coluna de documento ← documento; Autor/ano ← metadados
+        aprovados (ou o campo autor/ano do fichamento); coluna com o mesmo significado de um campo do
+        fichamento (ex.: campo “Resultados” → coluna Resultados). Itens (citações, paráfrases) nunca
+        são distribuídos automaticamente: um trecho teórico não vira “resultado” sem decisão humana."""
+        sug: dict[str, dict] = {}
+        for c in m.colunas:
+            cid, tipo = c["id"], c["tipo"]
+            origem, motivo = None, None
+            if tipo == "documento" and "metadado:documento" in conteudos:
+                origem, motivo = "metadado:documento", "documento do fichamento"
+            elif cid == "autor_ano":
+                if "metadado:autor_ano" in conteudos:
+                    origem, motivo = "metadado:autor_ano", "metadados aprovados do documento"
+                elif "campo:autor_ano" in conteudos:
+                    origem, motivo = "campo:autor_ano", "campo Autor/ano do fichamento"
+            else:
+                for chave, ct in conteudos.items():
+                    if chave.startswith("campo:") and modelos_padrao.MAPA_FICHAMENTO_COLUNA.get(ct["campo"], ct["campo"]) == cid:
+                        origem, motivo = chave, "campo do fichamento com o mesmo significado"
+                        break
+            if origem and tipo == "selecao" and conteudos[origem]["valor"] not in c.get("opcoes", []):
+                origem, motivo = None, None  # valor livre fora das opções: o pesquisador escolhe
+            if origem:
+                sug[cid] = {"origem": origem, "motivo": motivo}
+        return sug
+
+    @app.get("/api/matrizes/{mid}/de-fichamento/previa")
+    def previa_de_fichamento(mid: str, fichamento_id: str, s: Session = Depends(sessao)):
+        """Prévia do mapeamento fichamento → linha da matriz, antes de gravar."""
+        m = _matriz(s, mid)
+        f = _obter(s, Fichamento, fichamento_id, "Fichamento")
+        conteudos = _conteudos_fichamento(s, f)
+        sug = _sugestoes(m, conteudos)
+        return {
+            "fichamento": {"id": f.id, "titulo": f.titulo, "modalidade": f.modalidade},
+            "conteudos": [{"chave": k, **{x: v for x, v in ct.items() if x != "campo"}} for k, ct in conteudos.items()],
+            "colunas": [{**c, "sugestao": sug.get(c["id"])} for c in m.colunas],
+            "aviso": "Só foram sugeridas correspondências explícitas. Escolha o conteúdo de cada coluna; colunas sem escolha ficam vazias.",
+        }
+
     @app.post("/api/matrizes/{mid}/de-fichamento", status_code=201)
     def linha_de_fichamento(mid: str, dados: DeFichamentoEntrada, s: Session = Depends(sessao)):
-        """EVI-007: cria uma linha a partir de um fichamento, sem redigitar, mantendo os vínculos."""
+        """EVI-007: cria uma linha a partir de um fichamento, sem redigitar, mantendo vínculos e natureza."""
         m = _matriz(s, mid)
         f = _obter(s, Fichamento, dados.fichamento_id, "Fichamento")
         if f.projeto_id not in (None, m.projeto_id):
             raise ErroEpisteme("O fichamento pertence a outro projeto. Reutilize-o neste projeto antes.")
+        conteudos = _conteudos_fichamento(s, f)
+        if dados.mapeamento is None:
+            mapa = {cid: MapeamentoColuna(origem=x["origem"]) for cid, x in _sugestoes(m, conteudos).items()}
+        else:
+            mapa = dados.mapeamento
+        cols = {c["id"]: c for c in m.colunas}
+        for cid, mp in mapa.items():
+            if cid not in cols:
+                raise NaoEncontrado(f"Coluna “{cid}” não existe nesta matriz.")
+            if mp.origem and mp.origem not in conteudos:
+                raise ErroEpisteme("Conteúdo escolhido não pertence ao fichamento.")
+            if mp.origem and cols[cid]["tipo"] == "selecao" and conteudos[mp.origem]["valor"] not in cols[cid].get("opcoes", []):
+                raise ErroEpisteme(f"“{cols[cid]['nome']}” aceita só as opções cadastradas.")
+            if mp.origem == "metadado:documento" and cols[cid]["tipo"] != "documento":
+                raise ErroEpisteme("O documento só pode ir para uma coluna do tipo documento.")
         ordem = (s.scalar(select(func.max(MatrizLinha.ordem)).where(MatrizLinha.matriz_id == mid)) or 0) + 1
         ln = MatrizLinha(matriz_id=mid, ordem=ordem, documento_id=f.documento_id, fichamento_id=f.id)
         s.add(ln)
         s.flush()
-        ids_colunas = {c["id"]: c for c in m.colunas}
         preenchidas = []
-        col_doc = next((c["id"] for c in m.colunas if c["tipo"] == "documento"), None)
-        if f.documento_id and col_doc:
-            s.add(MatrizCelula(linha_id=ln.id, coluna_id=col_doc, valor=f.documento_id, natureza="documental"))
-            preenchidas.append(col_doc)
-        for campo, valor in (f.campos or {}).items():
-            alvo = modelos_padrao.MAPA_FICHAMENTO_COLUNA.get(campo, campo)
-            col = ids_colunas.get(alvo)
-            if col and col["tipo"] in ("texto", "trecho") and alvo not in preenchidas:
-                s.add(MatrizCelula(linha_id=ln.id, coluna_id=alvo, valor=valor, natureza="autoral",
-                                   observacao=f"Do fichamento “{f.titulo}” (campo {modelos_padrao.ROTULOS_CAMPOS.get(campo, campo)})."))
-                preenchidas.append(alvo)
-        col_trecho = next((c["id"] for c in m.colunas if c["tipo"] == "trecho" and c["id"] not in preenchidas), None)
-        citacoes = [t for t in s.execute(select(FichamentoTrecho).where(FichamentoTrecho.fichamento_id == f.id)
-                                         .order_by(FichamentoTrecho.ordem)).scalars() if t.tipo == "citacao_direta" and t.fonte_id]
-        if col_trecho and citacoes:
-            cel = MatrizCelula(linha_id=ln.id, coluna_id=col_trecho, valor=citacoes[0].texto, natureza="documental",
-                               observacao=f"Citações diretas do fichamento “{f.titulo}”.")
+        for cid, mp in mapa.items():
+            if not mp.origem:
+                if mp.estado in ("nao_informado", "nao_aplicavel"):
+                    s.add(MatrizCelula(linha_id=ln.id, coluna_id=cid, valor=None, natureza="nao_informada",
+                                       estado_preenchimento=mp.estado))
+                continue
+            ct = conteudos[mp.origem]
+            valor = ct["valor"]
+            if cols[cid]["tipo"] == "numero":
+                try:
+                    valor = float(str(valor).replace(",", "."))
+                    valor = int(valor) if valor.is_integer() else valor
+                except ValueError as exc:
+                    raise ErroEpisteme(f"“{cols[cid]['nome']}” aceita só números.") from exc
+            obs = {"metadado:autor_ano": "Dos metadados aprovados do documento.",
+                   "metadado:documento": None}.get(mp.origem, f"Do fichamento “{f.titulo}” ({ct['rotulo']}).")
+            cel = MatrizCelula(linha_id=ln.id, coluna_id=cid, valor=valor, natureza=ct["natureza"], observacao=obs,
+                               estado_preenchimento="preenchida")
             s.add(cel)
             s.flush()
-            for t in citacoes:
-                fo = fontes.copiar_fonte(s, s.get(FonteDocumental, t.fonte_id))
-                s.add(CelulaFonte(celula_id=cel.id, fonte_id=fo.id))
-            preenchidas.append(col_trecho)
+            if ct.get("fonte_id"):
+                original = s.get(FonteDocumental, ct["fonte_id"])
+                if original is not None:
+                    fo = fontes.copiar_fonte(s, original)
+                    s.add(CelulaFonte(celula_id=cel.id, fonte_id=fo.id))
+            preenchidas.append(cid)
         m.atualizado_em = datetime.now().astimezone()
         s.commit()
         out = _matriz_saida(s, m)
@@ -505,15 +661,18 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
     def _texto_celula(cel: dict | None, col: dict) -> str:
         if not cel:
             return ""
+        if cel.get("estado_preenchimento") in ("nao_informado", "nao_aplicavel"):
+            return ROTULOS_PREENCHIMENTO[cel["estado_preenchimento"]]
         v = cel.get("exibicao") or cel.get("valor")
         return "" if v is None else str(v)
 
     @app.get("/api/matrizes/{mid}/exportar")
-    def exportar_matriz(mid: str, formato: str = Query(default="xlsx", pattern="^(xlsx|md)$"), s: Session = Depends(sessao)):
+    def exportar_matriz(mid: str, formato: str = Query(default="xlsx", pattern="^(xlsx|md)$"),
+                        modo: str = Query(default="final", pattern="^(final|rascunho)$"), s: Session = Depends(sessao)):
         m = _matriz(s, mid)
         d = _matriz_saida(s, m)
         cab = [c["nome"] for c in m.colunas]
-        linhas, fontes_ln, docs = [], [], set()
+        linhas, fontes_ln, docs, pend = [], [], set(), []
         for i, ln in enumerate(d["linhas"], start=1):
             linhas.append([_texto_celula(ln["celulas"].get(c["id"]), c) for c in m.colunas])
             if ln["documento_id"]:
@@ -523,31 +682,46 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
                 if not cel:
                     continue
                 if not cel["fontes"]:
-                    if cel["valor"] not in (None, ""):
-                        fontes_ln.append([i, c["nome"], ROTULOS_NATUREZA[cel["natureza"]],
-                                          "SEM SUPORTE DOCUMENTAL" if cel["sem_suporte_documental"] else "", "", "", "", "", "", "", cel["observacao"] or ""])
+                    if cel["valor"] not in (None, "") or cel.get("estado_preenchimento") in ("nao_informado", "nao_aplicavel"):
+                        fontes_ln.append([i, c["nome"], ROTULOS_NATUREZA.get(cel["natureza"], cel["natureza"]),
+                                          "SEM SUPORTE DOCUMENTAL" if cel["sem_suporte_documental"] else
+                                          ROTULOS_PREENCHIMENTO.get(cel.get("estado_preenchimento") or "", ""),
+                                          "", "", "", "", "", "", "", cel["observacao"] or ""])
                     continue
                 for fo in cel["fontes"]:
                     if fo["documento_id"]:
                         docs.add(fo["documento_id"])
+                    integ = fo.get("integridade") or {"estado": "nao_se_aplica", "motivos": []}
+                    if integ["estado"] == "bloqueada":
+                        pend.append({"linha": i, "coluna": c["nome"], "fonte_id": fo["id"], "trecho": (fo["trecho"] or "")[:160],
+                                     "motivos": integ["motivos"]})
                     fontes_ln.append([
-                        i, c["nome"], ROTULOS_NATUREZA[cel["natureza"]], fo.get("documento_titulo") or fo["documento_id"] or "documento removido",
+                        i, c["nome"], ROTULOS_NATUREZA.get(cel["natureza"], cel["natureza"]), fo.get("documento_titulo") or fo["documento_id"] or "documento removido",
                         fo["pagina"] or "", f"{fo['pagina_editorial'] or '—'} ({ROTULOS_EDITORIAL.get(fo['pagina_editorial_origem'], '')})",
                         fo["trecho"], fo["origem_texto"], ROTULOS_VERIFICACAO.get(fo["verificacao"], fo["verificacao"]),
-                        "sim" if fo["conferido_em"] else "não", "; ".join(x for x in (fo.get("nota"), cel["observacao"]) if x),
+                        "sim" if fo["conferido_em"] else "não",
+                        ("NÃO VERIFICADA — " + "; ".join(integ["motivos"])) if integ["estado"] == "bloqueada" else
+                        ("válida" if integ["estado"] == "valida" else "—"),
+                        "; ".join(x for x in (fo.get("nota"), fo.get("conferencia_justificativa"), cel["observacao"]) if x),
                     ])
         refs = [abnt.referencia(s, did) for did in sorted(docs)]
+        verificar_exportacao(pend, modo)
         cab_f = ["Linha", "Coluna", "Natureza", "Documento", "Página física", "Página editorial (origem)", "Trecho",
-                 "Origem do texto", "Conferência automática", "Conferido pelo pesquisador", "Notas"]
+                 "Origem do texto", "Conferência automática", "Conferido pelo pesquisador", "Integridade da citação", "Notas"]
         cab_r = ["Referência (ABNT, metadados aprovados)", "Completa", "Pendências"]
         lin_r = [[r["texto"], "sim" if r["completa"] else "não", "; ".join(r["pendencias"])] for r in sorted(refs, key=lambda r: r["texto"].casefold())]
         nome = "".join(ch if ch.isalnum() or ch in "-_ " else "_" for ch in m.titulo)[:80].strip() or "matriz"
         if formato == "md":
-            blocos = [("titulo", m.titulo), ("nota", f"Versão {m.versao}. Exportado pelo Episteme."), ("tabela", (cab, linhas)),
+            blocos = [("titulo", m.titulo), *cabecalho_rascunho(pend), ("nota", f"Versão {m.versao}. Exportado pelo Episteme."), ("tabela", (cab, linhas)),
                       ("secao", "Rastreabilidade por célula"), ("tabela", (cab_f, fontes_ln)), ("secao", "Referências"), ("tabela", (cab_r, lin_r))]
             return Response(exportacao.markdown(blocos).encode("utf-8"), media_type="text/markdown; charset=utf-8",
                             headers=exportacao.cabecalho_anexo(nome, "md"))
-        conteudo = exportacao.xlsx([(m.titulo, cab, linhas), ("Rastreabilidade", cab_f, fontes_ln), ("Referências", cab_r, lin_r)], m.titulo)
+        abas = [(m.titulo, cab, linhas), ("Rastreabilidade", cab_f, fontes_ln), ("Referências", cab_r, lin_r)]
+        if pend:
+            nome += " (rascunho)"
+            abas.insert(0, ("RASCUNHO - pendências", ["Linha", "Coluna", "Trecho", "Motivo"],
+                            [[x["linha"], x["coluna"], x["trecho"], "[RASCUNHO] " + "; ".join(x["motivos"])] for x in pend]))
+        conteudo = exportacao.xlsx(abas, m.titulo)
         return Response(conteudo, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         headers=exportacao.cabecalho_anexo(nome, "xlsx"))
 
@@ -562,7 +736,8 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             "origem_conceito_id": c.origem_conceito_id, "atualizado_em": c.atualizado_em,
             "definicoes": [{"id": d.id, "texto": d.texto, "natureza": d.natureza, "autor": d.autor, "ano": d.ano,
                             "referencial": d.referencial, "observacoes": d.observacoes,
-                            "fonte": fontes.fonte_saida(fts.get(d.fonte_id or ""), titulos)} for d in defs],
+                            "fonte": fontes.fonte_saida(fts.get(d.fonte_id or ""), titulos),
+                            "integridade": fontes.integridade(fts.get(d.fonte_id or ""), d.natureza == "citacao_direta")} for d in defs],
             "relacoes": [{"id": r.id, "origem_id": r.origem_id, "destino_id": r.destino_id, "tipo": r.tipo, "nota": r.nota} for r in rels],
         }
 
@@ -613,11 +788,7 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
     def adicionar_definicao(cid: str, dados: DefinicaoEntrada, s: Session = Depends(sessao)):
         c = _obter(s, Conceito, cid, "Conceito")
         _versionar_conceito(s, c, "definição adicionada")
-        fo = None
-        if dados.fonte is not None and (dados.fonte.documento_id or dados.fonte.destaque_id):
-            if dados.natureza == "citacao_direta" and not dados.fonte.trecho:
-                dados.fonte.trecho = dados.texto
-            fo = _criar_fonte(s, dados.fonte, None)
+        fo = fonte_de_entrada(s, dados.fonte, dados.texto if dados.natureza == "citacao_direta" else "")
         texto = dados.texto.strip()
         if dados.natureza == "citacao_direta":
             if fo is None:
@@ -643,6 +814,68 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
         s.commit()
         return _conceito_saida(s, c)
 
+    @app.put("/api/definicoes/{did}")
+    def atualizar_definicao(did: str, dados: DefinicaoAtualizacao, s: Session = Depends(sessao)):
+        """Edição de uma definição com versão do conceito. Corrigir a natureza (ex.: registrada por
+        engano como citação direta) não exige excluir e recriar."""
+        d = _obter(s, DefinicaoConceito, did, "Definição")
+        c = _obter(s, Conceito, d.conceito_id, "Conceito")
+        _versionar_conceito(s, c, dados.motivo or "definição editada")
+        campos = dados.model_fields_set
+        for k in ("autor", "ano", "referencial", "observacoes"):
+            if k in campos:
+                v = getattr(dados, k)
+                setattr(d, k, (v or "").strip() or None)
+        antiga_fonte = None
+        if dados.remover_fonte and d.fonte_id:
+            antiga_fonte, d.fonte_id = d.fonte_id, None
+        if dados.fonte is not None:
+            nova = fonte_de_entrada(s, dados.fonte, (dados.texto if dados.texto is not None else d.texto)
+                                    if (dados.natureza or d.natureza) == "citacao_direta" else "")
+            if nova is None:
+                raise ErroEpisteme("Informe o documento ou escolha uma fonte registrada.")
+            antiga_fonte, d.fonte_id = d.fonte_id, nova.id
+        natureza = dados.natureza or d.natureza
+        texto = dados.texto.strip() if dados.texto is not None else d.texto
+        fo = s.get(FonteDocumental, d.fonte_id) if d.fonte_id else None
+        if natureza == "citacao_direta":
+            if fo is None:
+                raise ErroEpisteme("Uma definição em citação direta precisa de documento e página de origem.")
+            if d.natureza != "citacao_direta" or dados.texto is not None or dados.fonte is not None:
+                # o texto passa a ser afirmado (ou reafirmado) como literal: nova conferência
+                if not fontes.alterar_fonte(s, fo, trecho=texto or fo.trecho, motivo="definição em citação direta"):
+                    if d.natureza != "citacao_direta":
+                        fontes.invalidar_conferencia(fo)
+                        fontes.verificar(s, fo)
+                texto = fo.trecho
+        if not (texto or "").strip():
+            raise ErroEpisteme("Informe o texto da definição.")
+        d.natureza, d.texto = natureza, texto
+        if antiga_fonte:
+            s.flush()
+            s.execute(delete(FonteDocumental).where(FonteDocumental.id == antiga_fonte))
+        s.commit()
+        return _conceito_saida(s, c)
+
+    @app.get("/api/conceitos/{cid}/versoes")
+    def versoes_conceito(cid: str, s: Session = Depends(sessao)):
+        c = _obter(s, Conceito, cid, "Conceito")
+        regs = s.execute(select(RegistroVersao).where(RegistroVersao.entidade == "conceito", RegistroVersao.entidade_id == cid)
+                         .order_by(RegistroVersao.versao.desc())).scalars().all()
+        return {"versao_atual": c.versao, "versoes": [{"versao": r.versao, "motivo": r.motivo, "criado_em": r.criado_em, "dados": r.dados} for r in regs]}
+
+    @app.put("/api/relacoes-definicao/{rid}")
+    def atualizar_relacao(rid: str, dados: RelacaoAtualizacao, s: Session = Depends(sessao)):
+        r = _obter(s, RelacaoDefinicao, rid, "Relação")
+        c = _obter(s, Conceito, r.conceito_id, "Conceito")
+        _versionar_conceito(s, c, "relação editada")
+        if dados.tipo:
+            r.tipo = dados.tipo
+        if "nota" in dados.model_fields_set:
+            r.nota = (dados.nota or "").strip() or None
+        s.commit()
+        return _conceito_saida(s, c)
+
     @app.post("/api/conceitos/{cid}/relacoes", status_code=201)
     def relacionar_definicoes(cid: str, dados: RelacaoEntrada, s: Session = Depends(sessao)):
         c = _obter(s, Conceito, cid, "Conceito")
@@ -657,6 +890,7 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
     def excluir_relacao(rid: str, s: Session = Depends(sessao)):
         r = _obter(s, RelacaoDefinicao, rid, "Relação")
         c = _obter(s, Conceito, r.conceito_id, "Conceito")
+        _versionar_conceito(s, c, "relação removida")
         s.delete(r)
         s.commit()
         return _conceito_saida(s, c)
@@ -691,13 +925,15 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
         notas = s.execute(select(ArgumentoNota).where(ArgumentoNota.argumento_id == a.id).order_by(ArgumentoNota.criado_em)).scalars().all()
         grupos = {r: [] for r in RELACOES_EVIDENCIA}
         for e in evs:
-            grupos[e.relacao].append({"id": e.id, "relacao": e.relacao, "nota": e.nota, "fonte": fontes.fonte_saida(fts.get(e.fonte_id or ""), titulos)})
+            grupos[e.relacao].append({"id": e.id, "relacao": e.relacao, "nota": e.nota, "fonte": fontes.fonte_saida(fts.get(e.fonte_id or ""), titulos),
+                                      "integridade": _integ_trecho(fts.get(e.fonte_id or ""))})
         return {
             "id": a.id, "projeto_id": a.projeto_id, "enunciado": a.enunciado, "observacoes": a.observacoes, "versao": a.versao,
             "origem_argumento_id": a.origem_argumento_id, "atualizado_em": a.atualizado_em,
             "evidencias": grupos, "contagens": {r: len(v) for r, v in grupos.items()},
             "aviso_contagem": "As contagens indicam apenas quantas evidências foram registradas; não expressam grau de verdade nem força do argumento.",
             "notas": [{"id": n.id, "tipo": n.tipo, "texto": n.texto, "criado_em": n.criado_em} for n in notas],
+            "rotulos_relacao": {"favoravel": "Favorável", "contraria": "Contrária", "contextual": "Contextual", "limitadora": "Limitadora"},
         }
 
     @app.get("/api/projetos/{pid}/argumentos")
@@ -768,6 +1004,46 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
         s.commit()
         return _argumento_saida(s, a)
 
+    @app.put("/api/argumentos/evidencias/{eid}")
+    def atualizar_evidencia(eid: str, dados: EvidenciaAtualizacao, s: Session = Depends(sessao)):
+        """Reclassificar a evidência, registrar a justificativa da relação ou trocar a fonte, com histórico."""
+        e = _obter(s, ArgumentoEvidencia, eid, "Evidência")
+        a = _obter(s, Argumento, e.argumento_id, "Argumento")
+        _versionar_argumento(s, a, "evidência editada" + (f" ({e.relacao} → {dados.relacao})" if dados.relacao and dados.relacao != e.relacao else ""))
+        if dados.relacao:
+            e.relacao = dados.relacao
+        if "nota" in dados.model_fields_set:
+            e.nota = (dados.nota or "").strip() or None
+        if dados.fonte is not None:
+            nova = fonte_de_entrada(s, dados.fonte)
+            if nova is None:
+                raise ErroEpisteme("Informe o documento ou escolha uma fonte registrada.")
+            antiga, e.fonte_id = e.fonte_id, nova.id
+            if antiga:
+                s.flush()
+                s.execute(delete(FonteDocumental).where(FonteDocumental.id == antiga))
+        s.commit()
+        return _argumento_saida(s, a)
+
+    @app.put("/api/argumentos/notas/{nid}")
+    def atualizar_nota_argumento(nid: str, dados: NotaArgumentoAtualizacao, s: Session = Depends(sessao)):
+        n = _obter(s, ArgumentoNota, nid, "Nota")
+        a = _obter(s, Argumento, n.argumento_id, "Argumento")
+        _versionar_argumento(s, a, "nota editada")
+        if dados.tipo:
+            n.tipo = dados.tipo
+        if dados.texto is not None:
+            n.texto = dados.texto.strip()
+        s.commit()
+        return _argumento_saida(s, a)
+
+    @app.get("/api/argumentos/{aid}/versoes")
+    def versoes_argumento(aid: str, s: Session = Depends(sessao)):
+        a = _obter(s, Argumento, aid, "Argumento")
+        regs = s.execute(select(RegistroVersao).where(RegistroVersao.entidade == "argumento", RegistroVersao.entidade_id == aid)
+                         .order_by(RegistroVersao.versao.desc())).scalars().all()
+        return {"versao_atual": a.versao, "versoes": [{"versao": r.versao, "motivo": r.motivo, "criado_em": r.criado_em, "dados": r.dados} for r in regs]}
+
     @app.post("/api/argumentos/{aid}/notas", status_code=201)
     def adicionar_nota_argumento(aid: str, dados: NotaArgumentoEntrada, s: Session = Depends(sessao)):
         a = _obter(s, Argumento, aid, "Argumento")
@@ -819,9 +1095,16 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
         return Response(exportacao.docx(blocos, titulo), media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                         headers=exportacao.cabecalho_anexo(seguro, "docx"))
 
+    def _chamada_fonte(s: Session, fo: dict | None) -> str:
+        if not fo or not fo.get("documento_id"):
+            return ""
+        return abnt.chamada(s, fo["documento_id"], fo["pagina_editorial"], fo["pagina_editorial_origem"], fo["pagina"])["texto"]
+
     @app.get("/api/projetos/{pid}/conceitos/exportar")
-    def exportar_conceitos(pid: str, formato: str = Query(default="docx", pattern="^(docx|md)$"), s: Session = Depends(sessao)):
+    def exportar_conceitos(pid: str, formato: str = Query(default="docx", pattern="^(docx|md)$"),
+                           modo: str = Query(default="final", pattern="^(final|rascunho)$"), s: Session = Depends(sessao)):
         p = _projeto(s, pid)
+        pend: list[dict] = []
         B: list[tuple] = [("titulo", f"Banco de conceitos — {p.titulo}"),
                           ("nota", "Definições registradas por autor. Nenhuma definição foi consolidada automaticamente.")]
         for c in s.execute(select(Conceito).where(Conceito.projeto_id == pid).order_by(Conceito.nome)).scalars():
@@ -832,9 +1115,13 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             for df in d["definicoes"]:
                 B.append(("subsecao", " ".join(x for x in (df["autor"] or "Autor não informado", f"({df['ano']})" if df["ano"] else "") if x)))
                 if df["natureza"] == "citacao_direta":
-                    B += [("rotulo", "Citação direta"), ("citacao", df["texto"])]
+                    B.append(("rotulo", "Citação direta"))
+                    if df["integridade"]["estado"] == "bloqueada":
+                        pend.append({"conceito": c.nome, "definicao_id": df["id"], "trecho": df["texto"][:160], "motivos": df["integridade"]["motivos"]})
+                        B.append(("alerta", "CITAÇÃO NÃO VERIFICADA — não usar como citação acadêmica: " + "; ".join(df["integridade"]["motivos"]) + "."))
+                    B += exportacao.citacao_abnt(df["texto"], _chamada_fonte(s, df["fonte"]))
                 else:
-                    B += [("rotulo", "Paráfrase do pesquisador" if df["natureza"] == "parafrase" else "Formulação autoral do pesquisador"), exportacao.p(df["texto"])]
+                    B += [("rotulo", ROTULOS_NATUREZA_DEF.get(df["natureza"], df["natureza"])), exportacao.p(df["texto"])]
                 if df["referencial"]:
                     B.append(("nota", f"Referencial: {df['referencial']}"))
                 B.append(("nota", _local(df["fonte"])))
@@ -842,11 +1129,15 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             for r in d["relacoes"]:
                 B.append(("nota", f"Relação ({r['tipo']}) registrada pelo pesquisador: {nomes.get(r['origem_id'])} × {nomes.get(r['destino_id'])}"
                                   + (f" — {r['nota']}" if r["nota"] else "")))
-        return _baixar(B, formato, f"Conceitos - {p.titulo}", p.titulo)
+        verificar_exportacao(pend, modo)
+        B = B[:1] + cabecalho_rascunho(pend) + B[1:]
+        return _baixar(B, formato, f"Conceitos - {p.titulo}" + (" (rascunho)" if pend else ""), p.titulo)
 
     @app.get("/api/projetos/{pid}/argumentos/exportar")
-    def exportar_argumentos(pid: str, formato: str = Query(default="docx", pattern="^(docx|md)$"), s: Session = Depends(sessao)):
+    def exportar_argumentos(pid: str, formato: str = Query(default="docx", pattern="^(docx|md)$"),
+                            modo: str = Query(default="final", pattern="^(final|rascunho)$"), s: Session = Depends(sessao)):
         p = _projeto(s, pid)
+        pend: list[dict] = []
         B: list[tuple] = [("titulo", f"Banco de argumentos — {p.titulo}")]
         for a in s.execute(select(Argumento).where(Argumento.projeto_id == pid).order_by(Argumento.criado_em)).scalars():
             d = _argumento_saida(s, a)
@@ -857,11 +1148,17 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
                 B.append(("subsecao", f"Evidências {ROTULOS_RELACAO[rel].lower()} ({len(itens)} registrada(s))"))
                 for e in itens:
                     if e["fonte"] and e["fonte"]["trecho"]:
-                        B.append(("citacao", e["fonte"]["trecho"]))
+                        if e["integridade"]["estado"] == "bloqueada":
+                            pend.append({"argumento": a.enunciado[:120], "evidencia_id": e["id"], "trecho": e["fonte"]["trecho"][:160],
+                                         "motivos": e["integridade"]["motivos"]})
+                            B.append(("alerta", "CITAÇÃO NÃO VERIFICADA — não usar como citação acadêmica: " + "; ".join(e["integridade"]["motivos"]) + "."))
+                        B += exportacao.citacao_abnt(e["fonte"]["trecho"], _chamada_fonte(s, e["fonte"]))
                     B.append(("nota", _local(e["fonte"])))
                     if e["nota"]:
-                        B += [("rotulo", "Nota do pesquisador"), exportacao.p(e["nota"])]
+                        B += [("rotulo", "Justificativa do pesquisador para a relação"), exportacao.p(e["nota"])]
             for n in d["notas"]:
                 B += [("rotulo", ROTULOS_NOTA[n["tipo"]] + " do pesquisador"), exportacao.p(n["texto"])]
             B.append(("nota", d["aviso_contagem"]))
-        return _baixar(B, formato, f"Argumentos - {p.titulo}", p.titulo)
+        verificar_exportacao(pend, modo)
+        B = B[:1] + cabecalho_rascunho(pend) + B[1:]
+        return _baixar(B, formato, f"Argumentos - {p.titulo}" + (" (rascunho)" if pend else ""), p.titulo)

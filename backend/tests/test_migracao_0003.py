@@ -97,7 +97,7 @@ def test_atualizacao_020_para_021_preserva_tudo_e_reprocessa_texto(raiz):
     assert manifesto["revisao_esquema"] == "0002" and manifesto["contagens"]["destaques"] == 1
     eng = criar_engine(cfg.banco)
     try:
-        assert revisao_atual(eng) == "0004"
+        assert revisao_atual(eng) == "0005"
     finally:
         eng.dispose()
     assert integridade_ok(cfg.banco)[0]

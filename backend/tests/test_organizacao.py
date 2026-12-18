@@ -199,9 +199,10 @@ def test_validacao_de_destaque(cliente):
 
 def test_estado_de_leitura(cliente):
     did = importar(cliente, "l.pdf", gerar_pdf([["a"], ["b"], ["c"]]))["documento_id"]
-    assert cliente.get(f"/api/documentos/{did}/leitura").json() == {"pagina": 1, "zoom": "largura"}
+    # 006-A: a resposta ganhou a rotação de visualização (rotacao/rotacoes); página e zoom continuam iguais
+    assert cliente.get(f"/api/documentos/{did}/leitura").json() == {"pagina": 1, "zoom": "largura", "rotacao": 0, "rotacoes": {}}
     assert cliente.put(f"/api/documentos/{did}/leitura", json={"pagina": 3, "zoom": "1.5"}).status_code == 200
-    assert cliente.get(f"/api/documentos/{did}/leitura").json() == {"pagina": 3, "zoom": "1.5"}
+    assert cliente.get(f"/api/documentos/{did}/leitura").json() == {"pagina": 3, "zoom": "1.5", "rotacao": 0, "rotacoes": {}}
     assert cliente.put(f"/api/documentos/{did}/leitura", json={"pagina": 99, "zoom": "pagina"}).json()["pagina"] == 3
     assert cliente.put(f"/api/documentos/{did}/leitura", json={"pagina": 1, "zoom": "abc"}).status_code == 422
 

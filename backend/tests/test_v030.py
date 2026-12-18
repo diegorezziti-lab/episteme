@@ -382,7 +382,11 @@ def test_14_correspondencia_de_citacoes(cliente):
     assert outra["verificacao"] == "ambigua" and "3" in outra["verificacao_detalhe"]
     nao = verif(1, "frase que nao existe no documento")
     assert nao["verificacao"] == "nao_localizada" and nao["conferido_em"] is None
-    c = cliente.put(f"/api/fontes/{nao['id']}/conferencia", json={"conferida": True, "nota": "conferido no PDF"}).json()
+    # 006-A: aceitar como conferido um trecho que a conferência automática não sustenta exige justificativa
+    r = cliente.put(f"/api/fontes/{nao['id']}/conferencia", json={"conferida": True, "nota": "conferido no PDF"})
+    assert r.status_code == 400 and "justificativa" in r.json()["detalhe"]
+    c = cliente.put(f"/api/fontes/{nao['id']}/conferencia", json={"conferida": True, "nota": "conferido no PDF",
+                                                                  "justificativa": "texto em imagem na página"}).json()
     assert c["conferido_em"] is not None
     cit = cliente.get(f"/api/fontes/{c['id']}/citacao").json()
     assert cit["citacao"].startswith("“frase") and any("metadados" in a or "referência" in a for a in cit["avisos"])
@@ -481,11 +485,13 @@ def test_18_exportacoes_docx_xlsx_markdown(cliente):
         xml = z.read("word/document.xml").decode("utf-8")
         assert {"[Content_Types].xml", "word/styles.xml", "_rels/.rels"} <= set(z.namelist())
     assert "coração, pão" in xml and "Interpretação &lt;minha&gt; &amp; sua" in xml
-    assert "LIMA-COSTA, Maria Fernanda" in xml and "(LIMA-COSTA, 2021, p. 15)" in xml
+    # 006-A: chamada em maiúsculas e minúsculas (NBR 10520:2023); a referência segue em SOBRENOME (NBR 6023)
+    assert "LIMA-COSTA, Maria Fernanda" in xml and "(Lima-Costa, 2021, p. 15)" in xml
     assert "Conteúdo autoral do pesquisador" in xml and "Citação direta" in xml
     assert "Referência incompleta" in xml and "local de publicação" in xml  # local ausente: sinalizado, não inventado
     md = cliente.get(f"/api/fichamentos/{f['id']}/exportar?formato=md").content.decode("utf-8")
-    assert "> Saude mental policial (LIMA-COSTA, 2021, p. 15)" in md and "**Saúde mental: “ação” & reação**" in md.replace("\\&", "&")
+    # 006-A: citação curta (até três linhas) fica no parágrafo, entre aspas (NBR 10520:2023)
+    assert "“Saude mental policial” (Lima-Costa, 2021, p. 15)." in md and "**Saúde mental: “ação” & reação**" in md.replace("\\&", "&")
     m = cliente.post(f"/api/projetos/{pid}/matrizes", json={"titulo": "Matriz: teste/1", "modelo": "revisao_literatura"}).json()
     m = cliente.post(f"/api/matrizes/{m['id']}/linhas", json={"documento_id": did}).json()
     lid = m["linhas"][0]["id"]
@@ -609,12 +615,19 @@ def test_evi007_fichamento_vira_linha_da_matriz_sem_redigitar(cliente):
                                                "campos": {"participantes": "120 policiais", "limitacoes": "Amostra pequena"},
                                                "trechos": [{"tipo": "citacao_direta", "fonte": {"documento_id": did, "pagina": 2, "trecho": "Os resultados indicam efeito moderado."}}]}).json()
     m = cliente.post(f"/api/projetos/{pid}/matrizes", json={"titulo": "Estudos", "modelo": "caracterizacao_estudos"}).json()
-    m = cliente.post(f"/api/matrizes/{m['id']}/de-fichamento", json={"fichamento_id": f["id"]}).json()
+    mid = m["id"]
+    m = cliente.post(f"/api/matrizes/{mid}/de-fichamento", json={"fichamento_id": f["id"]}).json()
     ln = m["linhas"][0]
     assert ln["fichamento_id"] == f["id"] and ln["documento_id"] == did
     assert ln["celulas"]["participantes"]["valor"] == "120 policiais" and ln["celulas"]["participantes"]["natureza"] == "autoral"
-    res = ln["celulas"]["resultados"]
+    # 006-A (homologação da v0.3.0): sem escolha do pesquisador, uma citação NÃO vai sozinha para "Resultados"
+    assert "resultados" not in ln["celulas"]
+    item = f["trechos"][0]["id"]
+    m = cliente.post(f"/api/matrizes/{mid}/de-fichamento", json={"fichamento_id": f["id"], "mapeamento": {
+        "resultados": {"origem": f"item:{item}"}, "limitacoes": {"estado": "nao_informado"}}}).json()
+    res = m["linhas"][1]["celulas"]["resultados"]
     assert res["natureza"] == "documental" and res["fontes"][0]["pagina"] == 2 and res["fontes"][0]["verificacao"] == "localizada"
+    assert m["linhas"][1]["celulas"]["limitacoes"]["estado_preenchimento"] == "nao_informado"
 
 
 def test_ux015_marcadores_tecnicos_e_ajuste_local(cliente):

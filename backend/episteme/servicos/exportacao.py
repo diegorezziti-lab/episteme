@@ -7,7 +7,11 @@ necessário para abrir no Word e no Excel. O conteúdo é representado como bloc
 - ``("paragrafo", segmentos)`` — segmentos ``{"texto", "negrito", "italico"}``;
 - ``("citacao", texto)`` — citação direta recuada (ABNT: citação longa, recuo de 4 cm, fonte menor);
 - ``("nota", texto)`` — metadado de rastreabilidade (origem, verificação), em fonte menor;
-- ``("rotulo", texto)`` — rótulo da natureza do conteúdo (ex.: "Conteúdo autoral do pesquisador").
+- ``("rotulo", texto)`` — rótulo da natureza do conteúdo (ex.: "Conteúdo autoral do pesquisador");
+- ``("alerta", texto)`` — pendência de integridade (ex.: citação não verificada), em destaque.
+
+Citações diretas seguem a NBR 10520:2023 (``citacao_abnt``): até três linhas no parágrafo,
+entre aspas duplas; mais de três linhas, recuadas 4 cm, fonte menor, espaço simples, sem aspas.
 """
 
 from __future__ import annotations
@@ -43,6 +47,17 @@ def p(*segs) -> tuple:
     return ("paragrafo", [s if isinstance(s, dict) else _seg(str(s)) for s in segs])
 
 
+def citacao_abnt(trecho: str, chamada: str) -> list[tuple]:
+    """Blocos de uma citação direta: curta entre aspas no parágrafo; longa recuada e sem aspas."""
+    from episteme.servicos.abnt import citacao_longa  # noqa: PLC0415
+
+    trecho = (trecho or "").strip()
+    cauda = f" {chamada}." if chamada else ""
+    if citacao_longa(trecho):
+        return [("citacao", trecho + cauda)]
+    return [("paragrafo", [_seg(f"“{trecho}”{cauda}")])]
+
+
 # ======================================================================
 # Markdown
 # ======================================================================
@@ -75,6 +90,8 @@ def markdown(blocos: list[tuple]) -> str:
             linhas += [f"_{_md_esc(conteudo)}_", ""]
         elif tipo == "rotulo":
             linhas += [f"**[{_md_esc(conteudo)}]**", ""]
+        elif tipo == "alerta":
+            linhas += [f"> **⚠ {_md_esc(conteudo)}**", ""]
         elif tipo == "tabela":
             cab, linhas_t = conteudo
             linhas.append("| " + " | ".join(_md_esc(str(c)) for c in cab) + " |")
@@ -114,6 +131,7 @@ _ESTILOS_DOCX = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:jc w:val="left"/><w:spacing w:before="240" w:after="120"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="26"/></w:rPr></w:style>
 <w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:jc w:val="left"/><w:spacing w:before="200" w:after="80"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="24"/></w:rPr></w:style>
 <w:style w:type="paragraph" w:styleId="CitacaoLonga"><w:name w:val="Citação longa (ABNT)"/><w:basedOn w:val="Normal"/><w:pPr><w:ind w:left="2268"/><w:spacing w:line="240" w:lineRule="auto" w:after="120"/></w:pPr><w:rPr><w:sz w:val="20"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Alerta"><w:name w:val="Pendência de integridade"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="left"/><w:pBdr><w:left w:val="single" w:sz="18" w:space="6" w:color="B42318"/></w:pBdr><w:spacing w:line="240" w:lineRule="auto" w:after="120"/></w:pPr><w:rPr><w:b/><w:color w:val="B42318"/><w:sz w:val="20"/></w:rPr></w:style>
 <w:style w:type="paragraph" w:styleId="NotaRastreio"><w:name w:val="Nota de rastreabilidade"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="left"/><w:spacing w:line="240" w:lineRule="auto" w:after="120"/></w:pPr><w:rPr><w:color w:val="595959"/><w:sz w:val="18"/></w:rPr></w:style>
 </w:styles>"""
 
@@ -164,6 +182,8 @@ def docx(blocos: list[tuple], titulo: str = "Episteme") -> bytes:
             corpo.append(_par([_seg(conteudo)], "NotaRastreio"))
         elif tipo == "rotulo":
             corpo.append(_par([_seg(f"[{conteudo}]", negrito=True)], "NotaRastreio"))
+        elif tipo == "alerta":
+            corpo.append(_par([_seg(conteudo)], "Alerta"))
         elif tipo == "tabela":
             cab, linhas = conteudo
             for ln in linhas:
@@ -210,6 +230,38 @@ def _nome_aba(nome: str, usados: set[str]) -> str:
     return n
 
 
+_LARG_MIN, _LARG_MAX = 10, 60
+
+
+def _larguras(cab: list, linhas: list[list], ncol: int) -> list[int]:
+    """Largura de cada coluna pelo conteúdo (em caracteres), entre 10 e 60; texto longo quebra."""
+    out = []
+    for c in range(ncol):
+        maior = len(str(cab[c])) + 2 if c < len(cab) else 0
+        for ln in linhas[:500]:
+            if c < len(ln) and ln[c] is not None:
+                maior = max(maior, max((len(x) for x in str(ln[c]).split("\n")), default=0) + 2)
+        out.append(max(_LARG_MIN, min(_LARG_MAX, maior)))
+    return out
+
+
+def _altura(linhas: list[list], larguras: list[int], minimo: int = 1) -> int:
+    """Altura estimada da linha (pontos) para mostrar o texto quebrado, até 409 (limite do Excel)."""
+    n = minimo
+    for ln in linhas:
+        for c, v in enumerate(ln):
+            if v is None or c >= len(larguras):
+                continue
+            w = max(1, larguras[c] - 1)
+            n = max(n, sum(max(1, -(-len(parte) // w)) for parte in str(v).split("\n")))
+    return min(409, 15 * n + 3)
+
+
+def _alerta(v) -> bool:
+    t = str(v or "")
+    return t.startswith(("SEM SUPORTE", "[RASCUNHO", "NÃO VERIFICADA", "BLOQUEADA"))
+
+
 def xlsx(abas: list[tuple[str, list[str], list[list]]], titulo: str = "Episteme") -> bytes:
     """``abas``: [(nome, cabeçalho, linhas)]. Valores numéricos viram números; o resto, texto."""
     usados: set[str] = set()
@@ -250,13 +302,20 @@ def xlsx(abas: list[tuple[str, list[str], list[list]]], titulo: str = "Episteme"
     estilos = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
-        '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
-        '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+        '<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font>'
+        '<font><b/><color rgb="FFB42318"/><sz val="11"/><name val="Calibri"/></font></fonts>'
+        '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
+        '<fill><patternFill patternType="solid"><fgColor rgb="FFE8ECF2"/><bgColor indexed="64"/></patternFill></fill>'
+        '<fill><patternFill patternType="solid"><fgColor rgb="FFFFF4E5"/><bgColor indexed="64"/></patternFill></fill></fills>'
+        '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>'
+        '<border><left style="thin"><color rgb="FFC8CDD5"/></left><right style="thin"><color rgb="FFC8CDD5"/></right>'
+        '<top style="thin"><color rgb="FFC8CDD5"/></top><bottom style="thin"><color rgb="FFC8CDD5"/></bottom><diagonal/></border></borders>'
         '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-        '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
-        '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs>'
-        "</styleSheet>"
+        '<cellXfs count="3">'
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>'
+        '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>'
+        '<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>'
+        "</cellXfs></styleSheet>"
     )
 
     def celula(ref: str, v, estilo: int) -> str:
@@ -277,15 +336,27 @@ def xlsx(abas: list[tuple[str, list[str], list[list]]], titulo: str = "Episteme"
         z.writestr("docProps/core.xml", _core(titulo))
         for i, (_, cab, linhas) in enumerate(abas):
             ncol = max([len(cab)] + [len(ln) for ln in linhas]) if (cab or linhas) else 1
-            cols = "".join(f'<col min="{c + 1}" max="{c + 1}" width="{40 if c else 30}" customWidth="1"/>' for c in range(ncol))
-            rows = [f'<row r="1">{"".join(celula(f"{_coluna(c)}1", v, 1) for c, v in enumerate(cab))}</row>']
+            larguras = _larguras(cab, linhas, ncol)
+            cols = "".join(f'<col min="{c + 1}" max="{c + 1}" width="{w}" customWidth="1"/>' for c, w in enumerate(larguras))
+            rows = [f'<row r="1" ht="{_altura([cab], larguras, minimo=2)}" customHeight="1">'
+                    f'{"".join(celula(f"{_coluna(c)}1", v, 1) for c, v in enumerate(cab))}</row>']
             for r, ln in enumerate(linhas, start=2):
-                rows.append(f'<row r="{r}">{"".join(celula(f"{_coluna(c)}{r}", v, 0) for c, v in enumerate(ln))}</row>')
+                rows.append(f'<row r="{r}" ht="{_altura([ln], larguras)}" customHeight="1">'
+                            f'{"".join(celula(f"{_coluna(c)}{r}", v, 2 if _alerta(v) else 0) for c, v in enumerate(ln))}</row>')
+            # cabeçalho fixo; primeira coluna também fixa quando há várias colunas
+            if ncol > 2:
+                painel = '<pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/>'
+            else:
+                painel = '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
+            fim = f"{_coluna(ncol - 1)}{max(1, len(linhas) + 1)}"
             folha = (
                 '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
                 '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-                '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
-                f"<cols>{cols}</cols><sheetData>{''.join(rows)}</sheetData></worksheet>"
+                f'<sheetViews><sheetView workbookViewId="0">{painel}</sheetView></sheetViews>'
+                '<sheetFormatPr defaultRowHeight="15"/>'
+                f"<cols>{cols}</cols><sheetData>{''.join(rows)}</sheetData>"
+                + (f'<autoFilter ref="A1:{fim}"/>' if cab else "")
+                + '<pageSetup orientation="landscape" paperSize="9"/></worksheet>'
             )
             z.writestr(f"xl/worksheets/sheet{i + 1}.xml", folha)
     return buf.getvalue()

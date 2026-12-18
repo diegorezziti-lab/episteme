@@ -39,6 +39,7 @@ ORIGENS_EDITORIAL = (
     "pesquisador_trecho", "paginacao_confirmada", "sem_numero", "ambigua", "declarada_arquivo", "nao_identificada",
 )
 _ESPACOS = re.compile(r"\s+")
+OCR_NAO_ENCONTRADO = "o trecho NÃO foi encontrado no texto reconhecido"
 
 
 def colapsar(t: str) -> str:
@@ -166,12 +167,18 @@ def verificar(s: Session, f: FonteDocumental) -> FonteDocumental:
     if pg is None:
         f.verificacao, f.verificacao_detalhe = "nao_verificada", "A página ainda não foi indexada; conferência impossível."
         return f
+    if pg.origem != "ocr" and (pg.estado == "sem_texto" or not (pg.texto or "").strip()):
+        # Sem camada de texto (ex.: livro digitalizado): a conferência automática não se aplica; a
+        # conferência humana do original é a alternativa legítima (sem justificativa).
+        f.verificacao = "nao_verificada"
+        f.verificacao_detalhe = "A página não tem camada de texto; a conferência automática é impossível. Confira no original."
+        return f
     nivel = _nivel(f.trecho, pg.texto_extraido or "", pg.texto)
     if pg.origem == "ocr":
         f.verificacao = "ocr"
         f.verificacao_detalhe = (
             "Página reconhecida por OCR: " + ("o trecho foi encontrado no texto reconhecido" if nivel else
-            "o trecho NÃO foi encontrado no texto reconhecido") + ". O OCR pode conter erros: confira no original."
+            OCR_NAO_ENCONTRADO) + ". O OCR pode conter erros: confira no original."
         )
         return f
     if nivel == "literal":
@@ -217,9 +224,144 @@ def verificar(s: Session, f: FonteDocumental) -> FonteDocumental:
     return f
 
 
-def registrar_conferencia(f: FonteDocumental, conferida: bool, nota: str | None) -> None:
-    f.conferido_em = agora() if conferida else None
+# ----------------------------------------------------------------------------------------
+# Integridade das citações diretas (006-A, decisão E45)
+# ----------------------------------------------------------------------------------------
+def divergente(f: FonteDocumental) -> bool:
+    """A conferência automática contradiz (ou não sustenta) o trecho: localização ambígua, não
+    localizada ou OCR sem o trecho. Aceitar o trecho como fiel exige justificativa do pesquisador."""
+    if f.verificacao in ("ambigua", "nao_localizada"):
+        return True
+    return f.verificacao == "ocr" and OCR_NAO_ENCONTRADO in (f.verificacao_detalhe or "")
+
+
+def integridade(f: FonteDocumental | None, citacao_direta: bool) -> dict:
+    """Situação de um conteúdo como citação acadêmica.
+
+    - ``nao_se_aplica``: paráfrase, síntese, interpretação etc. Não há teste literal.
+    - ``valida``: citação direta localizada literalmente no texto da página (decisão do PO), ou
+      conferida pelo pesquisador no original (com justificativa quando a automática diverge).
+    - ``bloqueada``: citação direta sem fonte, não localizada/ambígua sem conferência humana,
+      conferência humana sem a justificativa exigida, ou marcada pelo pesquisador como divergente.
+    As pendências da CHAMADA (página editorial, metadados) não bloqueiam: aparecem marcadas.
+    """
+    if not citacao_direta:
+        return {"estado": "nao_se_aplica", "motivos": [], "exige_justificativa": False}
+    motivos: list[str] = []
+    if f is None or not f.documento_id or not (f.trecho or "").strip():
+        motivos.append("citação direta sem documento, página e trecho de origem")
+        return {"estado": "bloqueada", "motivos": motivos, "exige_justificativa": False}
+    exige = divergente(f)
+    if f.conferencia_resultado == "diverge":
+        motivos.append("o pesquisador registrou que o trecho NÃO confere com o original")
+    elif f.conferido_em is not None:
+        if exige and not (f.conferencia_justificativa or "").strip():
+            motivos.append("a conferência automática diverge da conferência humana e falta a justificativa")
+    elif f.verificacao != "localizada":
+        rotulo = {
+            "localizada_normalizada": "localizada só após normalização",
+            "ambigua": "correspondência ambígua",
+            "ocr": "texto de OCR",
+            "nao_localizada": "não localizada no texto do documento",
+            "nao_verificada": "não verificada automaticamente",
+        }.get(f.verificacao, f.verificacao)
+        motivos.append(f"conferência automática: {rotulo}; falta a conferência do pesquisador no original")
+    return {"estado": "bloqueada" if motivos else "valida", "motivos": motivos, "exige_justificativa": exige}
+
+
+def registrar_conferencia(
+    f: FonteDocumental, conferida: bool, nota: str | None, resultado: str | None = None, justificativa: str | None = None,
+) -> None:
+    """Conferência HUMANA do original, separada da automática.
+
+    ``conferida=False`` desfaz a conferência. ``resultado`` = ``confere`` (padrão) ou ``diverge``.
+    Aceitar como fiel um trecho que a conferência automática não sustenta exige justificativa."""
     f.conferencia_nota = (nota or "").strip() or None
+    if not conferida:
+        f.conferido_em = None
+        f.conferencia_resultado = None
+        f.conferencia_justificativa = None
+        f.conferencia_verificacao = None
+        return
+    resultado = resultado or "confere"
+    just = (justificativa or "").strip() or None
+    if resultado == "confere" and divergente(f) and not just:
+        raise ErroEpisteme(
+            "A conferência automática não sustenta este trecho. Para registrá-lo como conferido no original, "
+            "escreva a justificativa (por exemplo: página digitalizada sem texto, OCR com erros, ordem de colunas)."
+        )
+    f.conferido_em = agora()
+    f.conferencia_resultado = resultado
+    f.conferencia_justificativa = just
+    f.conferencia_verificacao = f.verificacao
+
+
+def invalidar_conferencia(f: FonteDocumental) -> bool:
+    """Trecho, documento ou localização mudaram: a conferência humana anterior deixa de valer."""
+    havia = f.conferido_em is not None or f.conferencia_resultado is not None
+    f.conferido_em = None
+    f.conferencia_resultado = None
+    f.conferencia_justificativa = None
+    f.conferencia_verificacao = None
+    return havia
+
+
+def instantaneo_fonte(f: FonteDocumental) -> dict:
+    return {c: (v.isoformat() if hasattr(v, "isoformat") else v) for c, v in (
+        (c, getattr(f, c)) for c in (
+            "documento_id", "arquivo_sha256", "pagina", "pagina_editorial", "pagina_editorial_origem", "trecho",
+            "origem_texto", "verificacao", "verificacao_detalhe", "conferido_em", "conferencia_resultado",
+            "conferencia_justificativa", "conferencia_nota", "versao",
+        ))}
+
+
+def alterar_fonte(
+    s: Session, f: FonteDocumental, *, documento_id: str | None = None, pagina: int | None = None,
+    trecho: str | None = None, pagina_editorial: str | None = None, editorial_informada: bool = False,
+    motivo: str = "fonte alterada",
+) -> bool:
+    """Altera trecho, documento ou localização com versão registrada; refaz a conferência
+    automática e invalida a humana. Devolve True se algo mudou. Cópias reaproveitadas desta
+    fonte NÃO mudam (cada uso tem a sua fonte; ver ``origem_fonte_id``)."""
+    from episteme.modelos import RegistroVersao  # noqa: PLC0415
+
+    antes = instantaneo_fonte(f)
+    novo_doc = documento_id if documento_id is not None else f.documento_id
+    nova_pag = pagina if pagina is not None else f.pagina
+    novo_trecho = (trecho.strip() if trecho is not None else f.trecho)
+    mudou_local = novo_doc != f.documento_id or nova_pag != f.pagina
+    mudou_trecho = novo_trecho != f.trecho
+    nova_ed = (pagina_editorial or "").strip()[:40] or None
+    do_trecho = f.pagina_editorial_origem == "pesquisador_trecho"
+    mudou_ed = editorial_informada and (
+        (nova_ed is not None and (nova_ed != f.pagina_editorial or not do_trecho)) or (nova_ed is None and do_trecho))
+    if not (mudou_local or mudou_trecho or mudou_ed):
+        return False
+    if mudou_local:
+        doc = s.get(Documento, novo_doc) if novo_doc else None
+        if novo_doc and doc is None:
+            raise NaoEncontrado("Documento não encontrado.")
+        total = doc.arquivo.num_paginas if doc and doc.arquivo else None
+        if nova_pag is not None and (nova_pag < 1 or (total and nova_pag > total)):
+            raise ErroEpisteme("Página física inexistente no documento.")
+        f.documento_id = novo_doc
+        f.arquivo_sha256 = doc.arquivo_sha256 if doc else None
+        f.pagina = nova_pag
+        if doc is not None and nova_pag is not None:
+            o = s.scalar(select(Pagina.origem).where(Pagina.documento_id == doc.id, Pagina.numero == nova_pag))
+            f.origem_texto = "ocr" if o == "ocr" else "camada_texto"
+        if not editorial_informada:
+            confirmar_editorial(s, f, None)
+    if mudou_trecho:
+        f.trecho = novo_trecho
+    if editorial_informada:
+        confirmar_editorial(s, f, nova_ed)
+    s.add(RegistroVersao(entidade="fonte", entidade_id=f.id, versao=f.versao or 1, dados=antes, motivo=motivo))
+    f.versao = (f.versao or 1) + 1
+    invalidar_conferencia(f)
+    verificar(s, f)
+    return True
+
 
 
 def fonte_saida(f: FonteDocumental | None, titulos: dict[str, str] | None = None) -> dict | None:
@@ -241,18 +383,28 @@ def fonte_saida(f: FonteDocumental | None, titulos: dict[str, str] | None = None
         "verificado_em": f.verificado_em,
         "conferido_em": f.conferido_em,
         "conferencia_nota": f.conferencia_nota,
+        "conferencia_resultado": f.conferencia_resultado,
+        "conferencia_justificativa": f.conferencia_justificativa,
+        "conferencia_verificacao": f.conferencia_verificacao,
+        "divergente": divergente(f),
+        "versao": f.versao or 1,
+        "origem_fonte_id": f.origem_fonte_id,
     }
 
 
 def copiar_fonte(s: Session, f: FonteDocumental | None) -> FonteDocumental | None:
-    """Cópia independente (reutilização em outro projeto): editar a cópia não altera a original."""
+    """Cópia independente (reutilização em outro projeto ou módulo), com a origem registrada em
+    ``origem_fonte_id``: editar a cópia não altera a original, e vice-versa. A conferência humana
+    acompanha a cópia porque se refere ao mesmo arquivo (SHA-256), página e trecho."""
     if f is None:
         return None
     n = FonteDocumental(**{c: getattr(f, c) for c in (
         "documento_id", "arquivo_sha256", "pagina", "pagina_editorial", "pagina_editorial_origem", "trecho",
         "origem_texto", "destaque_id", "verificacao", "verificacao_detalhe", "verificado_em", "conferido_em",
-        "conferencia_nota",
+        "conferencia_nota", "conferencia_resultado", "conferencia_justificativa", "conferencia_verificacao",
     )})
+    n.origem_fonte_id = f.id
+    n.versao = 1
     s.add(n)
     s.flush()
     return n

@@ -119,6 +119,8 @@ class MetadadosEntrada(BaseModel):
     data_disponibilizacao: str | None = Field(default=None, max_length=30)
     outros_identificadores: str | None = Field(default=None, max_length=2000)
     numero_paginas: str | None = Field(default=None, max_length=20)  # BIB-016: total de páginas do livro
+    organizadores: list[str] | None = None  # 006-A: responsáveis (org.), separados dos autores
+    editores: list[str] | None = None  # 006-A: responsáveis (ed.)
 
     @field_validator("*", mode="before")
     @classmethod
@@ -297,6 +299,25 @@ class AnotacaoAtualizacao(BaseModel):
 class EstadoLeituraEntrada(BaseModel):
     pagina: int = Field(ge=1)
     zoom: str = Field(max_length=20)
+    # 006-A: rotação de visualização (o PDF não é alterado): do documento e, opcionalmente, por página
+    rotacao: int | None = Field(default=None)
+    rotacoes: dict[str, int] | None = None
+
+    @field_validator("rotacao")
+    @classmethod
+    def _rot(cls, v):
+        if v is not None and v not in (0, 90, 180, 270):
+            raise ValueError("Rotação deve ser 0, 90, 180 ou 270 graus.")
+        return v
+
+    @field_validator("rotacoes")
+    @classmethod
+    def _rots(cls, v):
+        if v is None:
+            return v
+        if len(v) > 5000 or any(not k.isdigit() or x not in (0, 90, 180, 270) for k, x in v.items()):
+            raise ValueError("Rotações por página inválidas.")
+        return {k: x for k, x in v.items() if x}
 
     @field_validator("zoom")
     @classmethod

@@ -421,7 +421,9 @@ def registrar(
     def obter_leitura(did: str, s: Session = Depends(sessao)):
         _documento(s, did)
         e = s.get(EstadoLeitura, did)
-        return {"pagina": e.pagina, "zoom": e.zoom} if e else {"pagina": 1, "zoom": "largura"}
+        if not e:
+            return {"pagina": 1, "zoom": "largura", "rotacao": 0, "rotacoes": {}}
+        return {"pagina": e.pagina, "zoom": e.zoom, "rotacao": e.rotacao or 0, "rotacoes": e.rotacoes or {}}
 
     @app.put("/api/documentos/{did}/leitura")
     def salvar_leitura(did: str, dados: E.EstadoLeituraEntrada, s: Session = Depends(sessao)):
@@ -431,9 +433,13 @@ def registrar(
             pagina = min(pagina, d.arquivo.num_paginas)
         e = s.get(EstadoLeitura, did) or EstadoLeitura(documento_id=did)
         e.pagina, e.zoom = pagina, dados.zoom
+        if dados.rotacao is not None:
+            e.rotacao = dados.rotacao
+        if dados.rotacoes is not None:
+            e.rotacoes = dados.rotacoes
         s.add(e)
         s.commit()
-        return {"pagina": e.pagina, "zoom": e.zoom}
+        return {"pagina": e.pagina, "zoom": e.zoom, "rotacao": e.rotacao or 0, "rotacoes": e.rotacoes or {}}
 
     # ---------- Manutenção: verificação dos originais ----------
     @app.get("/api/sistema/verificar-originais")

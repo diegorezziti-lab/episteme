@@ -109,7 +109,7 @@ def test_atualizacao_faz_backup_migra_e_preserva_tudo(cfg010, estado):
     # migração concluída sem perda
     eng = criar_engine(cfg.banco)
     try:
-        assert revisao_atual(eng) == "0004"
+        assert revisao_atual(eng) == "0005"
     finally:
         eng.dispose()
     assert integridade_ok(cfg.banco) == (True, "ok")
@@ -156,7 +156,7 @@ def test_backup_antigo_restaurado_e_migrado(cfg010, tmp_path):
     migrar(destino / "episteme.db")
     eng = criar_engine(destino / "episteme.db")
     try:
-        assert revisao_atual(eng) == "0004"
+        assert revisao_atual(eng) == "0005"
     finally:
         eng.dispose()
     con = sqlite3.connect(destino / "episteme.db")
@@ -188,7 +188,7 @@ def test_backup_e_restauracao_depois_da_migracao(cfg010, tmp_path, estado):
         c.app.state.engine.dispose()
     zip_b = cfg.pasta_backups / nome
     manifesto = backup.ler_manifesto(zip_b)
-    assert manifesto["revisao_esquema"] == "0004"
+    assert manifesto["revisao_esquema"] == "0005"
     assert manifesto["contagens"]["paginas_indexadas"] == 3
     assert manifesto["contagens"]["destaques"] == 1 and manifesto["contagens"]["anotacoes"] == 1
     with zipfile.ZipFile(zip_b) as z:

@@ -7,6 +7,12 @@
   fonte não traz o dado, e o programa só sabe que o metadado não foi preenchido.
 - A chamada de citação usa a página EDITORIAL apenas quando confirmada; caso contrário
   informa a pendência e a página física, sem presumir.
+- Chamada autor-data conforme a NBR 10520:2023: sobrenome em maiúsculas e minúsculas, dentro
+  ou fora dos parênteses — ex.: (Silva, 2020, p. 45). Citação direta de até três linhas fica no
+  texto, entre aspas duplas; com mais de três linhas, em parágrafo recuado (4 cm), sem aspas.
+  Como o número de linhas depende da diagramação final, usa-se o limite aproximado
+  ``LIMITE_CITACAO_CURTA`` caracteres (≈ três linhas em A4, Times 12, margens de 3 cm e 2 cm).
+- Responsáveis pela obra (organizador, editor) entram como "(org.)"/"(ed.)" quando não há autor.
 """
 
 from __future__ import annotations
@@ -18,6 +24,31 @@ from episteme.modelos import Documento, MetadadoDocumento
 from episteme.servicos import autores as A
 
 Segmento = dict  # {"texto": str, "negrito": bool}
+LIMITE_CITACAO_CURTA = 240
+_PARTICULAS = {"de", "da", "do", "das", "dos", "e", "di", "del", "van", "von", "der", "la", "le"}
+
+
+def citacao_longa(trecho: str) -> bool:
+    return len(" ".join((trecho or "").split())) > LIMITE_CITACAO_CURTA
+
+
+def _caixa_mista(nome: str) -> str:
+    """Sobrenome em maiúsculas e minúsculas (NBR 10520:2023). Só converte o que está TODO em
+    maiúsculas (ex.: "SILVA" → "Silva"); grafias mistas registradas (McDonald, D'Ávila) são mantidas."""
+    if not nome or not nome.isupper():
+        return nome
+    partes = []
+    for i, w in enumerate(nome.split(" ")):
+        lw = w.lower()
+        partes.append(lw if i and lw in _PARTICULAS else "-".join(x[:1].upper() + x[1:] for x in lw.split("-")))
+    return " ".join(partes)
+
+
+def _nome_chamada(nome: str) -> str:
+    e = A.estruturar(nome)
+    if e["institucional"]:
+        return e["original"]
+    return _caixa_mista(e["sobrenome"] or e["original"])
 
 
 def metadados_aprovados(s: Session, did: str) -> MetadadoDocumento | None:
@@ -27,16 +58,27 @@ def metadados_aprovados(s: Session, did: str) -> MetadadoDocumento | None:
     ).scalar_one_or_none()
 
 
+def _responsaveis(m: MetadadoDocumento) -> tuple[list[str], str]:
+    """Quem responde pela autoria na entrada: autores; na falta, organizadores (org.) ou editores (ed.)."""
+    if m.autores:
+        return list(m.autores), ""
+    if getattr(m, "organizadores", None):
+        return list(m.organizadores), " (org.)"
+    if getattr(m, "editores", None):
+        return list(m.editores), " (ed.)"
+    return [], ""
+
+
 def _autoria(m: MetadadoDocumento) -> tuple[str | None, list[str]]:
-    nomes = list(m.autores or [])
+    nomes, papel = _responsaveis(m)
     if not nomes:
         if m.emissor:
             return m.emissor.upper(), []
         return None, ["autoria"]
     formas = [A.abnt(n) for n in nomes]
     if len(formas) > 3:
-        return f"{formas[0]} et al.", []
-    return "; ".join(formas), []
+        return f"{formas[0]} et al.{papel}", []
+    return "; ".join(formas) + papel, []
 
 
 def _ponto(t: str) -> str:
@@ -149,21 +191,22 @@ def referencia(s: Session, did: str | None) -> dict:
 
 def chamada(s: Session, did: str | None, pagina_editorial: str | None, origem_editorial: str | None,
             pagina_fisica: int | None) -> dict:
-    """Chamada autor-data (SOBRENOME, ano, p. X). Só usa página editorial confirmada."""
+    """Chamada autor-data (Sobrenome, ano, p. X), NBR 10520:2023. Só usa página editorial confirmada."""
     pend: list[str] = []
     m = metadados_aprovados(s, did) if did else None
     if m is None:
         return {"texto": "(sem metadados aprovados)", "pendencias": ["metadados aprovados"]}
-    if m.autores:
-        e = A.estruturar(m.autores[0])
-        nome = (e["sobrenome"] or e["original"]).upper() if not e["institucional"] else e["original"].upper()
-        if len(m.autores) == 2:
-            e2 = A.estruturar(m.autores[1])
-            nome += "; " + (e2["sobrenome"] or e2["original"]).upper()
-        elif len(m.autores) > 2:
+    nomes, _papel = _responsaveis(m)
+    if nomes:
+        nome = _nome_chamada(nomes[0])
+        if len(nomes) == 2:
+            nome += "; " + _nome_chamada(nomes[1])
+        elif len(nomes) == 3:
+            nome += "; " + _nome_chamada(nomes[1]) + "; " + _nome_chamada(nomes[2])
+        elif len(nomes) > 3:
             nome += " et al."
     elif m.emissor:
-        nome = m.emissor.upper()
+        nome = m.emissor
     else:
         nome, _ = "[autoria não informada]", pend.append("autoria")
     ano = (m.ano or (m.data_publicacao or "")[:4] or "").strip()

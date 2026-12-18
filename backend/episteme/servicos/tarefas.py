@@ -78,7 +78,8 @@ def atualizar_contagens(s: Session, did: str) -> None:
 
 
 def criar_tarefa_ocr(
-    s: Session, did: str, modo: str, idioma: str, paginas: list[int] | None, diag: ocr.Diagnostico
+    s: Session, did: str, modo: str, idioma: str, paginas: list[int] | None, diag: ocr.Diagnostico,
+    rotacoes: dict | None = None,
 ) -> Tarefa:
     doc = s.get(Documento, did)
     if doc is None or doc.arquivo_sha256 is None:
@@ -122,7 +123,8 @@ def criar_tarefa_ocr(
     t = Tarefa(
         tipo="ocr", documento_id=did, estado="pendente", total=len(alvo),
         parametros={"modo": modo, "idioma": idioma, "paginas": alvo, "dpi": ocr.DPI_PADRAO, "psm": ocr.PSM_PADRAO,
-                    "ferramenta": "tesseract", "versao_ferramenta": diag.versao, "caminho": diag.caminho},
+                    "ferramenta": "tesseract", "versao_ferramenta": diag.versao, "caminho": diag.caminho,
+                    **({"rotacoes": rotacoes} if rotacoes else {})},
     )
     s.add(t)
     s.flush()
@@ -267,9 +269,11 @@ class ExecutorTarefas:
                 if self._interrompida(tid):
                     break
                 numero = paginas[t.processadas]
+                rot = ocr.rotacao_da_pagina(p.get("rotacoes"), numero)
+                parametros_pg = {**parametros, **({"rotacao": rot} if rot else {})}
                 self.prioridade.aguardar(self._parar)
                 try:
-                    res = ocr.reconhecer(diag.caminho, ocr.renderizar_pgm(arquivo, numero, p["dpi"]), p["idioma"], p["psm"])
+                    res = ocr.reconhecer(diag.caminho, ocr.renderizar_pgm(arquivo, numero, p["dpi"], rot), p["idioma"], p["psm"])
                     estado, msg = ("ok" if res.texto.strip() else "sem_texto"), None
                 except Exception as exc:  # noqa: BLE001 - falha de UMA página não derruba a tarefa
                     res, estado, msg = ocr.ResultadoOcr("", None, 0), "falha", f"{type(exc).__name__}: {exc}"[:300]
@@ -285,7 +289,7 @@ class ExecutorTarefas:
                 reg.ferramenta = "tesseract"
                 reg.versao_ferramenta = (diag.versao or "")[:60] or None
                 reg.idioma = p["idioma"]
-                reg.parametros = parametros
+                reg.parametros = parametros_pg
                 reg.estado = estado
                 reg.mensagem = msg
                 reg.processado_em = agora()
