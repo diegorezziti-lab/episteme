@@ -52,28 +52,52 @@ def tokens(texto: str) -> list[str]:
     return [dobrar(t) for t in re.findall(r"[^\W_]+", texto, flags=re.UNICODE)]
 
 
+_MARCAS = re.compile("[\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]")
+
+
+def dobrar_texto(texto: str) -> str:
+    """Dobra um texto inteiro de uma vez (minúsculas, sem diacríticos), como ``dobrar`` faz por
+    palavra. Usado na contagem, que precisa ser rápida em milhares de páginas (SIS-002)."""
+    import unicodedata  # noqa: PLC0415
+
+    return _MARCAS.sub("", unicodedata.normalize("NFD", texto.casefold()))
+
+
+_CACHE_PADROES: dict[tuple, re.Pattern] = {}
+
+
 def contar_ocorrencias(texto: str, itens: list[dict]) -> dict:
     """Ocorrências por termo na página, coerentes com a modalidade de busca.
 
     Expressão: sequência consecutiva exata dos tokens (atravessa quebras de linha, pois o
     texto normalizado já uniu as hifenizações). Palavra: o token isolado (ou prefixo com ``*``).
     Uma palavra composta sem aspas ("bem-estar") conta como a sequência de seus tokens.
+    Equivale a comparar a lista de tokens do FTS5, mas com uma expressão regular sobre o texto
+    dobrado de uma vez (muito mais rápido em milhares de páginas).
     """
-    tk = tokens(texto)
+    dob = dobrar_texto(texto)
     por_termo = []
     for it in itens:
-        alvo = [dobrar(p) for p in it["palavras"]]
-        n = len(alvo)
         cont = 0
-        if n:
-            for i in range(len(tk) - n + 1):
-                ok = all(tk[i + k] == alvo[k] for k in range(n - 1))
-                ultimo = tk[i + n - 1]
-                ok = ok and (ultimo.startswith(alvo[-1]) if it.get("prefixo") else ultimo == alvo[-1])
-                if ok:
-                    cont += 1
+        if any(dobrar(w) for w in it["palavras"]):
+            cont = _contar(dob, it)
         por_termo.append({"texto": it["texto"], "tipo": it["tipo"], "ocorrencias": cont})
     return {"total": sum(t["ocorrencias"] for t in por_termo), "por_termo": por_termo}
+
+
+def _contar(dob: str, it: dict) -> int:
+    alvo = [dobrar(w) for w in it["palavras"] if dobrar(w)]
+    sep = r"[\W_]+"
+    ultimo = re.escape(alvo[-1]) + (r"[^\W_]*" if it.get("prefixo") else "")
+    corpo = sep.join([re.escape(w) for w in alvo[:-1]] + [ultimo])
+    chave = (tuple(alvo), bool(it.get("prefixo")))
+    p = _CACHE_PADROES.get(chave)
+    if p is None:
+        p = re.compile(r"(?<![^\W_])(?=" + corpo + r"(?![^\W_]))")
+        if len(_CACHE_PADROES) > 256:
+            _CACHE_PADROES.clear()
+        _CACHE_PADROES[chave] = p
+    return sum(1 for _ in p.finditer(dob))
 
 
 def _limpar_palavra(p: str) -> str:
@@ -174,7 +198,7 @@ def _filtro_escopo(projeto_id: str | None, documentos: list[str] | None, params:
     return sql
 
 
-LIMITE_CONTAGEM = 5000  # páginas lidas para contar ocorrências; acima disso a contagem é parcial
+LIMITE_CONTAGEM = 1500  # páginas mais relevantes em que as ocorrências são contadas (SIS-002)
 
 
 def _realces(texto: str, itens: list[dict]) -> list[tuple[int, int]]:

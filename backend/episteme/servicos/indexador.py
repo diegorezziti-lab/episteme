@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from collections.abc import Callable
 
 from sqlalchemy import delete, func, select, update
@@ -28,6 +29,45 @@ from episteme.servicos import extracao, normalizacao
 log = logging.getLogger("episteme.indexador")
 
 TAMANHO_LOTE = 20
+TEMPO_MAX_LOTE = 0.5  # segundos: um lote é gravado ao atingir 20 páginas ou este tempo
+LOTE_NORMALIZACAO = 50
+
+
+class Prioridade:
+    """Prioridade das ações do pesquisador sobre o trabalho em segundo plano (SIS-002).
+
+    O middleware registra cada requisição interativa em andamento; o indexador espera, entre
+    páginas e antes de cada gravação, até que não haja requisição em andamento há ``folga``
+    segundos. A espera tem limite (``max_espera``) para o trabalho nunca parar de vez.
+    """
+
+    def __init__(self, folga: float = 0.02, max_espera: float = 0.5):
+        self._n = 0
+        self._ultima = 0.0
+        self._trava = threading.Lock()
+        self.folga = folga
+        self.max_espera = max_espera
+
+    def entrar(self) -> None:
+        with self._trava:
+            self._n += 1
+
+    def sair(self) -> None:
+        with self._trava:
+            self._n = max(0, self._n - 1)
+            self._ultima = time.monotonic()
+
+    def ocupado(self) -> bool:
+        with self._trava:
+            return self._n > 0 or time.monotonic() - self._ultima < self.folga
+
+    def aguardar(self, parar: threading.Event | None = None) -> float:
+        inicio = time.monotonic()
+        while self.ocupado() and time.monotonic() - inicio < self.max_espera:
+            if parar is not None and parar.is_set():
+                break
+            time.sleep(0.01)
+        return time.monotonic() - inicio
 
 
 def garantir_registro(s: Session, documento: Documento) -> Indexacao | None:
@@ -52,7 +92,10 @@ class Indexador:
         cfg: Configuracao,
         engine: Engine,
         ao_concluir: Callable[[Session, str], None] | None = None,
+        prioridade: Prioridade | None = None,
     ):
+        self.prioridade = prioridade or Prioridade(folga=0, max_espera=0)
+        self.pausado = False
         self.cfg = cfg
         self.engine = engine
         self.ao_concluir = ao_concluir
@@ -91,12 +134,20 @@ class Indexador:
     def notificar(self) -> None:
         self._sinal.set()
 
+    def pausar(self) -> None:
+        """Pausa a fila após a página atual, sem cancelar nada (os documentos ficam pendentes)."""
+        self.pausado = True
+
+    def continuar(self) -> None:
+        self.pausado = False
+        self._sinal.set()
+
     def _laco(self) -> None:
         while not self._parar.is_set():
             self._sinal.wait(timeout=30)
             self._sinal.clear()
             try:
-                while not self._parar.is_set() and self.processar_proximo():
+                while not self._parar.is_set() and not self.pausado and self.processar_proximo():
                     pass
             except Exception:  # noqa: BLE001 - a thread nunca pode morrer silenciosamente
                 log.exception("falha inesperada no indexador")
@@ -197,7 +248,7 @@ class Indexador:
 
     def _cancelado(self, did: str) -> bool:
         with self._trava:
-            return did in self._cancelar or self._parar.is_set()
+            return did in self._cancelar or self._parar.is_set() or self.pausado
 
     def _processar(self, did: str) -> None:
         from episteme.servicos.armazenamento import caminho_original  # noqa: PLC0415
@@ -241,12 +292,16 @@ class Indexador:
                 return
             s.commit()
 
-            pendentes_lote = 0
+            # As páginas são extraídas SEM transação aberta e gravadas em lotes curtos: a trava
+            # de escrita do SQLite fica com o indexador só durante a gravação (milissegundos),
+            # e as ações do pesquisador têm prioridade (SIS-002).
+            lote: list[tuple[int, dict]] = []
+            ultimo_commit = time.monotonic()
             try:
                 for pg in extracao.extrair_paginas(caminho, inicio=inicio):
                     if self._cancelado(did):
                         break
-                    campos = {
+                    lote.append((pg.numero, {
                         "arquivo_sha256": sha,
                         "rotulo": pg.rotulo,
                         "texto": pg.texto,
@@ -258,20 +313,14 @@ class Indexador:
                         "num_caracteres": len(pg.texto),
                         "extrator": extracao.EXTRATOR,
                         "extraido_em": agora(),
-                    }
-                    existente = s.scalar(
-                        select(Pagina).where(Pagina.documento_id == did, Pagina.numero == pg.numero)
-                    )
-                    if existente is None:
-                        s.add(Pagina(documento_id=did, numero=pg.numero, **campos))
-                    else:
-                        for k, v in campos.items():
-                            setattr(existente, k, v)
-                    pendentes_lote += 1
-                    if pendentes_lote >= TAMANHO_LOTE:
-                        self._atualizar_contagens(s, reg)
-                        s.commit()
-                        pendentes_lote = 0
+                    }))
+                    if len(lote) >= TAMANHO_LOTE or time.monotonic() - ultimo_commit > TEMPO_MAX_LOTE:
+                        self._gravar_lote(s, did, reg, lote)
+                        lote = []
+                        ultimo_commit = time.monotonic()
+                    self.prioridade.aguardar(self._parar)
+                if lote:
+                    self._gravar_lote(s, did, reg, lote)
             except Exception as exc:  # noqa: BLE001
                 s.rollback()
                 reg = s.get(Indexacao, did)
@@ -289,6 +338,11 @@ class Indexador:
                 reg.mensagem = "Será retomado na próxima execução."
                 s.commit()
                 return
+            if self.pausado:
+                reg.estado = "pendente"
+                reg.mensagem = f"Pausado na página {reg.paginas_processadas} de {reg.total_paginas}."
+                s.commit()
+                return
             if self._cancelado(did):
                 reg.estado = "cancelado"
                 reg.mensagem = (
@@ -297,7 +351,7 @@ class Indexador:
                 )
                 s.commit()
                 return
-            self.normalizar_documento(s, did)
+            self._normalizar_em_lotes(s, did)
             self._atualizar_contagens(s, reg)
             reg.estado = "concluido"
             reg.mensagem = None
@@ -309,6 +363,58 @@ class Indexador:
                 except Exception:  # noqa: BLE001 - sugestões nunca impedem a indexação
                     s.rollback()
                     log.exception("falha ao gerar sugestões de metadados")
+
+    def _gravar_lote(self, s: Session, did: str, reg: Indexacao, lote: list[tuple[int, dict]]) -> None:
+        self.prioridade.aguardar(self._parar)
+        existentes = {
+            p.numero: p for p in s.execute(
+                select(Pagina).where(Pagina.documento_id == did, Pagina.numero.in_([n for n, _ in lote]))
+            ).scalars()
+        }
+        for numero, campos in lote:
+            pg = existentes.get(numero)
+            if pg is None:
+                s.add(Pagina(documento_id=did, numero=numero, **campos))
+            else:
+                for k, v in campos.items():
+                    setattr(pg, k, v)
+        self._atualizar_contagens(s, reg)
+        s.commit()
+
+    def _normalizar_em_lotes(self, s: Session, did: str) -> int:
+        """Normalização final em memória, cedendo às ações do pesquisador entre páginas, e
+        gravação em transações curtas de ``LOTE_NORMALIZACAO`` páginas."""
+        linhas = s.execute(
+            select(Pagina.id, Pagina.texto_extraido).where(Pagina.documento_id == did).order_by(Pagina.numero)
+        ).all()
+        s.commit()  # nenhuma transação aberta durante o cálculo
+        brutos = [ln.texto_extraido or "" for ln in linhas]
+        voc = normalizacao.vocabulario(brutos)
+        pendentes: list[tuple[int, normalizacao.Resultado]] = []
+        for ln, bruto in zip(linhas, brutos, strict=True):
+            if ln.texto_extraido is None:
+                continue
+            pendentes.append((ln.id, normalizacao.normalizar(bruto, voc)))
+            if len(pendentes) >= LOTE_NORMALIZACAO:
+                self._gravar_normalizadas(s, pendentes)
+                pendentes = []
+            self.prioridade.aguardar(self._parar)
+        if pendentes:
+            self._gravar_normalizadas(s, pendentes)
+        return len(linhas)
+
+    def _gravar_normalizadas(self, s: Session, itens: list[tuple[int, normalizacao.Resultado]]) -> None:
+        self.prioridade.aguardar(self._parar)
+        for pid, r in itens:
+            pg = s.get(Pagina, pid)
+            if pg is None or pg.origem == "ocr":
+                continue
+            pg.texto = r.texto
+            pg.ajustes = r.ajustes.como_dict() or None
+            pg.estado = extracao.avaliar(r.texto)
+            pg.num_caracteres = len(r.texto)
+            pg.normalizacao = normalizacao.VERSAO
+        s.commit()
 
     @staticmethod
     def normalizar_documento(s: Session, did: str) -> int:

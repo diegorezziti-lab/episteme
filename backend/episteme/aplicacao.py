@@ -39,7 +39,7 @@ from episteme.modelos import (
 )
 from episteme.seguranca import COOKIE, MiddlewareSeguranca
 from episteme.servicos import armazenamento, auditoria, backup, sugestoes
-from episteme.servicos.indexador import Indexador
+from episteme.servicos.indexador import Indexador, Prioridade
 from episteme.servicos.erros import ConfirmacaoNecessaria, ErroEpisteme, NaoEncontrado
 
 log = logging.getLogger("episteme")
@@ -57,6 +57,28 @@ def abrir_no_sistema(caminho: Path) -> None:
         subprocess.Popen(["xdg-open", str(caminho)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+class MiddlewarePrioridade:
+    """Marca requisições interativas em andamento, para o trabalho em segundo plano ceder a vez
+    (SIS-002). A consulta periódica de progresso não conta como interação."""
+
+    IGNORAR = ("/api/indexacao", "/api/tarefas")
+
+    def __init__(self, app, prioridade: Prioridade):
+        self.app = app
+        self.prioridade = prioridade
+
+    async def __call__(self, scope, receive, send):
+        caminho = scope.get("path", "") if scope.get("type") == "http" else ""
+        if not caminho.startswith("/api/") or caminho.startswith(self.IGNORAR):
+            await self.app(scope, receive, send)
+            return
+        self.prioridade.entrar()
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            self.prioridade.sair()
+
+
 def criar_app(
     cfg: Configuracao,
     token: str,
@@ -66,7 +88,8 @@ def criar_app(
 ) -> FastAPI:
     engine = criar_engine(cfg.banco)
     Sessoes = fabrica_sessoes(engine)
-    indexador = Indexador(cfg, engine, ao_concluir=lambda s, did: sugestoes.gerar(s, cfg, did))
+    prioridade = Prioridade()
+    indexador = Indexador(cfg, engine, ao_concluir=lambda s, did: sugestoes.gerar(s, cfg, did), prioridade=prioridade)
 
     @asynccontextmanager
     async def ciclo(_app: FastAPI):
@@ -87,6 +110,7 @@ def criar_app(
     app.state.abrir_externo = abrir_externo
     app.state.reinicio_necessario = False
     app.add_middleware(MiddlewareSeguranca, porta=cfg.porta, token=token)
+    app.add_middleware(MiddlewarePrioridade, prioridade=prioridade)
 
     def sessao() -> Iterator[Session]:
         with Sessoes() as s:

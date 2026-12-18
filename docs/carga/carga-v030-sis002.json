@@ -1,0 +1,345 @@
+{
+ "arquivos": 24,
+ "tempo_importacao_s": 0.2,
+ "paginas_importadas": 5571,
+ "tempo_indexacao_s": 168.6,
+ "memoria_rss_max_mb_amostrada": 167.2,
+ "memoria_pico_vmhwm_mb": 166.7,
+ "latencia_durante_indexacao_ms": {
+  "listar": {
+   "n": 190,
+   "mediana": 21,
+   "p95": 66,
+   "max": 507
+  },
+  "indexacao": {
+   "n": 190,
+   "mediana": 3,
+   "p95": 10,
+   "max": 100
+  },
+  "busca": {
+   "n": 190,
+   "mediana": 607,
+   "p95": 741,
+   "max": 1909
+  },
+  "leitura": {
+   "n": 190,
+   "mediana": 4,
+   "p95": 7,
+   "max": 26
+  },
+  "destaque": {
+   "n": 19,
+   "mediana": 4,
+   "p95": 7,
+   "max": 8
+  },
+  "pdf": {
+   "n": 190,
+   "mediana": 3,
+   "p95": 4,
+   "max": 8
+  },
+  "documento": {
+   "n": 190,
+   "mediana": 5,
+   "p95": 7,
+   "max": 10
+  }
+ },
+ "busca_apos_indexacao_ms": 105,
+ "busca_apos_indexacao_paginas": 580,
+ "erros": [],
+ "documentos": [
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 8,
+    "total_paginas": 8,
+    "paginas_sem_texto": 8,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "documento-digitalizado.pdf"
+  },
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 142,
+    "total_paginas": 142,
+    "paginas_sem_texto": 142,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "livro-sem-camada-de-texto-1.pdf"
+  },
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 141,
+    "total_paginas": 141,
+    "paginas_sem_texto": 141,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "livro-sem-camada-de-texto-0.pdf"
+  },
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 90,
+    "total_paginas": 90,
+    "paginas_sem_texto": 0,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "relatorio-6.pdf"
+  },
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 90,
+    "total_paginas": 90,
+    "paginas_sem_texto": 0,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "relatorio-5.pdf"
+  },
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 90,
+    "total_paginas": 90,
+    "paginas_sem_texto": 0,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "relatorio-4.pdf"
+  },
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 90,
+    "total_paginas": 90,
+    "paginas_sem_texto": 0,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "relatorio-3.pdf"
+  },
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 90,
+    "total_paginas": 90,
+    "paginas_sem_texto": 0,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "relatorio-2.pdf"
+  },
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 90,
+    "total_paginas": 90,
+    "paginas_sem_texto": 0,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "relatorio-1.pdf"
+  },
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 90,
+    "total_paginas": 90,
+    "paginas_sem_texto": 0,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "relatorio-0.pdf"
+  },
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 18,
+    "total_paginas": 18,
+    "paginas_sem_texto": 0,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "artigo-duas-colunas-en-2.pdf"
+  },
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 18,
+    "total_paginas": 18,
+    "paginas_sem_texto": 0,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "artigo-duas-colunas-en-1.pdf"
+  },
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 18,
+    "total_paginas": 18,
+    "paginas_sem_texto": 0,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "artigo-duas-colunas-en-0.pdf"
+  },
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 24,
+    "total_paginas": 24,
+    "paginas_sem_texto": 0,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "artigo-duas-colunas-pt-3.pdf"
+  },
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 24,
+    "total_paginas": 24,
+    "paginas_sem_texto": 0,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "artigo-duas-colunas-pt-2.pdf"
+  },
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 24,
+    "total_paginas": 24,
+    "paginas_sem_texto": 0,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "artigo-duas-colunas-pt-1.pdf"
+  },
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 24,
+    "total_paginas": 24,
+    "paginas_sem_texto": 0,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "artigo-duas-colunas-pt-0.pdf"
+  },
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 450,
+    "total_paginas": 450,
+    "paginas_sem_texto": 0,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "livro-medio-3.pdf"
+  },
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 450,
+    "total_paginas": 450,
+    "paginas_sem_texto": 0,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "livro-medio-2.pdf"
+  },
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 450,
+    "total_paginas": 450,
+    "paginas_sem_texto": 0,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "livro-medio-1.pdf"
+  },
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 450,
+    "total_paginas": 450,
+    "paginas_sem_texto": 0,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "livro-medio-0.pdf"
+  },
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 900,
+    "total_paginas": 900,
+    "paginas_sem_texto": 0,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "livro-extenso-2.pdf"
+  },
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 900,
+    "total_paginas": 900,
+    "paginas_sem_texto": 0,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "livro-extenso-1.pdf"
+  },
+  {
+   "indexacao": {
+    "estado": "concluido",
+    "paginas_processadas": 900,
+    "total_paginas": 900,
+    "paginas_sem_texto": 0,
+    "paginas_problema": 0,
+    "mensagem": null,
+    "extrator": "pypdfium2 5.15.2"
+   },
+   "nome": "livro-extenso-0.pdf"
+  }
+ ]
+}
