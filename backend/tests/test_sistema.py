@@ -13,7 +13,7 @@ def test_estado_informa_ia_indisponivel_de_forma_explicita(cliente):
     assert e["versao"] == __version__
     assert e["ia"]["disponivel"] is False
     assert "Incremento C" in e["ia"]["motivo"]
-    assert e["revisao_esquema"] == "0002"
+    assert e["revisao_esquema"] == "0003"
 
 
 def test_fts5_disponivel():
@@ -55,7 +55,7 @@ def test_migracao_em_banco_novo_e_idempotente(tmp_path):
     migrar(banco)
     eng = criar_engine(banco)
     try:
-        assert revisao_atual(eng) == "0002"
+        assert revisao_atual(eng) == "0003"
         assert not precisa_migrar(eng, banco)
     finally:
         eng.dispose()

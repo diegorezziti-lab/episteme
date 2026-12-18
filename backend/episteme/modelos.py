@@ -144,7 +144,12 @@ CAMPOS_METADADO = (
     "data_publicacao",
     "vigencia",
     "observacoes",
+    "versao_documental",
+    "issn",
+    "data_disponibilizacao",
+    "outros_identificadores",
 )
+VERSOES_DOCUMENTAIS = ("versao_editorial", "manuscrito_aceito", "manuscrito_autor", "preprint", "outra")
 
 
 class MetadadoDocumento(Base):
@@ -177,6 +182,11 @@ class MetadadoDocumento(Base):
     data_publicacao: Mapped[str | None] = mapped_column(String(30), nullable=True)
     vigencia: Mapped[str | None] = mapped_column(Text, nullable=True)
     observacoes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # rev. 0003 (BIB-006/007/008)
+    versao_documental: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    issn: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    data_disponibilizacao: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    outros_identificadores: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     documento: Mapped[Documento] = relationship(back_populates="metadados")
 
@@ -227,7 +237,10 @@ class Pagina(Base):
     arquivo_sha256: Mapped[str] = mapped_column(String(64))
     numero: Mapped[int] = mapped_column(Integer)
     rotulo: Mapped[str | None] = mapped_column(String(40), nullable=True)
-    texto: Mapped[str] = mapped_column(Text, default="")
+    texto: Mapped[str] = mapped_column(Text, default="")  # normalizado (busca e leitura)
+    texto_extraido: Mapped[str | None] = mapped_column(Text, nullable=True)  # rev. 0003: como o PDFium entregou
+    normalizacao: Mapped[str | None] = mapped_column(String(20), nullable=True)  # rev. 0003: versão das regras
+    ajustes: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # rev. 0003: contagem por regra
     origem: Mapped[str] = mapped_column(String(20), default="camada_texto")
     estado: Mapped[str] = mapped_column(String(20), default="ok")
     num_caracteres: Mapped[int] = mapped_column(Integer, default=0)
@@ -271,6 +284,7 @@ class Colecao(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
     nome: Mapped[str] = mapped_column(String(120), unique=True)
+    pai_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)  # rev. 0003: hierarquia
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
 
 
@@ -319,6 +333,11 @@ class Destaque(Base):
     trecho: Mapped[str] = mapped_column(Text)
     retangulos: Mapped[list] = mapped_column(JSON)
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    # rev. 0003: página editorial indicada pelo pesquisador para ESTE destaque (INT-001)
+    pagina_editorial_inicio: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    pagina_editorial_fim: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # rev. 0003: reutilização explícita de um destaque da biblioteca central (UX-012)
+    origem_destaque_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
 
 
 class Anotacao(Base):
@@ -334,6 +353,7 @@ class Anotacao(Base):
     texto: Mapped[str] = mapped_column(Text)
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+    origem_anotacao_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)  # rev. 0003
 
 
 class EstadoLeitura(Base):
@@ -345,3 +365,36 @@ class EstadoLeitura(Base):
     pagina: Mapped[int] = mapped_column(Integer, default=1)
     zoom: Mapped[str] = mapped_column(String(20), default="largura")
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+ORIGENS_PAGINACAO = ("declarada_arquivo", "pesquisador", "nao_identificada")
+
+
+class PaginaEditorial(Base):
+    """Paginação editorial CADASTRADA pelo pesquisador para uma página física (INT-001).
+
+    ``inicio``/``fim``: rótulos editoriais (ex.: "108" e "109" quando a página física traz duas
+    páginas da publicação). ``inicio`` NULL com ``sem_numero`` = página sem paginação editorial
+    (capa, preliminares). A ausência de registro significa: usar o rótulo declarado pelo PDF,
+    se houver, como informação NÃO conferida; caso contrário, paginação não identificada.
+    """
+
+    __tablename__ = "pagina_editorial"
+    __table_args__ = (UniqueConstraint("documento_id", "pagina_fisica"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    documento_id: Mapped[str] = mapped_column(ForeignKey("documento.id", ondelete="CASCADE"), index=True)
+    pagina_fisica: Mapped[int] = mapped_column(Integer)
+    inicio: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    fim: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    sem_numero: Mapped[bool] = mapped_column(Boolean, default=False)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class SignificadoCor(Base):
+    """Significado que o pesquisador atribui a cada cor de destaque (UX-011). Não é regra científica."""
+
+    __tablename__ = "significado_cor"
+
+    cor: Mapped[str] = mapped_column(String(20), primary_key=True)
+    significado: Mapped[str] = mapped_column(String(120))

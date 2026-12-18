@@ -66,13 +66,21 @@ def _base_v010(cfg) -> dict:
     return docs
 
 
+COLUNAS_V010: dict[str, list[str]] = {}
+
+
 def _instantaneo(cfg) -> dict:
+    """Conteúdo das tabelas da v0.1.0, apenas nas colunas que já existiam nela (as revisões
+    seguintes acrescentam colunas novas, vazias)."""
     con = sqlite3.connect(cfg.banco)
     try:
-        return {
-            t: con.execute(f"SELECT * FROM {t} ORDER BY 1, 2").fetchall()
-            for t in ("projeto_documento", "metadado_documento", "arquivo_original", "documento", "nota_projeto")
-        } | {"projeto": con.execute("SELECT id, titulo, tipo, descricao, arquivado, criado_em, atualizado_em FROM projeto").fetchall()}
+        saida = {}
+        for t in ("projeto_documento", "metadado_documento", "arquivo_original", "documento", "nota_projeto", "projeto"):
+            cols = [r[1] for r in con.execute(f"PRAGMA table_info({t})")]
+            COLUNAS_V010.setdefault(t, cols)
+            lista = ", ".join(c for c in COLUNAS_V010[t] if c != "nome_curto")
+            saida[t] = con.execute(f"SELECT {lista} FROM {t} ORDER BY 1, 2").fetchall()
+        return saida
     finally:
         con.close()
 
@@ -101,7 +109,7 @@ def test_atualizacao_faz_backup_migra_e_preserva_tudo(cfg010, estado):
     # migração concluída sem perda
     eng = criar_engine(cfg.banco)
     try:
-        assert revisao_atual(eng) == "0002"
+        assert revisao_atual(eng) == "0003"
     finally:
         eng.dispose()
     assert integridade_ok(cfg.banco) == (True, "ok")
@@ -148,7 +156,7 @@ def test_backup_antigo_restaurado_e_migrado(cfg010, tmp_path):
     migrar(destino / "episteme.db")
     eng = criar_engine(destino / "episteme.db")
     try:
-        assert revisao_atual(eng) == "0002"
+        assert revisao_atual(eng) == "0003"
     finally:
         eng.dispose()
     con = sqlite3.connect(destino / "episteme.db")
@@ -180,7 +188,7 @@ def test_backup_e_restauracao_depois_da_migracao(cfg010, tmp_path, estado):
         c.app.state.engine.dispose()
     zip_b = cfg.pasta_backups / nome
     manifesto = backup.ler_manifesto(zip_b)
-    assert manifesto["revisao_esquema"] == "0002"
+    assert manifesto["revisao_esquema"] == "0003"
     assert manifesto["contagens"]["paginas_indexadas"] == 3
     assert manifesto["contagens"]["destaques"] == 1 and manifesto["contagens"]["anotacoes"] == 1
     with zipfile.ZipFile(zip_b) as z:

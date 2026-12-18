@@ -22,6 +22,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from episteme.servicos.erros import ErroEpisteme
+from episteme.servicos.normalizacao import dobrar
 
 INICIO, FIM = "\x02", "\x03"
 OPERADORES = {"E": "AND", "AND": "AND", "OU": "OR", "OR": "OR", "NÃO": "NOT", "NAO": "NOT", "NOT": "NOT"}
@@ -33,6 +34,46 @@ LIMITE_PAGINA = 50
 class ConsultaFts:
     expressao: str
     termos: list[str] = field(default_factory=list)  # termos positivos, para realce no visualizador
+    # termos positivos estruturados: {"tipo": "expressao"|"palavra", "texto", "palavras", "prefixo"}
+    itens: list[dict] = field(default_factory=list)
+
+    @property
+    def modo(self) -> str:
+        """``exata``: só expressões entre aspas; ``palavras``: só palavras; ``misto``: ambos."""
+        tipos = {i["tipo"] for i in self.itens}
+        if tipos == {"expressao"}:
+            return "exata"
+        return "palavras" if tipos == {"palavra"} else "misto"
+
+
+def tokens(texto: str) -> list[str]:
+    """Tokens como o FTS5 (unicode61, remove_diacritics 2) os vê: letras e algarismos,
+    sem distinção de maiúsculas e acentos. Hífen, pontuação e quebra de linha separam tokens."""
+    return [dobrar(t) for t in re.findall(r"[^\W_]+", texto, flags=re.UNICODE)]
+
+
+def contar_ocorrencias(texto: str, itens: list[dict]) -> dict:
+    """Ocorrências por termo na página, coerentes com a modalidade de busca.
+
+    Expressão: sequência consecutiva exata dos tokens (atravessa quebras de linha, pois o
+    texto normalizado já uniu as hifenizações). Palavra: o token isolado (ou prefixo com ``*``).
+    Uma palavra composta sem aspas ("bem-estar") conta como a sequência de seus tokens.
+    """
+    tk = tokens(texto)
+    por_termo = []
+    for it in itens:
+        alvo = [dobrar(p) for p in it["palavras"]]
+        n = len(alvo)
+        cont = 0
+        if n:
+            for i in range(len(tk) - n + 1):
+                ok = all(tk[i + k] == alvo[k] for k in range(n - 1))
+                ultimo = tk[i + n - 1]
+                ok = ok and (ultimo.startswith(alvo[-1]) if it.get("prefixo") else ultimo == alvo[-1])
+                if ok:
+                    cont += 1
+        por_termo.append({"texto": it["texto"], "tipo": it["tipo"], "ocorrencias": cont})
+    return {"total": sum(t["ocorrencias"] for t in por_termo), "por_termo": por_termo}
 
 
 def _limpar_palavra(p: str) -> str:
@@ -52,6 +93,7 @@ def traduzir(consulta: str) -> ConsultaFts:
         raise ErroEpisteme("Consulta longa demais (máximo de 500 caracteres).")
     partes: list[str] = []
     termos: list[str] = []
+    itens: list[dict] = []
     ultimo_era_termo = False
     negar_proximo = False
     operador_pendente: str | None = None
@@ -72,6 +114,7 @@ def traduzir(consulta: str) -> ConsultaFts:
                 continue
             termo = _aspas(conteudo)
             exib = conteudo
+            item = {"tipo": "expressao", "texto": conteudo, "palavras": conteudo.split(), "prefixo": False}
         else:
             if palavra.startswith("-") and len(palavra) > 1:
                 negado = True
@@ -85,6 +128,7 @@ def traduzir(consulta: str) -> ConsultaFts:
             # "auto-estima" vira a frase "auto estima", como o tokenizador a indexa
             termo = _aspas(" ".join(palavras)) + ("*" if prefixo else "")
             exib = " ".join(palavras)
+            item = {"tipo": "palavra", "texto": palavra + ("*" if prefixo else ""), "palavras": palavras, "prefixo": prefixo}
         if negado:
             if not ultimo_era_termo:
                 raise ErroEpisteme("Use NÃO depois de outro termo (por exemplo: policial NÃO militar).")
@@ -94,11 +138,12 @@ def traduzir(consulta: str) -> ConsultaFts:
                 partes.append(operador_pendente or "AND")
             partes.append(termo)
             termos.append(exib)
+            itens.append(item)
         operador_pendente = None
         ultimo_era_termo = True
     if not termos:
         raise ErroEpisteme("A consulta não contém termos pesquisáveis.")
-    return ConsultaFts(" ".join(partes), termos)
+    return ConsultaFts(" ".join(partes), termos, itens)
 
 
 def _segmentos(trecho: str) -> list[dict]:
@@ -129,6 +174,56 @@ def _filtro_escopo(projeto_id: str | None, documentos: list[str] | None, params:
     return sql
 
 
+LIMITE_CONTAGEM = 5000  # páginas lidas para contar ocorrências; acima disso a contagem é parcial
+
+
+def _realces(texto: str, itens: list[dict]) -> list[tuple[int, int]]:
+    """Intervalos [ini, fim) do texto que correspondem aos termos, pelas mesmas regras de
+    ``contar_ocorrencias`` (expressão inteira realçada de uma vez)."""
+    pos = [(m.start(), m.end(), dobrar(m.group(0))) for m in re.finditer(r"[^\W_]+", texto, flags=re.UNICODE)]
+    out: list[tuple[int, int]] = []
+    for it in itens:
+        alvo = [dobrar(p) for p in it["palavras"]]
+        n = len(alvo)
+        for i in range(len(pos) - n + 1):
+            if all(pos[i + k][2] == alvo[k] for k in range(n - 1)) and (
+                pos[i + n - 1][2].startswith(alvo[-1]) if it.get("prefixo") else pos[i + n - 1][2] == alvo[-1]
+            ):
+                out.append((pos[i][0], pos[i + n - 1][1]))
+    return sorted(set(out))
+
+
+def contexto(texto: str, itens: list[dict], janela: int = 300) -> list[list[dict]]:
+    """Trechos ampliados (até ``janela`` caracteres de cada lado) de cada ocorrência, em segmentos."""
+    blocos: list[tuple[int, int]] = []
+    rs = _realces(texto, itens)
+    for ini, fim in rs:
+        a, b = max(0, ini - janela), min(len(texto), fim + janela)
+        if blocos and a <= blocos[-1][1]:
+            blocos[-1] = (blocos[-1][0], max(b, blocos[-1][1]))
+        else:
+            blocos.append((a, b))
+    saida = []
+    for a, b in blocos[:20]:
+        segs: list[dict] = []
+        cursor = a
+        for ini, fim in rs:
+            if fim <= a or ini >= b:
+                continue
+            if ini > cursor:
+                segs.append({"texto": texto[cursor:ini], "realce": False})
+            segs.append({"texto": texto[max(ini, cursor):fim], "realce": True})
+            cursor = max(cursor, fim)
+        if cursor < b:
+            segs.append({"texto": texto[cursor:b], "realce": False})
+        if a > 0:
+            segs.insert(0, {"texto": "…", "realce": False})
+        if b < len(texto):
+            segs.append({"texto": "…", "realce": False})
+        saida.append(segs)
+    return saida
+
+
 def buscar(
     s: Session,
     consulta: str,
@@ -137,47 +232,121 @@ def buscar(
     limite: int = LIMITE_PAGINA,
     deslocamento: int = 0,
     ordem_paginas: bool = False,
+    agrupar: bool = False,
 ) -> dict:
+    """Busca por página. Com ``agrupar``, a paginação (limite/deslocamento) conta documentos,
+    ordenados pela melhor relevância de suas páginas; as páginas de cada documento vêm em ordem."""
     c = traduzir(consulta)
-    params: dict = {"q": c.expressao, "lim": max(1, min(limite, 500)), "off": max(0, deslocamento)}
+    params: dict = {"q": c.expressao}
     escopo = _filtro_escopo(projeto_id, documentos, params)
     base = f"FROM pagina_fts JOIN pagina p ON p.id = pagina_fts.rowid WHERE pagina_fts MATCH :q{escopo}"
     try:
-        total = s.execute(text(f"SELECT count(*) {base}"), params).scalar_one()
-        linhas = s.execute(
+        todas = s.execute(
             text(
-                "SELECT p.documento_id, p.numero, p.rotulo, p.origem, p.estado, "
-                f"snippet(pagina_fts, 0, '{INICIO}', '{FIM}', '…', 24) AS trecho, bm25(pagina_fts) AS relevancia "
-                f"{base} ORDER BY {'p.documento_id, p.numero' if ordem_paginas else 'relevancia, p.documento_id, p.numero'} "
-                "LIMIT :lim OFFSET :off"
+                "SELECT p.id, p.documento_id, p.numero, p.rotulo, p.origem, p.estado, bm25(pagina_fts) AS relevancia "
+                f"{base} ORDER BY relevancia, p.documento_id, p.numero"
             ),
             params,
         ).all()
     except Exception as exc:  # noqa: BLE001 - expressão ainda inválida para o FTS5
         raise ErroEpisteme("Não foi possível interpretar a consulta. Revise aspas e operadores.") from exc
 
-    ids = sorted({ln.documento_id for ln in linhas})
-    titulos = _titulos(s, ids)
-    resultados = [
-        {
+    # Ocorrências por página (mesmas regras do realce no visualizador)
+    ids_contar = [ln.id for ln in todas[:LIMITE_CONTAGEM]]
+    textos: dict[int, str] = {}
+    for i in range(0, len(ids_contar), 500):
+        lote = ids_contar[i : i + 500]
+        ps = {f"i{n}": v for n, v in enumerate(lote)}
+        for pid, txt in s.execute(
+            text(f"SELECT id, texto FROM pagina WHERE id IN ({', '.join(':' + k for k in ps)})"), ps
+        ).all():
+            textos[pid] = txt or ""
+    sequencia = None
+    if c.modo == "palavras" and len(c.itens) >= 2 and not any(i["prefixo"] for i in c.itens):
+        palavras = [p for i in c.itens for p in i["palavras"]]
+        sequencia = [{"tipo": "expressao", "texto": " ".join(palavras), "palavras": palavras, "prefixo": False}]
+    oc: dict[int, dict] = {}
+    for pid, txt in textos.items():
+        r = contar_ocorrencias(txt, c.itens)
+        if sequencia:
+            r["sequencia_exata"] = contar_ocorrencias(txt, sequencia)["total"]
+        oc[pid] = r
+
+    lim = max(1, min(limite, 500))
+    off = max(0, deslocamento)
+    if agrupar:
+        grupos: dict[str, dict] = {}
+        for ln in todas:
+            g = grupos.setdefault(ln.documento_id, {"documento_id": ln.documento_id, "relevancia": ln.relevancia, "linhas": []})
+            g["linhas"].append(ln)
+        ordem = list(grupos.values())
+        visiveis = ordem[off : off + lim]
+        exibidas = [ln for g in visiveis for ln in sorted(g["linhas"], key=lambda x: x.numero)[:100]]
+    else:
+        linhas = sorted(todas, key=lambda x: (x.documento_id, x.numero)) if ordem_paginas else list(todas)
+        exibidas = linhas[off : off + lim]
+
+    trechos: dict[int, str] = {}
+    ids = [ln.id for ln in exibidas]
+    for i in range(0, len(ids), 400):
+        lote = ids[i : i + 400]
+        ps = {"q": c.expressao} | {f"r{n}": v for n, v in enumerate(lote)}
+        for rid, tr in s.execute(
+            text(
+                f"SELECT rowid, snippet(pagina_fts, 0, '{INICIO}', '{FIM}', '…', 24) FROM pagina_fts "
+                f"WHERE pagina_fts MATCH :q AND rowid IN ({', '.join(':' + k for k in ps if k != 'q')})"
+            ),
+            ps,
+        ).all():
+            trechos[rid] = tr or ""
+
+    titulos = _titulos(s, sorted({ln.documento_id for ln in exibidas}))
+
+    def _pagina(ln) -> dict:
+        o = oc.get(ln.id)
+        return {
             "documento_id": ln.documento_id,
             "titulo": titulos.get(ln.documento_id),
             "pagina": ln.numero,
             "rotulo": ln.rotulo,
             "origem_texto": ln.origem,
             "estado_pagina": ln.estado,
-            "trecho": _segmentos(ln.trecho or ""),
+            "trecho": _segmentos(trechos.get(ln.id, "")),
+            "ocorrencias": o["total"] if o else None,
+            "por_termo": o["por_termo"] if o else None,
+            "sequencia_exata": o.get("sequencia_exata") if o else None,
         }
-        for ln in linhas
-    ]
-    return {
+
+    total_ocorrencias = sum(o["total"] for o in oc.values())
+    resposta = {
         "consulta": consulta,
+        "modo": c.modo,
+        "itens": [{"tipo": i["tipo"], "texto": i["texto"], "palavras": i["palavras"], "prefixo": i["prefixo"]} for i in c.itens],
         "expressao_fts": c.expressao,
         "termos": c.termos,
-        "total": total,
-        "resultados": resultados,
+        "total": len(todas),
+        "total_paginas": len(todas),
+        "total_documentos": len({ln.documento_id for ln in todas}),
+        "total_ocorrencias": total_ocorrencias,
+        "contagem_parcial": len(todas) > LIMITE_CONTAGEM,
+        "agrupado": agrupar,
         "cobertura": cobertura(s, projeto_id, documentos),
     }
+    if agrupar:
+        resposta["grupos"] = [
+            {
+                "documento_id": g["documento_id"],
+                "titulo": titulos.get(g["documento_id"]),
+                "paginas_encontradas": len(g["linhas"]),
+                "ocorrencias": sum(oc[ln.id]["total"] for ln in g["linhas"] if ln.id in oc),
+                "paginas": [_pagina(ln) for ln in sorted(g["linhas"], key=lambda x: x.numero)[:100]],
+            }
+            for g in visiveis
+        ]
+        resposta["resultados"] = []
+    else:
+        resposta["resultados"] = [_pagina(ln) for ln in exibidas]
+    return resposta
 
 
 def _titulos(s: Session, ids: list[str]) -> dict[str, str]:

@@ -27,7 +27,7 @@ from episteme.modelos import (
     Pagina,
     Projeto,
 )
-from episteme.servicos import armazenamento, auditoria, busca, extracao, sugestoes
+from episteme.servicos import armazenamento, auditoria, busca, extracao, paginacao, sugestoes
 from episteme.servicos.erros import ErroEpisteme, NaoEncontrado
 from episteme.servicos.indexador import Indexador
 
@@ -40,8 +40,25 @@ def _saida(obj, campos: tuple[str, ...]) -> dict:
     return out
 
 
-CAMPOS_DESTAQUE = ("id", "projeto_id", "documento_id", "pagina", "cor", "trecho", "retangulos", "criado_em")
-CAMPOS_ANOTACAO = ("id", "projeto_id", "documento_id", "destaque_id", "pagina", "texto", "criado_em", "atualizado_em")
+CAMPOS_DESTAQUE = (
+    "id", "projeto_id", "documento_id", "pagina", "cor", "trecho", "retangulos", "criado_em",
+    "pagina_editorial_inicio", "pagina_editorial_fim", "origem_destaque_id",
+)
+CAMPOS_ANOTACAO = (
+    "id", "projeto_id", "documento_id", "destaque_id", "pagina", "texto", "criado_em", "atualizado_em",
+    "origem_anotacao_id",
+)
+
+
+def saida_destaques(s: Session, did: str, lista: list) -> list[dict]:
+    """Destaques com a localização editorial e a origem da informação (INT-001)."""
+    situacao = paginacao.mapa(s, did) if lista else {}
+    out = []
+    for h in lista:
+        d = _saida(h, CAMPOS_DESTAQUE)
+        d["local_editorial"] = paginacao.local_editorial(h, situacao.get(h.pagina))
+        out.append(d)
+    return out
 
 
 def registrar(
@@ -88,7 +105,11 @@ def registrar(
         pg = s.execute(select(Pagina).where(Pagina.documento_id == did, Pagina.numero == numero)).scalar_one_or_none()
         if pg is None:
             raise NaoEncontrado("Página ainda não indexada.")
-        return _saida(pg, ("numero", "rotulo", "texto", "origem", "estado", "num_caracteres", "extrator", "extraido_em"))
+        return _saida(
+            pg,
+            ("numero", "rotulo", "texto", "texto_extraido", "normalizacao", "ajustes", "origem", "estado",
+             "num_caracteres", "extrator", "extraido_em"),
+        )
 
     @app.get("/api/documentos/{did}/paginas")
     def estados_paginas(did: str, s: Session = Depends(sessao)):
@@ -127,7 +148,21 @@ def registrar(
         return busca.buscar(
             s, dados.consulta, projeto_id=projeto_id, documentos=documentos,
             limite=dados.limite, deslocamento=dados.deslocamento,
+            ordem_paginas=dados.ordem == "pagina", agrupar=dados.agrupar,
         )
+
+    @app.get("/api/busca/contexto")
+    def contexto_busca(
+        documento_id: str, pagina: int, q: str = Query(min_length=1, max_length=500), s: Session = Depends(sessao)
+    ):
+        _documento(s, documento_id)
+        pg = s.execute(
+            select(Pagina).where(Pagina.documento_id == documento_id, Pagina.numero == pagina)
+        ).scalar_one_or_none()
+        if pg is None:
+            raise NaoEncontrado("Página ainda não indexada.")
+        c = busca.traduzir(q)
+        return {"pagina": pagina, "trechos": busca.contexto(pg.texto or "", c.itens)}
 
     @app.get("/api/documentos/{did}/busca")
     def buscar_no_documento(did: str, q: str = Query(min_length=1, max_length=500), s: Session = Depends(sessao)):
@@ -135,8 +170,14 @@ def registrar(
         r = busca.buscar(s, q, documentos=[did], limite=500, ordem_paginas=True)
         return {
             "termos": r["termos"],
+            "itens": r["itens"],
+            "modo": r["modo"],
             "total": r["total"],
-            "paginas": [{"pagina": x["pagina"], "rotulo": x["rotulo"], "trecho": x["trecho"]} for x in r["resultados"]],
+            "total_ocorrencias": r["total_ocorrencias"],
+            "paginas": [
+                {"pagina": x["pagina"], "rotulo": x["rotulo"], "trecho": x["trecho"], "ocorrencias": x["ocorrencias"]}
+                for x in r["resultados"]
+            ],
             "indexado": not r["cobertura"]["nao_indexados"],
         }
 
@@ -183,13 +224,20 @@ def registrar(
                 s.execute(select(getattr(Vinculo, campo_id), func.count()).group_by(getattr(Vinculo, campo_id))).all()
             )
             itens = s.execute(select(Modelo).order_by(Modelo.nome)).scalars().all()
-            return [
-                {"id": i.id, "nome": i.nome, **({"cor": i.cor} if hasattr(i, "cor") else {}), "num_documentos": contagem.get(i.id, 0)}
-                for i in itens
-            ]
+            return [_item(i, contagem.get(i.id, 0)) for i in itens]
+
+        def _item(i, n: int) -> dict:
+            out = {"id": i.id, "nome": i.nome, "num_documentos": n}
+            if hasattr(i, "cor"):
+                out["cor"] = i.cor
+            if hasattr(i, "pai_id"):
+                out["pai_id"] = i.pai_id
+            return out
 
         @app.post(f"/api/{prefixo}", status_code=201, name=f"criar_{prefixo}")
         def criar(dados: Entrada, s: Session = Depends(sessao)):
+            if getattr(dados, "pai_id", None) and s.get(Modelo, dados.pai_id) is None:
+                raise NaoEncontrado("Coleção superior não encontrada.")
             obj = Modelo(**dados.model_dump())
             s.add(obj)
             try:
@@ -199,7 +247,7 @@ def registrar(
                 raise ErroEpisteme(f"Já existe {rotulo} com esse nome.", 409) from exc
             auditoria.registrar(s, f"{prefixo}_criada", prefixo, obj.id)
             s.commit()
-            return {"id": obj.id, "nome": obj.nome, **({"cor": obj.cor} if hasattr(obj, "cor") else {}), "num_documentos": 0}
+            return _item(obj, 0)
 
         def _obter(s: Session, oid: str):
             o = s.get(Modelo, oid)
@@ -210,18 +258,24 @@ def registrar(
         @app.put(f"/api/{prefixo}/{{oid}}", name=f"atualizar_{prefixo}")
         def atualizar(oid: str, dados: Entrada, s: Session = Depends(sessao)):
             o = _obter(s, oid)
-            for k, v in dados.model_dump().items():
-                setattr(o, k, v)
+            # Só os campos enviados; a posição na hierarquia muda apenas pela rota "mover".
+            for k, v in dados.model_dump(exclude_unset=True).items():
+                if k != "pai_id":
+                    setattr(o, k, v)
             try:
                 s.commit()
             except IntegrityError as exc:
                 s.rollback()
                 raise ErroEpisteme(f"Já existe {rotulo} com esse nome.", 409) from exc
-            return {"id": o.id, "nome": o.nome}
+            return _item(o, s.scalar(select(func.count()).where(getattr(Vinculo, campo_id) == o.id)) or 0)
 
         @app.delete(f"/api/{prefixo}/{{oid}}", name=f"excluir_{prefixo}")
         def excluir(oid: str, s: Session = Depends(sessao)):
             o = _obter(s, oid)
+            if hasattr(o, "pai_id"):
+                # Subcoleções sobem um nível (passam à coleção superior da excluída); nada é apagado nelas.
+                for filha in s.execute(select(Modelo).where(Modelo.pai_id == o.id)).scalars():
+                    filha.pai_id = o.pai_id
             s.delete(o)  # remove só o agrupador e os vínculos; documentos ficam intactos
             auditoria.registrar(s, f"{prefixo}_excluida", prefixo, oid)
             s.commit()
@@ -244,7 +298,7 @@ def registrar(
                 s.commit()
             return {"vinculado": False}
 
-    _crud_agrupador("colecoes", Colecao, ColecaoDocumento, "colecao_id", "coleção", E.NomeEntrada)
+    _crud_agrupador("colecoes", Colecao, ColecaoDocumento, "colecao_id", "coleção", E.ColecaoEntrada)
     _crud_agrupador("etiquetas", Etiqueta, EtiquetaDocumento, "etiqueta_id", "etiqueta", E.EtiquetaEntrada)
 
     # ---------- Destaques ----------
@@ -259,7 +313,7 @@ def registrar(
         _documento(s, did)
         q = select(Destaque).where(Destaque.documento_id == did)
         q = q.where(Destaque.projeto_id == projeto_id) if projeto_id else q.where(Destaque.projeto_id.is_(None))
-        return [_saida(h, CAMPOS_DESTAQUE) for h in s.execute(q.order_by(Destaque.pagina, Destaque.criado_em)).scalars()]
+        return saida_destaques(s, did, list(s.execute(q.order_by(Destaque.pagina, Destaque.criado_em)).scalars()))
 
     @app.post("/api/documentos/{did}/destaques", status_code=201)
     def criar_destaque(did: str, dados: E.DestaqueEntrada, s: Session = Depends(sessao)):
@@ -283,16 +337,24 @@ def registrar(
         s.flush()
         auditoria.registrar(s, "destaque_criado", "documento", did, f"página {dados.pagina}")
         s.commit()
-        return _saida(h, CAMPOS_DESTAQUE)
+        return saida_destaques(s, did, [h])[0]
 
     @app.put("/api/destaques/{hid}")
     def atualizar_destaque(hid: str, dados: E.DestaqueAtualizacao, s: Session = Depends(sessao)):
         h = _destaque(s, hid)
-        if dados.cor not in CORES_DESTAQUE:
-            raise ErroEpisteme("Cor de destaque inválida.")
-        h.cor = dados.cor
+        if dados.cor is not None:
+            if dados.cor not in CORES_DESTAQUE:
+                raise ErroEpisteme("Cor de destaque inválida.")
+            h.cor = dados.cor
+        if dados.alterar_pagina_editorial:
+            ini = paginacao.validar_rotulo(dados.pagina_editorial_inicio)
+            fim = paginacao.validar_rotulo(dados.pagina_editorial_fim)
+            if fim and not ini:
+                raise ErroEpisteme("Informe a página editorial inicial do destaque.")
+            h.pagina_editorial_inicio, h.pagina_editorial_fim = ini, (fim if fim != ini else None)
+            auditoria.registrar(s, "destaque_pagina_editorial", "documento", h.documento_id, ini or "removida")
         s.commit()
-        return _saida(h, CAMPOS_DESTAQUE)
+        return saida_destaques(s, h.documento_id, [h])[0]
 
     @app.delete("/api/destaques/{hid}")
     def excluir_destaque(hid: str, s: Session = Depends(sessao)):

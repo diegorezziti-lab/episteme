@@ -268,6 +268,10 @@ def main(argv: list[str] | None = None) -> int:
     pr.add_argument("arquivo")
     pr.add_argument("destino")
     sub.add_parser("diagnostico", help="mostra versões e caminhos (sem conteúdo)")
+    pa = sub.add_parser("atualizacao", help="atualização por pacote ZIP local (usada por scripts\\atualizar.ps1)")
+    pa.add_argument("acao", choices=("verificar", "extrair", "conferir"))
+    pa.add_argument("pacote", nargs="?")
+    pa.add_argument("--destino")
     args = ap.parse_args(argv)
 
     cfg = carregar()
@@ -290,6 +294,26 @@ def main(argv: list[str] | None = None) -> int:
         except ErroEpisteme as e:
             print(f"ERRO: {e.mensagem}")
             return 1
+        return 0
+    if args.comando == "atualizacao":
+        from episteme.servicos import atualizacao
+        from episteme.servicos.erros import ErroEpisteme
+
+        try:
+            if args.acao == "conferir":
+                rel = atualizacao.conferir()
+            elif not args.pacote:
+                print("ERRO: informe o caminho do pacote ZIP.")
+                return 2
+            elif args.acao == "verificar":
+                rel = atualizacao.verificar_pacote(Path(args.pacote))
+            else:
+                destino = Path(args.destino) if args.destino else cfg.raiz / "programa"
+                rel = {"pasta": str(atualizacao.extrair(Path(args.pacote), destino))}
+        except ErroEpisteme as e:
+            print(f"ERRO: {e.mensagem}")
+            return 1
+        print(json.dumps(rel, ensure_ascii=False, indent=2))
         return 0
     if args.comando == "restaurar":
         from episteme.servicos.backup import restaurar_backup

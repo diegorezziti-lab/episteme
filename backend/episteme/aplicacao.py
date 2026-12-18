@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from episteme import __version__
 from episteme.api import esquemas as E
-from episteme.api import rotas_b
+from episteme.api import rotas_b, rotas_c
 from episteme.api.listagem import documentos_saida, filtrar_ordenar
 from episteme.banco import criar_engine, fabrica_sessoes, fts5_disponivel, revisao_atual
 from episteme.config import Configuracao, parece_pasta_sincronizada
@@ -502,6 +502,7 @@ def criar_app(
         return {"pasta_dados_proxima_execucao": str(pasta), "reinicio_necessario": True}
 
     rotas_b.registrar(app, cfg, sessao, indexador)
+    rotas_c.registrar(app, cfg, sessao)
 
     # ---------- Interface ----------
     if PASTA_INTERFACE.exists():

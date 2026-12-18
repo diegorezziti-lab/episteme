@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from episteme.config import Configuracao
 from episteme.modelos import Documento, Indexacao, Pagina, agora
-from episteme.servicos import extracao
+from episteme.servicos import extracao, normalizacao
 
 log = logging.getLogger("episteme.indexador")
 
@@ -218,8 +218,17 @@ class Indexador:
                 reg.mensagem = "Arquivo original ausente no disco."
                 s.commit()
                 return
-            # retoma da última página gravada
+            # retoma da última página gravada; páginas gravadas pela v0.2.0 (sem o texto extraído
+            # original) são reextraídas no lugar, sem apagar o texto atual antes de haver o novo.
+            # Mudança só de regras de normalização não exige reextração: o texto original basta.
             ultima = s.scalar(select(func.max(Pagina.numero)).where(Pagina.documento_id == did)) or 0
+            desatualizada = s.scalar(
+                select(func.min(Pagina.numero)).where(
+                    Pagina.documento_id == did,
+                    Pagina.texto_extraido.is_(None),
+                )
+            )
+            inicio = desatualizada if desatualizada is not None else ultima + 1
             reg.estado = "processando"
             reg.extrator = extracao.EXTRATOR
             reg.mensagem = None
@@ -234,22 +243,30 @@ class Indexador:
 
             pendentes_lote = 0
             try:
-                for pg in extracao.extrair_paginas(caminho, inicio=ultima + 1):
+                for pg in extracao.extrair_paginas(caminho, inicio=inicio):
                     if self._cancelado(did):
                         break
-                    s.add(
-                        Pagina(
-                            documento_id=did,
-                            arquivo_sha256=sha,
-                            numero=pg.numero,
-                            rotulo=pg.rotulo,
-                            texto=pg.texto,
-                            origem="camada_texto",
-                            estado=pg.estado,
-                            num_caracteres=len(pg.texto),
-                            extrator=extracao.EXTRATOR,
-                        )
+                    campos = {
+                        "arquivo_sha256": sha,
+                        "rotulo": pg.rotulo,
+                        "texto": pg.texto,
+                        "texto_extraido": pg.texto_extraido,
+                        "normalizacao": "provisoria",  # até a normalização do documento inteiro
+                        "ajustes": pg.ajustes,
+                        "origem": "camada_texto",
+                        "estado": pg.estado,
+                        "num_caracteres": len(pg.texto),
+                        "extrator": extracao.EXTRATOR,
+                        "extraido_em": agora(),
+                    }
+                    existente = s.scalar(
+                        select(Pagina).where(Pagina.documento_id == did, Pagina.numero == pg.numero)
                     )
+                    if existente is None:
+                        s.add(Pagina(documento_id=did, numero=pg.numero, **campos))
+                    else:
+                        for k, v in campos.items():
+                            setattr(existente, k, v)
                     pendentes_lote += 1
                     if pendentes_lote >= TAMANHO_LOTE:
                         self._atualizar_contagens(s, reg)
@@ -280,7 +297,10 @@ class Indexador:
                 )
                 s.commit()
                 return
+            self.normalizar_documento(s, did)
+            self._atualizar_contagens(s, reg)
             reg.estado = "concluido"
+            reg.mensagem = None
             s.commit()
             if self.ao_concluir is not None:
                 try:
@@ -289,6 +309,27 @@ class Indexador:
                 except Exception:  # noqa: BLE001 - sugestões nunca impedem a indexação
                     s.rollback()
                     log.exception("falha ao gerar sugestões de metadados")
+
+    @staticmethod
+    def normalizar_documento(s: Session, did: str) -> int:
+        """Normalização final (n1) com o vocabulário do documento inteiro, a partir do texto
+        extraído original gravado. Determinística e reproduzível; não lê o PDF."""
+        linhas = s.execute(
+            select(Pagina.id, Pagina.texto_extraido).where(Pagina.documento_id == did).order_by(Pagina.numero)
+        ).all()
+        brutos = [ln.texto_extraido or "" for ln in linhas]
+        resultados = normalizacao.normalizar_documento(brutos)
+        for ln, r in zip(linhas, resultados, strict=True):
+            pg = s.get(Pagina, ln.id)
+            if pg is None or pg.texto_extraido is None:
+                continue
+            pg.texto = r.texto
+            pg.ajustes = r.ajustes.como_dict() or None
+            pg.estado = extracao.avaliar(r.texto)
+            pg.num_caracteres = len(r.texto)
+            pg.normalizacao = normalizacao.VERSAO
+        s.flush()
+        return len(linhas)
 
     @staticmethod
     def _atualizar_contagens(s: Session, reg: Indexacao) -> None:

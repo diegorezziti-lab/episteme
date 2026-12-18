@@ -26,6 +26,48 @@ RE_DOI = re.compile(r"\b(10\.\d{4,9}/[^\s\"<>]+)", re.IGNORECASE)
 RE_ISBN = re.compile(r"ISBN(?:-1[03])?\s*:?\s*((?:97[89][\s-]?)?(?:\d[\s-]?){9}[\dXx])")
 RE_ANO_DIREITOS = re.compile(r"(?:©|\(c\)|copyright)\s*(?:©\s*)?((?:19|20)\d{2})\b", re.IGNORECASE)
 
+# ---- Cabeçalho bibliográfico (BIB-006/007/008). Sempre linha a linha, com a linha como origem.
+_NUM = r"[0-9A-Za-z][0-9A-Za-z\-–/]{0,9}"
+_PAG = r"[A-Za-z]?\d+\s*[-–]\s*[A-Za-z]?\d+|e\d{3,7}|\d+"
+RE_CITACAO_APA = re.compile(  # Periódico, 12(3), 45–67
+    rf"^(?P<periodico>[A-Z][^,\n]{{3,150}}?),\s*(?P<vol>\d{{1,4}})\s*\((?P<num>{_NUM})\)\s*,\s*(?P<pag>{_PAG})\b"
+)
+RE_CITACAO_VANCOUVER = re.compile(  # Periódico. 2020;12(3):45-67
+    rf"^(?P<periodico>[A-Z][^;\n]{{3,150}}?)[.,]?\s+(?P<ano>(?:19|20)\d{{2}})(?:\s+\w{{3,9}}(?:\s+\d{{1,2}})?)?\s*;\s*(?P<vol>\d{{1,4}})\s*(?:\((?P<num>{_NUM})\))?\s*:\s*(?P<pag>{_PAG})\b"
+)
+RE_CITACAO_VOL = re.compile(  # Periódico, Vol. 12, No. 3, pp. 45-67  |  Revista X, v. 12, n. 3, p. 45-67
+    rf"^(?P<periodico>[A-Z][^\n]{{3,150}}?)[,.]?\s+(?:Vol\.?|Volume|v\.)\s*(?P<vol>\d{{1,4}})\s*[,;]?\s*"
+    rf"(?:(?:No\.?|Issue|n\.|nº|N\.?º?)\s*(?P<num>{_NUM}))?\s*[,;]?\s*(?:(?:pp?\.)\s*(?P<pag>{_PAG}))?",
+    re.IGNORECASE,
+)
+_DATA = r"\d{1,2}\s+[A-Za-zçÇ]{3,10}\.?\s+\d{4}|[A-Za-z]{3,10}\.?\s+\d{1,2},\s*\d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4}|[A-Za-z]{3,10}\s+\d{4}"
+RE_DATA_PUBLICACAO = re.compile(
+    rf"(?P<rotulo>Published online|First published(?: online)?|Version of record online|Published|Publicado em|Publicado|Available online)\s*[:\-]?\s*(?:on\s+)?(?P<data>{_DATA})",
+    re.IGNORECASE,
+)
+RE_DATA_REPOSITORIO = re.compile(
+    rf"(?P<rotulo>This version posted|Posted(?: online)?|Deposited(?: on)?|Submitted to arXiv|Depositado em)\s*[:\-]?\s*(?:on\s+)?(?P<data>{_DATA})",
+    re.IGNORECASE,
+)
+RE_DATAS_IGNORADAS = re.compile(r"\b(Received|Accepted|Revised|Recebido|Aceito)\b", re.IGNORECASE)
+VERSOES = [
+    (re.compile(r"\bversion of record\b", re.IGNORECASE), "versao_editorial"),
+    (re.compile(r"\b(author'?s? accepted manuscript|accepted manuscript|AAM)\b"), "manuscrito_aceito"),
+    (re.compile(r"\b(HHS Public Access|Author manuscript|NIH-PA Author Manuscript)\b", re.IGNORECASE), "manuscrito_aceito"),
+    (re.compile(r"\b(this (article|paper|manuscript) is a preprint|preprint (not|has not been) (peer[- ]reviewed|certified)|medRxiv preprint|bioRxiv preprint|SSRN preprint|PsyArXiv|arXiv:\d{4}\.\d{4,5})", re.IGNORECASE), "preprint"),
+    (re.compile(r"\b(submitted manuscript|original manuscript|author'?s? original)\b", re.IGNORECASE), "manuscrito_autor"),
+]
+RE_ISSN = re.compile(r"\b(?:e-?ISSN|ISSN|Online ISSN|Print ISSN)\s*:?\s*(\d{4}-\d{3}[\dXx])")
+RE_PMID = re.compile(r"\bPMID\s*:?\s*(\d{5,9})\b")
+RE_PMCID = re.compile(r"\b(PMC\d{5,9})\b")
+RE_ARXIV = re.compile(r"\barXiv\s*:\s*(\d{4}\.\d{4,5}(?:v\d+)?)", re.IGNORECASE)
+EDITORAS = (
+    "Elsevier", "Springer", "Wiley", "Taylor & Francis", "Taylor and Francis", "SAGE", "Oxford University Press",
+    "Cambridge University Press", "Emerald", "Frontiers", "MDPI", "BMJ", "American Psychological Association",
+    "Routledge", "De Gruyter", "IEEE", "PLOS", "Hogrefe", "Nature", "Lippincott", "Karger", "Thieme", "SciELO",
+)
+RE_PUBLICADO_POR = re.compile(r"\bPublished by\s+([A-Z][A-Za-z&.,\- ]{2,80}?)(?:\.\s|\.$|,\s+on behalf|$)")
+
 TITULOS_INVALIDOS = re.compile(
     r"^(microsoft (word|powerpoint)|untitled|sem t[ií]tulo|documento\d*|document\d*)\b|\.(docx?|pdf|odt|rtf|tex)$",
     re.IGNORECASE,
@@ -108,10 +150,103 @@ def _sugestoes_texto(paginas: list[Pagina]) -> list[tuple[str, object, str, str]
             if ("ano", ano) not in vistos:
                 vistos.add(("ano", ano))
                 out.append(("ano", ano, "texto_pdf", local + " (ano junto a ©/copyright; confira se é o ano da publicação)"))
+    out += _sugestoes_cabecalho(paginas)
     amostra = "\n".join(p.texto for p in paginas if p.estado == "ok")
     idioma, detalhe = detectar_idioma(amostra)
     if idioma:
         out.append(("idioma", idioma, "heuristica_idioma", f"Páginas 1–{len(paginas)}: {detalhe}"))
+    return out
+
+
+def issn_valido(issn: str) -> bool:
+    d = issn.replace("-", "").upper()
+    if not re.fullmatch(r"\d{7}[\dX]", d):
+        return False
+    total = sum(int(c) * (8 - i) for i, c in enumerate(d[:7]))
+    verif = (11 - total % 11) % 11
+    return d[7] == ("X" if verif == 10 else str(verif))
+
+
+def _linha(texto: str, ini: int) -> str:
+    a = texto.rfind("\n", 0, ini) + 1
+    b = texto.find("\n", ini)
+    return texto[a : b if b >= 0 else len(texto)].strip()
+
+
+def _sugestoes_cabecalho(paginas: list[Pagina]) -> list[tuple[str, object, str, str]]:
+    """Periódico, volume, número, páginas, datas rotuladas, versão documental, ISSN, editora e
+    outros identificadores, a partir de padrões explícitos do cabeçalho. Só o que está escrito:
+    o ano nunca é tirado do DOI, e datas de recebimento/aceite não viram data de publicação."""
+    out: list[tuple[str, object, str, str]] = []
+    vistos: set[tuple[str, str]] = set()
+
+    def add(campo: str, valor, local: str, linha: str, nota: str = "") -> None:
+        chave = (campo, json.dumps(valor, ensure_ascii=False).casefold())
+        if chave in vistos or valor in (None, ""):
+            return
+        vistos.add(chave)
+        detalhe = f'{local}, linha: "{linha[:150]}"' + (f" ({nota})" if nota else "")
+        out.append((campo, valor, "texto_pdf", detalhe))
+
+    ids: list[str] = []
+    for pg in paginas:
+        if pg.estado == "sem_texto":
+            continue
+        texto = pg.texto or ""
+        local = f"Página {pg.numero}"
+        for linha in texto.split("\n"):
+            ln = linha.strip()
+            if not ln or len(ln) > 300:
+                continue
+            for padrao in (RE_CITACAO_APA, RE_CITACAO_VANCOUVER, RE_CITACAO_VOL):
+                m = padrao.search(ln)
+                if not m:
+                    continue
+                per = m.group("periodico").strip(" .,;")
+                if len(per.split()) > 15 or RE_DOI.search(per):
+                    continue
+                add("periodico", per, local, ln)
+                add("volume", m.group("vol"), local, ln)
+                if m.group("num"):
+                    add("numero", m.group("num"), local, ln)
+                if m.group("pag"):
+                    add("paginas", re.sub(r"\s*[-–]\s*", "–", m.group("pag")), local, ln, "paginação editorial do artigo")
+                if "ano" in m.groupdict() and m.group("ano"):
+                    add("ano", m.group("ano"), local, ln, "ano da referência no cabeçalho")
+                break
+        for m in RE_DATA_PUBLICACAO.finditer(texto):
+            ln = _linha(texto, m.start())
+            add("data_publicacao", m.group("data").strip(), local, ln, f"rótulo '{m.group('rotulo')}'")
+            ano = re.search(r"(19|20)\d{2}", m.group("data"))
+            if ano:
+                add("ano", ano.group(0), local, ln, f"ano da data rotulada '{m.group('rotulo')}'")
+        for m in RE_DATA_REPOSITORIO.finditer(texto):
+            ln = _linha(texto, m.start())
+            add("data_disponibilizacao", m.group("data").strip(), local, ln,
+                f"rótulo '{m.group('rotulo')}': disponibilização em repositório, não é a data de publicação")
+        for padrao, versao in VERSOES:
+            m = padrao.search(texto)
+            if m:
+                add("versao_documental", versao, local, _linha(texto, m.start()), f"expressão '{m.group(0)}'")
+        for m in RE_ISSN.finditer(texto):
+            if issn_valido(m.group(1)):
+                add("issn", m.group(1).upper(), local, _linha(texto, m.start()), "dígito verificador conferido")
+        m = RE_PUBLICADO_POR.search(texto)
+        if m:
+            add("editora", m.group(1).strip(" .,"), local, _linha(texto, m.start()), "expressão 'Published by'")
+        else:
+            for ed in EDITORAS:
+                mm = re.search(rf"©\s*(?:19|20)\d{{2}}[^\n]{{0,40}}\b({re.escape(ed)}[A-Za-z .&]{{0,30}}?)(?:\.|,|$|\s+All)", texto, re.M)
+                if mm:
+                    add("editora", mm.group(1).strip(" .,"), local, _linha(texto, mm.start()), "nome junto a ©")
+                    break
+        for rx, rot in ((RE_PMID, "PMID"), (RE_PMCID, "PMCID"), (RE_ARXIV, "arXiv")):
+            for m in rx.finditer(texto):
+                v = f"{rot} {m.group(1)}"
+                if v not in ids:
+                    ids.append(v)
+    if ids:
+        add("outros_identificadores", "; ".join(ids), "Páginas iniciais", "; ".join(ids))
     return out
 
 
@@ -198,3 +333,56 @@ def decidir(s: Session, sugestao_id: str, aceitar: bool, substituir: bool = Fals
     auditoria.registrar(s, "sugestao_aceita", "documento", sug.documento_id, f"{sug.campo}; versão {versao}")
     s.commit()
     return sug
+
+
+def decidir_lote(s: Session, documento_id: str, ids: list[str], aceitar: bool, substituir: bool, simular: bool) -> dict:
+    """Aceita (ou rejeita) várias sugestões de uma vez, gerando UMA nova versão dos metadados.
+
+    Antes de gravar, informa os conflitos: campos já aprovados com valor diferente. Sem
+    ``substituir``, conflitos impedem a operação (nada é gravado). Duas sugestões para o mesmo
+    campo não podem ser aceitas juntas.
+    """
+    sugs = []
+    for sid in dict.fromkeys(ids):
+        sug = s.get(MetadadoSugerido, sid)
+        if sug is None or sug.documento_id != documento_id:
+            raise NaoEncontrado("Sugestão não encontrada neste documento.")
+        if sug.estado != "pendente":
+            raise ErroEpisteme("Uma das sugestões selecionadas já foi decidida.")
+        sugs.append(sug)
+    if not sugs:
+        raise ErroEpisteme("Selecione ao menos uma sugestão.")
+    if not aceitar:
+        if not simular:
+            for sug in sugs:
+                sug.estado, sug.decidido_em = "rejeitada", agora()
+            auditoria.registrar(s, "sugestoes_rejeitadas", "documento", documento_id, f"{len(sugs)} sugestões")
+            s.commit()
+        return {"aplicadas": 0 if simular else len(sugs), "conflitos": [], "versao": None, "simulacao": simular}
+    campos = [g.campo for g in sugs]
+    repetidos = sorted({c for c in campos if campos.count(c) > 1})
+    if repetidos:
+        raise ErroEpisteme("Selecione no máximo uma sugestão por campo: " + ", ".join(repetidos) + ".")
+    atual = metadados_atuais(s, documento_id)
+    conflitos = []
+    for sug in sugs:
+        if sug.campo not in CAMPOS_METADADO:
+            raise ErroEpisteme("Campo de metadado inválido.")
+        valor = json.loads(sug.valor)
+        va = getattr(atual, sug.campo) if atual else None
+        if va not in (None, "", []) and not _igual(va, valor):
+            conflitos.append({"sugestao_id": sug.id, "campo": sug.campo, "aprovado": va, "sugerido": valor})
+    if simular or (conflitos and not substituir):
+        return {"aplicadas": 0, "conflitos": conflitos, "versao": None, "simulacao": True}
+    dados = {c: (getattr(atual, c) if atual else None) for c in CAMPOS_METADADO}
+    for sug in sugs:
+        dados[sug.campo] = json.loads(sug.valor)
+    versao = (atual.versao + 1) if atual else 1
+    s.add(MetadadoDocumento(documento_id=documento_id, versao=versao, origem="sugestao_aceita", **dados))
+    for sug in sugs:
+        sug.estado, sug.decidido_em = "aceita", agora()
+    auditoria.registrar(
+        s, "sugestoes_aceitas", "documento", documento_id, f"{len(sugs)} campos ({', '.join(campos)}); versão {versao}"[:300]
+    )
+    s.commit()
+    return {"aplicadas": len(sugs), "conflitos": conflitos, "versao": versao, "simulacao": False}

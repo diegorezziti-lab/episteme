@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
 
-from episteme.modelos import TIPOS_DOCUMENTO, TIPOS_PROJETO
+from episteme.modelos import TIPOS_DOCUMENTO, TIPOS_PROJETO, VERSOES_DOCUMENTAIS
 
 
 class Saida(BaseModel):
@@ -114,6 +114,10 @@ class MetadadosEntrada(BaseModel):
     data_publicacao: str | None = Field(default=None, max_length=30)
     vigencia: str | None = Field(default=None, max_length=2000)
     observacoes: str | None = Field(default=None, max_length=20000)
+    versao_documental: str | None = None
+    issn: str | None = Field(default=None, max_length=40)
+    data_disponibilizacao: str | None = Field(default=None, max_length=30)
+    outros_identificadores: str | None = Field(default=None, max_length=2000)
 
     @field_validator("*", mode="before")
     @classmethod
@@ -128,6 +132,13 @@ class MetadadosEntrada(BaseModel):
     def _tipo(cls, v):
         if v is not None and v not in TIPOS_DOCUMENTO:
             raise ValueError("Tipo de documento inválido.")
+        return v
+
+    @field_validator("versao_documental")
+    @classmethod
+    def _versao(cls, v):
+        if v is not None and v not in VERSOES_DOCUMENTAIS:
+            raise ValueError("Versão documental inválida.")
         return v
 
 
@@ -186,7 +197,7 @@ class AtivacaoEntrada(BaseModel):
 
 
 # ---------------- Incremento B ----------------
-CORES_ETIQUETA = ("bronze", "azul", "verde", "vermelho", "roxo", "cinza")
+CORES_ETIQUETA = ("bronze", "azul", "verde", "vermelho", "roxo", "cinza", "laranja", "turquesa", "rosa", "oliva")
 
 
 class NomeEntrada(BaseModel):
@@ -199,6 +210,10 @@ class NomeEntrada(BaseModel):
         if not v:
             raise ValueError("O nome não pode ficar vazio.")
         return v
+
+
+class ColecaoEntrada(NomeEntrada):
+    pai_id: str | None = None
 
 
 class EtiquetaEntrada(NomeEntrada):
@@ -235,7 +250,24 @@ class DestaqueEntrada(BaseModel):
 
 
 class DestaqueAtualizacao(BaseModel):
-    cor: str
+    cor: str | None = None
+    alterar_pagina_editorial: bool = False  # True: grava pagina_editorial_inicio/fim (None remove)
+    pagina_editorial_inicio: str | None = Field(default=None, max_length=20)
+    pagina_editorial_fim: str | None = Field(default=None, max_length=20)
+
+
+class PaginaEditorialEntrada(BaseModel):
+    inicio: str | None = Field(default=None, max_length=20)
+    fim: str | None = Field(default=None, max_length=20)
+    sem_numero: bool = False
+
+
+class RegraPaginacaoEntrada(BaseModel):
+    de: int = Field(ge=1)
+    ate: int = Field(ge=1)
+    tipo: str = Field(pattern="^(sequencia|sem_numero|rotulos_do_arquivo)$")
+    inicio: str | None = Field(default=None, max_length=20)
+    por_pagina: int = Field(default=1, ge=1, le=4)
 
 
 class AnotacaoEntrada(BaseModel):
@@ -281,3 +313,5 @@ class BuscaEntrada(BaseModel):
     documentos: list[str] | None = Field(default=None, max_length=200)
     deslocamento: int = Field(default=0, ge=0)
     limite: int = Field(default=50, ge=1, le=200)
+    agrupar: bool = False  # agrupa por documento (a paginação passa a contar documentos)
+    ordem: str = Field(default="relevancia", pattern="^(relevancia|pagina)$")

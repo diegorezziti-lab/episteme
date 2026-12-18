@@ -24,6 +24,8 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
+from episteme.servicos import normalizacao
+
 TRAVA_PDFIUM = threading.RLock()
 EXTRATOR = f"pypdfium2 {version('pypdfium2')}"
 MINIMO_CARACTERES = 1  # nenhum caractere visível = página sem camada de texto
@@ -33,18 +35,15 @@ MINIMO_CARACTERES = 1  # nenhum caractere visível = página sem camada de texto
 class PaginaExtraida:
     numero: int  # página física, começando em 1
     rotulo: str | None
-    texto: str
+    texto: str  # normalizado (provisório: vocabulário só da página; o final usa o documento)
     estado: str  # ok | sem_texto | problema
+    texto_extraido: str = ""  # exatamente como o PDFium entregou
+    ajustes: dict | None = None
 
 
 def normalizar_texto(texto: str) -> str:
-    """Normalização mínima e documentada: Unicode NFC e quebras de linha \\n.
-
-    Não corrige hifenização nem espaçamento: o texto permanece o mais próximo possível
-    do que o PDF fornece.
-    """
-    texto = texto.replace("\r\n", "\n").replace("\r", "\n")
-    return unicodedata.normalize("NFC", texto)
+    """Normalização conservadora (ver ``servicos/normalizacao.py``), com vocabulário da própria página."""
+    return normalizacao.normalizar(texto).texto
 
 
 def avaliar(texto: str) -> str:
@@ -100,9 +99,9 @@ def extrair_paginas(caminho: Path, inicio: int = 1) -> Iterator[PaginaExtraida]:
                 finally:
                     pagina.close()
                 rotulo = _rotulo(pdf, indice)
-            texto = normalizar_texto(texto)
-            estado = avaliar(texto)
-            yield PaginaExtraida(indice + 1, rotulo, texto if estado != "sem_texto" else texto.strip(), estado)
+            r = normalizacao.normalizar(texto)
+            estado = avaliar(r.texto)
+            yield PaginaExtraida(indice + 1, rotulo, r.texto, estado, texto, r.ajustes.como_dict())
     finally:
         with TRAVA_PDFIUM:
             pdf.close()
