@@ -45,6 +45,7 @@ export interface Metadados {
   issn?: string | null;
   data_disponibilizacao?: string | null;
   outros_identificadores?: string | null;
+  numero_paginas?: string | null;
   versao?: number | null;
   origem?: string | null;
   editado_em?: string | null;
@@ -65,6 +66,20 @@ export interface Documento {
   campos_faltantes: string[];
   sugestoes_pendentes: number;
   possiveis_duplicatas: string[];
+  pesquisabilidade?: Pesquisabilidade | null;
+  nome_exibicao?: string | null;
+  titulo_provisorio?: boolean;
+  alertas?: string[];
+}
+
+export interface Pesquisabilidade {
+  estado: "aguardando" | "indexando" | "pesquisavel" | "parcial" | "requer_ocr" | "interrompida" | "falha" | "sem_arquivo";
+  rotulo: string;
+  total_paginas: number | null;
+  paginas_processadas: number;
+  paginas_pesquisaveis: number;
+  paginas_sem_texto: number;
+  paginas_ocr: number;
 }
 
 export interface Indexacao {
@@ -83,7 +98,10 @@ export interface ResumoIndexacao {
   concluidos: number;
   erros: number;
   cancelados: number;
-  atual: { documento_id: string; paginas_processadas: number; total_paginas: number | null } | null;
+  atual: { documento_id: string; paginas_processadas: number; total_paginas: number | null; titulo?: string | null } | null;
+  pausado?: boolean;
+  fila?: { documento_id: string; estado: string; paginas_processadas: number; total_paginas: number | null; mensagem: string | null; titulo?: string | null }[];
+  variantes_pendentes?: number;
 }
 
 export interface Sugestao {
@@ -186,6 +204,8 @@ export interface ResultadoBusca {
   trecho: Segmento[];
   ocorrencias: number | null;
   sequencia_exata?: number | null;
+  pagina_editorial?: { inicio: string | null; fim: string | null; origem: string; confirmada: boolean } | null;
+  somente_variante?: boolean;
 }
 
 export interface ItemBusca { tipo: "expressao" | "palavra"; texto: string; palavras: string[]; prefixo: boolean }
@@ -308,3 +328,126 @@ export const ROTULOS_TIPO_DOCUMENTO: Record<string, string> = {
   documento_institucional: "Documento institucional",
   outro: "Outro",
 };
+
+
+// ---------------- v0.3.0 ----------------
+export interface Fonte {
+  id: string;
+  documento_id: string | null;
+  documento_titulo?: string | null;
+  arquivo_sha256: string | null;
+  pagina: number | null;
+  pagina_editorial: string | null;
+  pagina_editorial_origem: string;
+  trecho: string;
+  origem_texto: string;
+  destaque_id: string | null;
+  verificacao: string;
+  verificacao_detalhe: string | null;
+  verificado_em: string | null;
+  conferido_em: string | null;
+  conferencia_nota: string | null;
+  nota?: string | null;
+}
+
+export interface FonteEntrada {
+  documento_id?: string | null;
+  pagina?: number | null;
+  trecho?: string;
+  pagina_editorial?: string | null;
+  destaque_id?: string | null;
+}
+
+export interface TrechoFichamento {
+  id: string;
+  ordem: number;
+  tipo: string;
+  rotulo_tipo: string;
+  texto: string;
+  autoral: boolean;
+  fonte: Fonte | null;
+  chamada?: { texto: string; pendencias: string[] };
+}
+
+export interface ResumoFichamento {
+  id: string;
+  titulo: string;
+  modalidade: string;
+  projeto_id: string | null;
+  documento_id: string | null;
+  documento_titulo: string | null;
+  temas: string[];
+  estado_revisao: string;
+  versao: number;
+  origem_fichamento_id: string | null;
+  num_trechos: number;
+  autor_ano: string | null;
+  atualizado_em: string;
+}
+
+export interface Referencia { documento_id: string | null; texto: string; completa: boolean; pendencias: string[]; segmentos: { texto: string; negrito: boolean }[] }
+
+export interface Fichamento extends ResumoFichamento {
+  campos: Record<string, string>;
+  referencia: Referencia | null;
+  origem: { id: string; titulo: string | null; projeto_id: string | null; removido?: boolean } | null;
+  trechos: TrechoFichamento[];
+}
+
+export interface ModeloFichamento { id: string; modalidade: string; nome: string; descricao?: string | null; sistema: boolean; campos: { id: string; nome: string }[] }
+
+export interface ColunaMatriz { id: string; nome: string; tipo: string; opcoes?: string[] }
+
+export interface CelulaMatriz {
+  id: string;
+  valor: string | number | null;
+  natureza: "documental" | "autoral" | "nao_informada";
+  observacao: string | null;
+  versao: number;
+  fontes: Fonte[];
+  sem_suporte_documental: boolean;
+  coluna_removida: boolean;
+  exibicao: string | null;
+}
+
+export interface Matriz {
+  id: string;
+  projeto_id: string;
+  titulo: string;
+  modelo: string | null;
+  descricao: string | null;
+  colunas: ColunaMatriz[];
+  versao: number;
+  origem_matriz_id: string | null;
+  linhas: { id: string; ordem: number; documento_id: string | null; documento_titulo: string | null; fichamento_id: string | null; celulas: Record<string, CelulaMatriz> }[];
+}
+
+export interface Definicao { id: string; texto: string; natureza: string; autor: string | null; ano: string | null; referencial: string | null; observacoes: string | null; fonte: Fonte | null }
+export interface Conceito { id: string; projeto_id: string; nome: string; observacoes: string | null; versao: number; origem_conceito_id: string | null; definicoes: Definicao[]; relacoes: { id: string; origem_id: string; destino_id: string; tipo: string; nota: string | null }[] }
+export interface Argumento {
+  id: string; projeto_id: string; enunciado: string; observacoes: string | null; versao: number; origem_argumento_id: string | null;
+  evidencias: Record<string, { id: string; relacao: string; nota: string | null; fonte: Fonte | null }[]>;
+  contagens: Record<string, number>;
+  aviso_contagem: string;
+  notas: { id: string; tipo: string; texto: string; criado_em: string }[];
+}
+
+export const ROTULOS_MODALIDADE: Record<string, string> = {
+  bibliografico: "Bibliográfico", conteudo: "De conteúdo", citacoes: "De citações", critico: "Crítico",
+  metodologico: "Metodológico", tematico: "Temático",
+};
+export const ROTULOS_TRECHO: Record<string, string> = {
+  citacao_direta: "Citação direta", parafrase: "Paráfrase", sintese: "Síntese", interpretacao: "Interpretação",
+  comentario_critico: "Comentário crítico", hipotese: "Hipótese", questao: "Questão",
+};
+export const ROTULOS_ESTADO_REVISAO: Record<string, string> = { rascunho: "Rascunho", em_revisao: "Em revisão", revisado: "Revisado" };
+export const ROTULOS_VERIFICACAO: Record<string, string> = {
+  nao_verificada: "Não verificada", localizada: "Localizada no texto extraído", localizada_normalizada: "Localizada após normalização",
+  ambigua: "Correspondência ambígua", ocr: "Texto de OCR", nao_localizada: "Não localizada",
+};
+export const ROTULOS_EDITORIAL: Record<string, string> = {
+  pesquisador_trecho: "confirmada para este trecho", paginacao_confirmada: "paginação confirmada", sem_numero: "sem numeração editorial",
+  ambigua: "página dupla: não confirmada", declarada_arquivo: "rótulo do PDF, não conferido", nao_identificada: "não identificada",
+  pesquisador: "paginação confirmada",
+};
+export const ROTULOS_NATUREZA: Record<string, string> = { documental: "Documental", autoral: "Autoral", nao_informada: "Não informada" };

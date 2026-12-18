@@ -7,8 +7,11 @@ export type Rota =
   | { nome: "projeto"; id: string }
   | { nome: "biblioteca" }
   | { nome: "documento"; id: string; pagina?: number; busca?: string }
-  | { nome: "busca"; q: string; escopo?: string; docs?: string[]; agrupar?: boolean; ordem?: string }
-  | { nome: "configuracoes" };
+  | { nome: "busca"; q: string; escopo?: string; docs?: string[]; agrupar?: boolean; ordem?: string; grupos?: string }
+  | { nome: "configuracoes" }
+  | { nome: "fichamentos"; id?: string }
+  | { nome: "evidencias"; aba: "matrizes" | "conceitos" | "argumentos"; id?: string }
+  | { nome: "revisao"; documento?: string };
 
 export function lerRota(hash: string): Rota {
   const bruto = hash.replace(/^#\/?/, "");
@@ -39,9 +42,18 @@ export function lerRota(hash: string): Rota {
         docs: params.get("docs")?.split(",").filter(Boolean),
         agrupar: params.get("agrupar") === "1",
         ordem: params.get("ordem") ?? undefined,
+        grupos: params.get("grupos") ?? undefined,
       };
     case "configuracoes":
       return { nome: "configuracoes" };
+    case "fichamentos":
+      return { nome: "fichamentos", id: partes[1] ? decodeURIComponent(partes[1]) : undefined };
+    case "evidencias": {
+      const aba = partes[1] === "conceitos" || partes[1] === "argumentos" ? partes[1] : "matrizes";
+      return { nome: "evidencias", aba, id: aba === "matrizes" && partes[2] ? decodeURIComponent(partes[2]) : undefined };
+    }
+    case "revisao":
+      return { nome: "revisao", documento: params.get("documento") ?? undefined };
     default:
       return { nome: "visao-geral" };
   }
@@ -59,12 +71,13 @@ export function linkDocumento(id: string, pagina?: number, busca?: string): stri
   return `#/documentos/${encodeURIComponent(id)}${q ? `?${q}` : ""}`;
 }
 
-export function linkBusca(q: string, escopo?: string, docs?: string[], opcoes?: { agrupar?: boolean; ordem?: string }): string {
+export function linkBusca(q: string, escopo?: string, docs?: string[], opcoes?: { agrupar?: boolean; ordem?: string; grupos?: string }): string {
   const p = new URLSearchParams({ q });
   if (escopo) p.set("escopo", escopo);
   if (docs?.length) p.set("docs", docs.join(","));
   if (opcoes?.agrupar) p.set("agrupar", "1");
   if (opcoes?.ordem && opcoes.ordem !== "relevancia") p.set("ordem", opcoes.ordem);
+  if (opcoes?.grupos && opcoes.grupos !== "relevancia") p.set("grupos", opcoes.grupos);
   return `#/busca?${p.toString()}`;
 }
 

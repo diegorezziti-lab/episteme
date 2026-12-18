@@ -18,7 +18,8 @@ const CAMPOS: { chave: keyof Metadados; rotulo: string; ajuda?: string }[] = [
   { chave: "periodico", rotulo: "Periódico / série" },
   { chave: "volume", rotulo: "Volume" },
   { chave: "numero", rotulo: "Número / fascículo" },
-  { chave: "paginas", rotulo: "Páginas (intervalo editorial)" },
+  { chave: "paginas", rotulo: "Páginas (intervalo editorial)", ajuda: "Para artigo ou capítulo: intervalo na publicação, ex.: 45-67." },
+  { chave: "numero_paginas", rotulo: "Total de páginas (livro)", ajuda: "Para livro, tese ou relatório: número total de páginas da obra, ex.: 320. Não é a contagem de páginas do PDF." },
   { chave: "editora", rotulo: "Editora" },
   { chave: "local_publicacao", rotulo: "Local de publicação" },
   { chave: "doi", rotulo: "DOI", ajuda: "Somente se constar no documento. Pode ser conferido no Crossref por ação explícita (consulta externa)." },
@@ -147,6 +148,7 @@ function AbaMetadados({ documento, aoAtualizar, aoMudar }: { documento: Document
   const m = documento.metadados;
   return (
     <div>
+      {(documento.alertas ?? []).map((a) => <div key={a} className="aviso atencao">{a}</div>)}
       <Sugestoes documento={documento} aoMudar={aoMudar} />
       <Crossref documento={documento} doiFormulario={form.doi} aoMudar={aoMudar} />
 

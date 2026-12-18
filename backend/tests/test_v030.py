@@ -353,6 +353,17 @@ def test_13_fichamento_criacao_edicao_e_versoes(cliente):
     assert cliente.get(f"/api/fichamentos?projeto_id={pid}&q=PAAPM").json()[0]["id"] == f["id"]
 
 
+def test_13b_reordenar_itens_do_fichamento_por_posicao(cliente):
+    f = cliente.post("/api/fichamentos", json={"modalidade": "conteudo", "trechos": [
+        {"tipo": "sintese", "texto": "A"}, {"tipo": "sintese", "texto": "B"}, {"tipo": "sintese", "texto": "C"}]}).json()
+    ids = [t["id"] for t in f["trechos"]]
+    r = cliente.put(f"/api/fichamentos/trechos/{ids[2]}", json={"ordem": 0}).json()  # C sobe para o início
+    assert [t["texto"] for t in r["trechos"]] == ["C", "A", "B"]
+    r = cliente.put(f"/api/fichamentos/trechos/{ids[2]}", json={"ordem": 1}).json()  # C desce uma posição
+    assert [t["texto"] for t in r["trechos"]] == ["A", "C", "B"]
+    assert [t["ordem"] for t in r["trechos"]] == [0, 1, 2]
+
+
 # 14 --------------------------------------------------------------- conferência de citações
 def test_14_correspondencia_de_citacoes(cliente):
     did = _doc(cliente, "a.pdf", [PAG_A, ["O estudo mostrou efeti-", "vidade moderada na amostra."], PAG_C])

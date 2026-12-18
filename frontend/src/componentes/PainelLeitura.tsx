@@ -1,6 +1,7 @@
 // Painel lateral do visualizador: busca no documento, sumário do PDF e destaques/anotações.
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ChevronDown, ChevronUp, MessageSquarePlus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, MessageSquarePlus, NotebookPen, Trash2 } from "lucide-react";
+import { NovoFichamento } from "./NovoFichamento";
 import { api, formatarData } from "../api";
 import { useEpisteme } from "../contexto";
 import { Trecho } from "../paginas/Busca";
@@ -20,7 +21,6 @@ export interface ResultadoBuscaDoc {
   paginas: { pagina: number; rotulo: string | null; trecho: Segmento[]; ocorrencias: number | null }[];
 }
 
-interface ItemSumario { titulo: string; nivel: number; pagina: number | null }
 
 export function PainelLeitura(props: {
   aba: AbaLeitura; aoMudarAba: (a: AbaLeitura) => void; documentoId: string; pagina: number; irPagina: (n: number) => void;
@@ -99,31 +99,69 @@ function AbaBusca({ busca, aoBuscar, aoLimparBusca, pagina, irPagina, ocorrencia
   );
 }
 
+interface Marcador { chave: string; titulo_original: string | null; titulo: string; renomeado: boolean; oculto: boolean; nivel: number; pagina: number | null; tecnico: boolean; manual: boolean }
+
+/** UX-015: marcadores do PDF com os técnicos sinalizados; renomear, ocultar e criar marcadores
+ * manuais fica só no Episteme (o PDF não é alterado). Nenhum título é inventado. */
 function AbaSumario({ documentoId, irPagina, pagina }: { documentoId: string; irPagina: (n: number) => void; pagina: number }) {
-  const [itens, setItens] = useState<ItemSumario[] | null>(null);
+  const { avisarErro } = useEpisteme();
+  const [dados, setDados] = useState<{ marcadores: Marcador[]; tecnicos: number; aviso: string } | null>(null);
+  const [mostrarOcultos, setMostrarOcultos] = useState(false);
+  const [editando, setEditando] = useState<string | null>(null);
+  const [novo, setNovo] = useState("");
   useEffect(() => {
-    api.get<ItemSumario[]>(`/api/documentos/${documentoId}/sumario`).then(setItens).catch(() => setItens([]));
+    api.get<typeof dados>(`/api/documentos/${documentoId}/marcadores`).then(setDados).catch(() => setDados({ marcadores: [], tecnicos: 0, aviso: "" }));
   }, [documentoId]);
-  if (itens === null) return <p className="subtitulo">Carregando…</p>;
-  if (itens.length === 0) return <p className="subtitulo">Este PDF não declara sumário (marcadores). Nada foi inferido.</p>;
+  const ajustar = async (m: Marcador, corpo: { titulo?: string; oculto?: boolean }) => {
+    try { setDados(await api.put(`/api/documentos/${documentoId}/marcadores/${encodeURIComponent(m.chave)}`, corpo)); } catch (e) { avisarErro(e); }
+  };
+  const desfazer = async (m: Marcador) => {
+    try { setDados(await api.del(`/api/documentos/${documentoId}/marcadores/${encodeURIComponent(m.chave)}`)); } catch (e) { avisarErro(e); }
+  };
+  if (dados === null) return <p className="subtitulo">Carregando…</p>;
+  const visiveis = dados.marcadores.filter((m) => mostrarOcultos || !m.oculto);
   return (
-    <ul className="sumario">
-      {itens.map((it, i) => (
-        <li key={i} style={{ paddingLeft: Math.min(it.nivel, 5) * 12 }}>
-          {it.pagina ? (
-            <button className="link" aria-current={it.pagina === pagina ? "true" : undefined} onClick={() => irPagina(it.pagina!)}>
-              {it.titulo || "(sem título)"} <span className="subtitulo">p. {it.pagina}</span>
-            </button>
-          ) : <span>{it.titulo}</span>}
-        </li>
-      ))}
-    </ul>
+    <div>
+      {dados.marcadores.length === 0 && <p className="subtitulo">Este PDF não declara sumário (marcadores). Nada foi inferido. Você pode criar marcadores manuais abaixo.</p>}
+      {dados.tecnicos > 0 && <p className="subtitulo">{dados.tecnicos} marcador(es) parecem técnicos (nomes gerados por software) e estão em itálico. Você pode renomeá-los ou ocultá-los.</p>}
+      {dados.marcadores.some((m) => m.oculto) && <label className="caixa pequeno"><input type="checkbox" checked={mostrarOcultos} onChange={(e) => setMostrarOcultos(e.target.checked)} /> Mostrar ocultos</label>}
+      <ul className="sumario">
+        {visiveis.map((m) => (
+          <li key={m.chave} style={{ paddingLeft: Math.min(m.nivel, 5) * 12 }} className={m.oculto ? "oculto" : undefined}>
+            {editando === m.chave ? (
+              <form onSubmit={(e) => { e.preventDefault(); const t = (e.currentTarget.elements.namedItem("titulo") as HTMLInputElement).value; setEditando(null); void ajustar(m, { titulo: t }); }}>
+                <input name="titulo" defaultValue={m.titulo} autoFocus aria-label="Novo nome do marcador" />
+              </form>
+            ) : m.pagina ? (
+              <button className={`link${m.tecnico && !m.renomeado ? " marcador-tecnico" : ""}`} aria-current={m.pagina === pagina ? "true" : undefined} onClick={() => irPagina(m.pagina!)}
+                title={m.renomeado ? `Nome no PDF: ${m.titulo_original}` : m.tecnico ? "Marcador técnico do PDF" : undefined}>
+                {m.titulo || "(sem título)"} <span className="subtitulo">p. {m.pagina}{m.manual ? " · manual" : m.renomeado ? " · renomeado" : ""}</span>
+              </button>
+            ) : <span className={m.tecnico ? "marcador-tecnico" : undefined}>{m.titulo}</span>}
+            <span className="grupo-botoes pequeno">
+              <button className="botao discreto" onClick={() => setEditando(m.chave)}>renomear</button>
+              <button className="botao discreto" onClick={() => void ajustar(m, { oculto: !m.oculto })}>{m.oculto ? "mostrar" : "ocultar"}</button>
+              {(m.renomeado || m.manual) && <button className="botao discreto" onClick={() => void desfazer(m)}>{m.manual ? "excluir" : "desfazer"}</button>}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <form className="grupo-botoes pequeno" onSubmit={async (e) => {
+        e.preventDefault(); if (!novo.trim()) return;
+        try { setDados(await api.post(`/api/documentos/${documentoId}/marcadores`, { titulo: novo.trim(), pagina })); setNovo(""); } catch (err) { avisarErro(err); }
+      }}>
+        <input value={novo} onChange={(e) => setNovo(e.target.value)} placeholder={`Marcador manual na página ${pagina}`} aria-label="Título do marcador manual" />
+        <button className="botao" type="submit">Criar</button>
+      </form>
+      {dados.aviso && <p className="subtitulo">{dados.aviso}</p>}
+    </div>
   );
 }
 
 function AbaDestaques({ destaques, anotacoes, destaqueSelecionado, aoSelecionarDestaque, aoMudarMarcacoes, documentoId, projetoId, pagina, irPagina }: Parameters<typeof PainelLeitura>[0]) {
   const { avisarErro, confirmar, projetos } = useEpisteme();
   const [novaNota, setNovaNota] = useState("");
+  const [fichar, setFichar] = useState<Destaque | null>(null);
   const projeto = projetos.find((p) => p.id === projetoId);
   const contexto = projeto ? `do projeto “${projeto.nome_curto ?? projeto.titulo}”` : "da biblioteca central (nenhum projeto ativo)";
 
@@ -204,6 +242,7 @@ function AbaDestaques({ destaques, anotacoes, destaqueSelecionado, aoSelecionarD
               {CORES_DESTAQUE.map((c) => (
                 <button key={c} className={`amostra cor-${c}${h.cor === c ? " atual" : ""}`} aria-label={`Mudar para ${c}`} aria-pressed={h.cor === c} onClick={() => void mudarCor(h, c)} />
               ))}
+              <button className="botao discreto" title="Criar fichamento com este destaque como citação direta" onClick={() => setFichar(h)}><NotebookPen aria-hidden size={13} /> Fichar</button>
               <button className="botao discreto perigo" aria-label="Excluir destaque" onClick={() => void excluirDestaque(h)}><Trash2 aria-hidden /></button>
             </div>
           </li>
@@ -215,6 +254,7 @@ function AbaDestaques({ destaques, anotacoes, destaqueSelecionado, aoSelecionarD
           </li>
         ))}
       </ul>
+      {fichar && <NovoFichamento documentoId={documentoId} pagina={fichar.pagina} destaqueId={fichar.id} trecho={fichar.trecho} aoFechar={() => setFichar(null)} />}
     </>
   );
 }

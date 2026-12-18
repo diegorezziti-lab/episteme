@@ -123,11 +123,19 @@ def test_fluxo_completo_incremento_a(tmp_path, capturas):
 
             p.get_by_role("link", name="Biblioteca").click()
             p.locator("#entrada-pdf").set_input_files([str(f) for f in sorted(pdfs.iterdir())])
+            # v0.3.0 (BIB-012): o destino da importação é escolhido e confirmado antes de importar;
+            # aqui se escolhe "central + projeto ativo", o comportamento que este fluxo usava na v0.2.x.
+            p.get_by_role("dialog").get_by_label("Biblioteca central e projeto ativo").check()
+            p.get_by_role("dialog").get_by_role("button", name="Importar", exact=True).click()
             expect(p.get_by_text("Resultado da importação")).to_be_visible()
             expect(p.get_by_text("nao-e-pdf.pdf: erro")).to_be_visible()
             expect(p.get_by_text("estudo-sintetico-saude-mental.pdf: importado (3 pág.)")).to_be_visible()
             # duplicata
             p.locator("#entrada-pdf").set_input_files(str(pdfs / "norma-sintetica.pdf"))
+            # v0.3.0 (BIB-012): o destino da importação é escolhido e confirmado antes de importar;
+            # aqui se escolhe "central + projeto ativo", o comportamento que este fluxo usava na v0.2.x.
+            p.get_by_role("dialog").get_by_label("Biblioteca central e projeto ativo").check()
+            p.get_by_role("dialog").get_by_role("button", name="Importar", exact=True).click()
             expect(p.get_by_text("norma-sintetica.pdf: já existia")).to_be_visible()
             expect(p.locator("table[aria-label=Documentos] tbody tr")).to_have_count(2)
 
@@ -259,10 +267,16 @@ def test_fluxo_incremento_b(tmp_path, capturas):
             # Importação e indexação em segundo plano
             p.get_by_role("link", name="Biblioteca").click()
             p.locator("#entrada-pdf").set_input_files([str(f) for f in sorted(pdfs.iterdir())])
+            # v0.3.0 (BIB-012): o destino da importação é escolhido e confirmado antes de importar;
+            # aqui se escolhe "central + projeto ativo", o comportamento que este fluxo usava na v0.2.x.
+            p.get_by_role("dialog").get_by_label("Biblioteca central e projeto ativo").check()
+            p.get_by_role("dialog").get_by_role("button", name="Importar", exact=True).click()
             expect(p.get_by_text("Resultado da importação")).to_be_visible()
             linhas_tabela = p.locator("table[aria-label=Documentos] tbody tr")
             expect(linhas_tabela.filter(has_text="Pesquisável")).to_have_count(2, timeout=20000)
-            expect(linhas_tabela.filter(has_text="relatorio-com-pagina-digitalizada.pdf")).to_contain_text("1 pág. sem texto")
+            # v0.3.0 (INT-007): documento com páginas sem texto passa a ser "Parcialmente pesquisável", com a contagem
+            # de páginas pesquisáveis (antes: "Pesquisável · 1 pág. sem texto"). A informação verificada é a mesma.
+            expect(linhas_tabela.filter(has_text="relatorio-com-pagina-digitalizada.pdf")).to_contain_text("Parcialmente pesquisável · 2/3 pág.")
             expect(p.get_by_text("Indexação: em dia")).to_be_visible(timeout=15000)
 
             # Sugestões de metadados: origem visível, aceitar e rejeitar

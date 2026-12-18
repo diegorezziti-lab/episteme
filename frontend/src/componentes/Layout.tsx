@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Panel, PanelGroup, PanelResizeHandle, type ImperativePanelHandle } from "react-resizable-panels";
 import {
-  BookOpen, ClipboardCheck, FlaskConical, FolderKanban, LayoutDashboard, PanelLeft, PanelRight, Power,
+  BookOpen, ClipboardCheck, FileCheck2, FlaskConical, FolderKanban, LayoutDashboard, NotebookPen, PanelLeft, PanelLeftClose, PanelRight, Power,
   Search, Settings, Table2, TextSearch,
 } from "lucide-react";
+import { FilaTrabalho } from "./FilaTrabalho";
 import { useEpisteme } from "../contexto";
 import { irPara, linkBusca, type Rota } from "../rotas";
 import type { ResumoIndexacao } from "../tipos";
@@ -14,11 +15,13 @@ const MENU: { rota: Rota["nome"][]; destino: string; rotulo: string; icone: Reac
   { rota: ["projetos", "projeto"], destino: "#/projetos", rotulo: "Projetos", icone: <FolderKanban aria-hidden size={17} /> },
   { rota: ["biblioteca", "documento"], destino: "#/biblioteca", rotulo: "Biblioteca", icone: <BookOpen aria-hidden size={17} /> },
   { rota: ["busca"], destino: "#/busca", rotulo: "Busca no texto", icone: <TextSearch aria-hidden size={17} /> },
+  { rota: ["revisao"], destino: "#/revisao", rotulo: "Revisão de metadados", icone: <FileCheck2 aria-hidden size={17} /> },
+  { rota: ["fichamentos"], destino: "#/fichamentos", rotulo: "Fichamentos", icone: <NotebookPen aria-hidden size={17} /> },
+  { rota: ["evidencias"], destino: "#/evidencias/matrizes", rotulo: "Evidências", icone: <Table2 aria-hidden size={17} /> },
 ];
 
 const PLANEJADOS: { rotulo: string; icone: ReactNode; incremento: string }[] = [
   { rotulo: "Investigação", icone: <Search aria-hidden size={17} />, incremento: "Incremento C" },
-  { rotulo: "Evidências", icone: <Table2 aria-hidden size={17} />, incremento: "Incremento D" },
   { rotulo: "Laboratório", icone: <FlaskConical aria-hidden size={17} />, incremento: "fase P1/P2" },
   { rotulo: "Auditoria", icone: <ClipboardCheck aria-hidden size={17} />, incremento: "fase P1" },
 ];
@@ -28,6 +31,9 @@ export function Layout({ rota, children, direita, semMargem }: { rota: Rota; chi
   const menuRef = useRef<ImperativePanelHandle>(null);
   const direitaRef = useRef<ImperativePanelHandle>(null);
   const [consulta, setConsulta] = useState(rota.nome === "busca" ? rota.q : "");
+  const [compacto, setCompacto] = useState(() => localStorage.getItem("episteme.menuCompacto") === "1");
+  const [filaAberta, setFilaAberta] = useState(false);
+  const definirCompacto = (v: boolean) => { setCompacto(v); localStorage.setItem("episteme.menuCompacto", v ? "1" : "0"); };
   useEffect(() => { if (rota.nome === "busca") setConsulta(rota.q); }, [rota]);
   const buscar = (e: FormEvent) => {
     e.preventDefault();
@@ -100,25 +106,30 @@ export function Layout({ rota, children, direita, semMargem }: { rota: Rota; chi
       </header>
 
       <PanelGroup direction="horizontal" className="corpo" autoSaveId="episteme-paineis">
-        <Panel ref={menuRef} id="menu" order={1} defaultSize={16} minSize={11} maxSize={26} collapsible collapsedSize={0}>
-          <aside className="menu" aria-label="Menu principal">
+        <Panel ref={menuRef} id="menu" order={1} defaultSize={16} minSize={11} maxSize={26} collapsible collapsedSize={3.6}
+          onCollapse={() => definirCompacto(true)} onExpand={() => definirCompacto(false)}>
+          <aside className={`menu${compacto ? " compacto" : ""}`} aria-label="Menu principal">
             <nav>
               {MENU.map((m) => (
-                <a key={m.destino} href={m.destino} className="item-menu" aria-current={m.rota.includes(rota.nome) ? "page" : undefined}>
-                  {m.icone} {m.rotulo}
+                <a key={m.destino} href={m.destino} className="item-menu" title={m.rotulo} aria-label={m.rotulo} aria-current={m.rota.includes(rota.nome) ? "page" : undefined}>
+                  {m.icone} <span className="rotulo-menu">{m.rotulo}</span>
                 </a>
               ))}
               <div className="grupo">Planejados</div>
               {PLANEJADOS.map((m) => (
                 <span key={m.rotulo} className="item-menu planejado" aria-disabled="true" title={`Módulo planejado (${m.incremento}). Ainda não disponível.`}>
-                  {m.icone} {m.rotulo}
-                  <span className="etiqueta-planejado">Planejado</span>
+                  {m.icone} <span className="rotulo-menu">{m.rotulo}</span>
+                  <span className="etiqueta-planejado rotulo-menu">Planejado</span>
                 </span>
               ))}
               <div className="grupo">Sistema</div>
-              <a href="#/configuracoes" className="item-menu" aria-current={rota.nome === "configuracoes" ? "page" : undefined}>
-                <Settings aria-hidden size={17} /> Configurações
+              <a href="#/configuracoes" className="item-menu" title="Configurações" aria-label="Configurações" aria-current={rota.nome === "configuracoes" ? "page" : undefined}>
+                <Settings aria-hidden size={17} /> <span className="rotulo-menu">Configurações</span>
               </a>
+              <button className="item-menu botao-compactar" title={compacto ? "Expandir o menu" : "Recolher o menu para ícones"}
+                aria-label={compacto ? "Expandir o menu" : "Recolher o menu para ícones"} onClick={() => alternar(menuRef)}>
+                {compacto ? <PanelLeft aria-hidden size={17} /> : <PanelLeftClose aria-hidden size={17} />} <span className="rotulo-menu">Recolher menu</span>
+              </button>
             </nav>
           </aside>
         </Panel>
@@ -140,9 +151,10 @@ export function Layout({ rota, children, direita, semMargem }: { rota: Rota; chi
         <span><span className="ponto" aria-hidden />Serviço local ativo · v{estado?.versao ?? "—"}</span>
         <span title={estado?.pasta_dados}>Dados: {estado?.pasta_dados ?? "—"}</span>
         <span>Último backup: {estado?.ultimo_backup ? formatarData(estado.ultimo_backup.modificado_em) : "nenhum"}</span>
-        <StatusIndexacao />
+        <StatusIndexacao aoAbrir={() => setFilaAberta(true)} />
         <span><span className="ponto inativo" aria-hidden />IA local: não incluída nesta versão</span>
       </footer>
+      {filaAberta && <FilaTrabalho aoFechar={() => setFilaAberta(false)} />}
     </div>
   );
 }
@@ -163,7 +175,7 @@ export function nomeExibicao(titulo: string, curto: string | null | undefined, l
   return titulo.length > limite ? `${titulo.slice(0, limite - 1).trimEnd()}…` : titulo;
 }
 
-function StatusIndexacao() {
+function StatusIndexacao({ aoAbrir }: { aoAbrir: () => void }) {
   const [r, setR] = useState<ResumoIndexacao | null>(null);
   useEffect(() => {
     let vivo = true;
@@ -184,14 +196,16 @@ function StatusIndexacao() {
   if (!r) return null;
   const fila = r.pendentes + r.processando;
   let texto = "Indexação: em dia";
-  if (r.atual) {
+  if (r.pausado) {
+    texto = `Indexação pausada${fila ? ` · ${fila} na fila` : ""}`;
+  } else if (r.atual) {
     texto = `Indexando: página ${r.atual.paginas_processadas} de ${r.atual.total_paginas ?? "?"}` + (fila > 1 ? ` · ${fila - 1} na fila` : "");
   } else if (fila) texto = `Indexação: ${fila} na fila`;
   const extras = [r.erros ? `${r.erros} com erro` : "", r.cancelados ? `${r.cancelados} interrompido(s)` : ""].filter(Boolean).join(", ");
   return (
-    <span title="Extração de texto dos PDFs para a busca. Os originais não são alterados.">
-      <span className={`ponto${fila ? " ocupado" : ""}`} aria-hidden />
+    <button className="link-rodape" onClick={aoAbrir} title="Abrir a fila de indexação e OCR (pausar, continuar, ver erros). Os originais não são alterados.">
+      <span className={`ponto${fila && !r.pausado ? " ocupado" : ""}${r.pausado ? " inativo" : ""}`} aria-hidden />
       {texto}{extras ? ` · ${extras}` : ""}
-    </span>
+    </button>
   );
 }

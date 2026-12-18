@@ -266,10 +266,10 @@ button.link { background: none; border: none; padding: 0; font: inherit; color: 
 /* ---------- v0.2.1: lateral da biblioteca, lote e etiquetas ---------- */
 .etiqueta-laranja { border-color: var(--cor-etiqueta-laranja); } .etiqueta-turquesa { border-color: var(--cor-etiqueta-turquesa); }
 .etiqueta-rosa { border-color: var(--cor-etiqueta-rosa); } .etiqueta-oliva { border-color: var(--cor-etiqueta-oliva); }
-.biblioteca-com-lateral { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: var(--espaco-4); align-items: start; }
+.biblioteca-com-lateral { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--espaco-4); align-items: start; }
 .biblioteca-principal { min-width: 0; }
 @media (max-width: 900px) { .biblioteca-com-lateral { grid-template-columns: 1fr; } }
-.lateral-biblioteca { position: sticky; top: 0; max-height: calc(100vh - 140px); overflow: auto; background: var(--cor-superficie); border: 1px solid var(--cor-borda); border-radius: var(--raio-lg); padding: var(--espaco-2); font-size: var(--escala-sm); }
+.lateral-biblioteca { box-sizing: border-box; position: sticky; top: 0; max-height: calc(100vh - 140px); overflow: auto; background: var(--cor-superficie); border: 1px solid var(--cor-borda); border-radius: var(--raio-lg); padding: var(--espaco-2); font-size: var(--escala-sm); }
 .titulo-lateral { display: flex; align-items: center; justify-content: space-between; margin: var(--espaco-3) 4px 4px; font-size: var(--escala-xs); text-transform: uppercase; letter-spacing: 0.05em; color: var(--cor-texto-suave); font-weight: 600; }
 .arvore, .lista-etiquetas-lateral { list-style: none; margin: 0; padding: 0; }
 .no-arvore { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 28px; border-radius: var(--raio); background: transparent; border: none; color: var(--cor-texto); font: inherit; text-align: left; padding: 0 4px; cursor: pointer; }
@@ -330,3 +330,60 @@ button.link { background: none; border: none; padding: 0; font: inherit; color: 
 .tabela-paginacao td .grupo-botoes { flex-wrap: nowrap; gap: 2px; }
 .tabela-paginacao .botao { padding: 2px 6px; font-size: var(--escala-xs); }
 .tabela-paginacao .chip { white-space: nowrap; }
+
+/* ---------------- v0.3.0 ---------------- */
+/* UX-013: menu recolhível em modo ícones */
+.menu.compacto { padding: var(--espaco-3) 4px; overflow-x: hidden; }
+.menu.compacto .rotulo-menu, .menu.compacto .grupo { display: none; }
+.menu.compacto .item-menu { justify-content: center; padding: 8px 0; }
+.botao-compactar { background: transparent; font: inherit; cursor: pointer; width: 100%; margin-top: var(--espaco-3); color: var(--cor-texto-suave); }
+.link-rodape { background: transparent; border: none; color: inherit; font: inherit; cursor: pointer; padding: 0; text-decoration: underline dotted; }
+/* UX-013/018: painel lateral redimensionável e alvos maiores */
+.lateral-biblioteca { min-width: 190px; }
+.alca-lateral { position: absolute; top: 0; right: 0; width: 8px; height: 100%; cursor: col-resize; z-index: 2; touch-action: none; }
+.alca-lateral:hover { background: var(--cor-borda-forte); opacity: 0.5; }
+.acoes-arvore .botao-icone { min-width: 26px; min-height: 26px; }
+.lateral-biblioteca .no-arvore { min-height: 32px; }
+/* Fontes e fichamentos */
+.fonte-info { margin-top: 6px; font-size: var(--escala-sm); }
+.fonte-info .linha-chips a { display: inline-flex; align-items: center; gap: 3px; }
+.fonte-info.compacta { margin-top: 2px; }
+.citacao-previa { margin: 6px 0; padding: 6px 12px; border-left: 3px solid var(--cor-acento); background: var(--cor-superficie-2); white-space: pre-wrap; }
+.texto-autoral { margin: 6px 0; white-space: pre-wrap; }
+.seletor-fonte { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.lista-trechos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--espaco-3); }
+.item-trecho { border: 1px solid var(--cor-borda); border-radius: var(--raio); padding: var(--espaco-2) var(--espaco-3); background: var(--cor-superficie); }
+.item-trecho.autoral { border-left: 3px solid var(--cor-borda-forte); }
+.item-trecho.citacao { border-left: 3px solid var(--cor-acento); }
+.titulo-editavel { font-size: 1.35rem; font-weight: 600; width: 100%; border: 1px solid transparent; background: transparent; color: var(--cor-texto); padding: 2px 4px; }
+.titulo-editavel:hover, .titulo-editavel:focus { border-color: var(--cor-borda); }
+.fichamento-editor, .banco, .revisao { align-items: start; }
+.referencia-abnt { font-size: var(--escala-sm); }
+.texto-atencao { color: var(--cor-aviso); }
+.texto-truncado { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; max-width: 100%; }
+.lista-selecao .botao.ativo { background: var(--cor-menu-ativo); box-shadow: inset 3px 0 0 var(--cor-acento); }
+.lista-selecao .botao { width: 100%; justify-content: space-between; text-align: left; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+/* Matriz */
+.grade-matriz-rolagem { overflow: auto; max-height: calc(100vh - 300px); border: 1px solid var(--cor-borda); border-radius: var(--raio); }
+.grade-matriz { border-collapse: collapse; font-size: var(--escala-sm); min-width: 100%; }
+.grade-matriz th { position: sticky; top: 0; background: var(--cor-superficie-2); text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--cor-borda-forte); white-space: nowrap; z-index: 1; }
+.grade-matriz td { border-bottom: 1px solid var(--cor-borda); border-right: 1px solid var(--cor-borda); padding: 4px 8px; vertical-align: top; min-width: 140px; max-width: 320px; }
+.grade-matriz td.col-acoes, .grade-matriz th.col-acoes { min-width: 44px; width: 44px; }
+.grade-matriz td.celula { cursor: pointer; }
+.grade-matriz td.celula:hover { background: var(--cor-superficie-2); }
+.grade-matriz td.celula.aberta { outline: 2px solid var(--cor-foco); outline-offset: -2px; }
+.grade-matriz td.sem-suporte { background: var(--cor-aviso-fundo); }
+.valor-celula { white-space: pre-wrap; overflow: hidden; max-height: 6.5em; }
+.marcas-celula { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 2px; }
+.editor-celula { margin-top: var(--espaco-3); }
+.fonte-celula { border-top: 1px solid var(--cor-borda); padding: 6px 0; }
+.grupo-evidencias { margin-top: var(--espaco-3); }
+.grupo-radio.vertical { display: flex; flex-direction: column; gap: 4px; border: none; padding: 0; margin: var(--espaco-3) 0; }
+.tabela.comparacao tr.divergente td { background: var(--cor-aviso-fundo); }
+/* Busca (UX-016/017) */
+.grupo-resultados > summary { cursor: pointer; list-style: none; }
+.grupo-resultados > summary::-webkit-details-marker { display: none; }
+.texto-leitura { white-space: pre-wrap; line-height: 1.6; }
+/* Marcadores (UX-015) e OCR */
+.marcador-tecnico { color: var(--cor-texto-suave); font-style: italic; }
+.painel-ocr .tabela td, .painel-ocr .tabela th { font-size: var(--escala-sm); }

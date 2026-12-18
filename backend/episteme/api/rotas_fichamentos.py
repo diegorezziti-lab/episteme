@@ -424,7 +424,12 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             else:
                 t.texto = dados.texto.strip()
         if dados.ordem is not None:
-            t.ordem = dados.ordem
+            # ordem = posição desejada na lista (0 = primeiro); os demais itens são renumerados
+            lista = [x for x in s.execute(select(FichamentoTrecho).where(FichamentoTrecho.fichamento_id == f.id)
+                     .order_by(FichamentoTrecho.ordem, FichamentoTrecho.criado_em)).scalars() if x.id != t.id]
+            lista.insert(max(0, min(len(lista), dados.ordem)), t)
+            for i, x in enumerate(lista):
+                x.ordem = i
         f.atualizado_em = datetime.now().astimezone()
         s.commit()
         return _saida(s, f)

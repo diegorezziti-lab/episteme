@@ -1,7 +1,7 @@
 // Área lateral da biblioteca (BIB-001/002): todos os documentos, árvore de coleções (pastas
 // virtuais) e etiquetas. Coleções nunca movem nem copiam arquivos; excluir uma coleção não
 // exclui documentos, e suas subcoleções sobem um nível.
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as EventoPonteiro } from "react";
 import { ChevronDown, ChevronRight, FolderInput, FolderPlus, Library, Pencil, Tags, Trash2 } from "lucide-react";
 import { api } from "../api";
 import { useEpisteme } from "../contexto";
@@ -9,6 +9,8 @@ import type { Agrupador } from "../tipos";
 import { Modal } from "./FormularioProjeto";
 
 const CHAVE_EXPANDIDAS = "episteme.colecoes.expandidas";
+const CHAVE_LARGURA = "episteme.lateral.largura";
+type Contagens = Record<string, { diretos: number; com_subcolecoes: number; subcolecoes: number }>;
 
 export function arvoreColecoes(colecoes: Agrupador[]) {
   const filhos = new Map<string | null, Agrupador[]>();
@@ -58,7 +60,34 @@ export function LateralBiblioteca({
   const [nome, setNome] = useState("");
   const [movendo, setMovendo] = useState<Agrupador | null>(null);
   const [filtroEtq, setFiltroEtq] = useState("");
+  const [filtroCol, setFiltroCol] = useState("");
+  const [contagens, setContagens] = useState<Contagens>({});
+  const [largura, setLargura] = useState(() => Math.min(520, Math.max(190, parseInt(localStorage.getItem(CHAVE_LARGURA) ?? "250", 10) || 250)));
+  const arraste = useRef<{ x: number; l: number } | null>(null);
   const filhos = useMemo(() => arvoreColecoes(colecoes), [colecoes]);
+  useEffect(() => { api.get<Contagens>("/api/colecoes/contagens").then(setContagens).catch(() => setContagens({})); }, [colecoes]);
+  // Pesquisa nas coleções: mostra as que casam e seus ancestrais (abertos).
+  const termoCol = filtroCol.trim().toLocaleLowerCase("pt-BR");
+  const visiveisCol = useMemo(() => {
+    if (!termoCol) return null;
+    const porId = new Map(colecoes.map((c) => [c.id, c]));
+    const out = new Set<string>();
+    for (const c of colecoes) {
+      if (!c.nome.toLocaleLowerCase("pt-BR").includes(termoCol)) continue;
+      let x: Agrupador | undefined = c;
+      while (x && !out.has(x.id)) { out.add(x.id); x = x.pai_id ? porId.get(x.pai_id) : undefined; }
+    }
+    return out;
+  }, [colecoes, termoCol]);
+  const iniciarArraste = (e: EventoPonteiro<HTMLDivElement>) => {
+    arraste.current = { x: e.clientX, l: largura };
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const moverArraste = (e: EventoPonteiro<HTMLDivElement>) => {
+    if (!arraste.current) return;
+    setLargura(Math.min(520, Math.max(190, arraste.current.l + e.clientX - arraste.current.x)));
+  };
+  const terminarArraste = () => { if (arraste.current) { arraste.current = null; localStorage.setItem(CHAVE_LARGURA, String(largura)); } };
 
   const alternar = (id: string) => setExpandidas((e) => {
     const n = new Set(e);
@@ -104,8 +133,10 @@ export function LateralBiblioteca({
   };
 
   const no = (c: Agrupador, nivel: number) => {
+    if (visiveisCol && !visiveisCol.has(c.id)) return null;
     const sub = filhos.get(c.id) ?? [];
-    const aberta = expandidas.has(c.id);
+    const aberta = expandidas.has(c.id) || !!visiveisCol;
+    const ct = contagens[c.id];
     const sel = colecaoSelecionada === c.id;
     return (
       <li key={c.id} role="treeitem" aria-expanded={sub.length ? aberta : undefined} aria-selected={sel}>
@@ -121,7 +152,10 @@ export function LateralBiblioteca({
               onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setEditando(null); }} />
           ) : (
             <button className="rotulo-arvore" onClick={() => aoSelecionarColecao(sel ? "" : c.id)} title={c.nome}>
-              <span className="nome">{c.nome}</span><span className="contagem">{c.num_documentos}</span>
+              <span className="nome">{c.nome}</span>
+              <span className="contagem" title={ct && ct.subcolecoes ? `${ct.com_subcolecoes} documento(s) distintos com as subcoleções; ${ct.diretos} vinculado(s) diretamente` : `${c.num_documentos} documento(s)`}>
+                {ct && ct.subcolecoes ? ct.com_subcolecoes : c.num_documentos}
+              </span>
             </button>
           )}
           <span className="acoes-arvore">
@@ -148,7 +182,9 @@ export function LateralBiblioteca({
   const etqVisiveis = etiquetas.filter((e) => !filtroEtq.trim() || e.nome.toLocaleLowerCase("pt-BR").includes(filtroEtq.trim().toLocaleLowerCase("pt-BR")));
 
   return (
-    <nav className="lateral-biblioteca" aria-label="Organização da biblioteca">
+    <nav className="lateral-biblioteca" aria-label="Organização da biblioteca" style={{ width: largura }}>
+      <div className="alca-lateral" role="separator" aria-orientation="vertical" aria-label="Redimensionar o painel de coleções e etiquetas" title="Arraste para redimensionar"
+        onPointerDown={iniciarArraste} onPointerMove={moverArraste} onPointerUp={terminarArraste} onPointerCancel={terminarArraste} />
       <button className={`no-arvore raiz${!colecaoSelecionada && !etiquetaSelecionada ? " selecionado" : ""}`}
         onClick={() => { aoSelecionarColecao(""); aoSelecionarEtiqueta(""); }}>
         <Library aria-hidden size={15} /> <span className="nome">Todos os documentos</span>
@@ -160,6 +196,10 @@ export function LateralBiblioteca({
         <button className="botao-icone" title="Nova coleção" aria-label="Nova coleção" onClick={() => { setCriandoEm(null); setNome(""); }}><FolderPlus aria-hidden size={14} /></button>
       </div>
       {criandoEm === null && formNova(0)}
+      {colecoes.length > 6 && (
+        <input type="search" className="busca-lateral" aria-label="Pesquisar coleções" placeholder="Pesquisar coleções" value={filtroCol} onChange={(e) => setFiltroCol(e.target.value)} />
+      )}
+      {visiveisCol && visiveisCol.size === 0 && <p className="subtitulo pequeno">Nenhuma coleção com esse nome.</p>}
       {colecoes.length === 0 && criandoEm === undefined && <p className="subtitulo pequeno">Coleções são pastas virtuais: um documento pode estar em várias, sem cópia de arquivo.</p>}
       <ul role="tree" aria-label="Coleções" className="arvore">{(filhos.get(null) ?? []).map((c) => no(c, 0))}</ul>
 

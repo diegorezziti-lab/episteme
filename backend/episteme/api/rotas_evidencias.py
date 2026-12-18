@@ -263,10 +263,13 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
         por_linha = defaultdict(dict)
         for c in celulas:
             fs = por_celula.get(c.id, [])
-            sem_suporte = c.natureza == "documental" and not fs
+            # A coluna "documento" identifica a própria fonte da linha: não é afirmação que precise de suporte.
+            identifica_fonte = tipos.get(c.coluna_id) == "documento"
+            sem_suporte = not identifica_fonte and (
+                (c.natureza == "documental" and not fs) or (c.natureza != "autoral" and not fs and c.valor not in (None, "")))
             por_linha[c.linha_id][c.coluna_id] = {
                 "id": c.id, "valor": c.valor, "natureza": c.natureza, "observacao": c.observacao, "versao": c.versao,
-                "fontes": fs, "sem_suporte_documental": sem_suporte or (c.natureza != "autoral" and not fs and c.valor not in (None, "")),
+                "fontes": fs, "sem_suporte_documental": sem_suporte,
                 "coluna_removida": c.coluna_id not in tipos,
                 "exibicao": titulos.get(c.valor) if tipos.get(c.coluna_id) == "documento" else
                 conceitos.get(c.valor, c.valor) if tipos.get(c.coluna_id) == "conceito" else None,

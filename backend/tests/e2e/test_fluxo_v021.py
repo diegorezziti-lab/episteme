@@ -59,6 +59,8 @@ def test_fluxo_v021(tmp_path, capturas):  # noqa: F811
 
             p.get_by_role("link", name="Biblioteca").click()
             p.locator("#entrada-pdf").set_input_files([str(f) for f in sorted(pdfs.iterdir())])
+            # v0.3.0 (BIB-012): destino explícito; padrão = somente a biblioteca central
+            p.get_by_role("dialog").get_by_role("button", name="Importar", exact=True).click()
             linhas = p.locator("table[aria-label=Documentos] tbody tr")
             expect(linhas.filter(has_text="Pesquisável")).to_have_count(2, timeout=20000)
 
@@ -137,7 +139,7 @@ def test_fluxo_v021(tmp_path, capturas):  # noqa: F811
             capturas(p, "24-busca-frase-exata-agrupada")
             p.reload()
             expect(p.get_by_label("Agrupar por documento")).to_be_checked()  # opção preservada no endereço
-            p.locator(".grupo-busca .chip", has_text="pág. 2").click()
+            p.locator(".grupo-busca .chip", has_text="pág. física 2").click()  # v0.3.0 (INT-005): rótulo explícito de página física
 
             # Visualizador: a frase inteira é uma ocorrência, mesmo dividida em duas linhas
             expect(p.locator("#pagina-atual")).to_have_value("2")

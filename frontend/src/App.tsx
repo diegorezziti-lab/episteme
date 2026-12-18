@@ -6,6 +6,9 @@ import { Biblioteca } from "./paginas/Biblioteca";
 import { Busca } from "./paginas/Busca";
 import { Configuracoes } from "./paginas/Configuracoes";
 import { DocumentoVisualizar } from "./paginas/DocumentoVisualizar";
+import { Evidencias } from "./paginas/Evidencias";
+import { Fichamentos } from "./paginas/Fichamentos";
+import { RevisaoMetadados } from "./paginas/RevisaoMetadados";
 import { ProjetoDetalhe } from "./paginas/ProjetoDetalhe";
 import { Projetos } from "./paginas/Projetos";
 import { VisaoGeral } from "./paginas/VisaoGeral";
@@ -18,7 +21,7 @@ export function App() {
   const [docSelecionado, setDocSelecionado] = useState<Documento | null>(null);
 
   useEffect(() => {
-    if (rota.nome !== "biblioteca" && rota.nome !== "documento") setDocSelecionado(null);
+    if (rota.nome !== "biblioteca" && rota.nome !== "documento" && rota.nome !== "revisao") setDocSelecionado(null);
     document.getElementById("conteudo")?.focus({ preventScroll: true });
   }, [rota]);
 
@@ -49,9 +52,15 @@ export function App() {
         </Layout>
       );
     case "busca":
-      return <Layout rota={rota}><Busca q={rota.q} escopo={rota.escopo} docs={rota.docs} agrupar={rota.agrupar} ordem={rota.ordem} /></Layout>;
+      return <Layout rota={rota}><Busca q={rota.q} escopo={rota.escopo} docs={rota.docs} agrupar={rota.agrupar} ordem={rota.ordem} grupos={rota.grupos} /></Layout>;
     case "configuracoes":
       return <Layout rota={rota}><Configuracoes /></Layout>;
+    case "fichamentos":
+      return <Layout rota={rota}><Fichamentos id={rota.id} /></Layout>;
+    case "evidencias":
+      return <Layout rota={rota}><Evidencias aba={rota.aba} id={rota.id} /></Layout>;
+    case "revisao":
+      return <Layout rota={rota} direita={painelDoc}><RevisaoMetadados documentoInicial={rota.documento} aoSelecionar={setDocSelecionado} /></Layout>;
     default:
       return <Layout rota={rota}><VisaoGeral /></Layout>;
   }

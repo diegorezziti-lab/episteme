@@ -1,6 +1,6 @@
 // Etiquetas (BIB-004/005): gerenciamento (pesquisa, cores, renomear, unificar com prévia) e
 // campo de atribuição com autocompletar e criação sem sair do fluxo.
-import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Merge, Plus, Trash2, X } from "lucide-react";
 import { api } from "../api";
 import { useEpisteme } from "../contexto";
@@ -99,6 +99,8 @@ interface Previa {
   destino: { id: string; nome: string; num_documentos: number };
   origens: { id: string; nome: string; num_documentos: number }[];
   documentos_resultantes: number;
+  documentos_envolvidos?: { id: string; titulo: string | null }[];
+  documentos_excluidos?: number;
 }
 
 export function GerenciarEtiquetas({ etiquetas, aoFechar, aoMudar }: { etiquetas: Agrupador[]; aoFechar: () => void; aoMudar: () => void }) {
@@ -135,6 +137,8 @@ export function GerenciarEtiquetas({ etiquetas, aoFechar, aoMudar }: { etiquetas
       setPrevia(await api.post<Previa>("/api/etiquetas/unificar", { origens: [...marcadas].filter((x) => x !== destino), destino, simular: true }));
     } catch (err) { avisarErro(err); }
   };
+  // BIB-011: a prévia só vale para a seleção em que foi feita; qualquer mudança a descarta.
+  useEffect(() => { setPrevia(null); }, [marcadas, destino]);
   const unificar = async () => {
     if (!previa) return;
     try {
@@ -188,7 +192,13 @@ export function GerenciarEtiquetas({ etiquetas, aoFechar, aoMudar }: { etiquetas
             <div style={{ marginTop: 8 }}>
               <p>As etiquetas abaixo deixarão de existir; os documentos delas passam a ter “{previa.destino.nome}” ({previa.destino.num_documentos} documento(s) hoje):</p>
               <ul className="lista-compacta">{previa.origens.map((o) => <li key={o.id}>{o.nome}: {o.num_documentos} documento(s)</li>)}</ul>
-              <p>Resultado: {previa.documentos_resultantes} documento(s) com “{previa.destino.nome}”. Nenhum vínculo documental é perdido.</p>
+              <p>Resultado: {previa.documentos_resultantes} documento(s) com “{previa.destino.nome}”. Nenhum vínculo documental é perdido{previa.documentos_excluidos === 0 ? " e nenhum documento é excluído" : ""}.</p>
+              {previa.documentos_envolvidos && previa.documentos_envolvidos.length > 0 && (
+                <details>
+                  <summary>Documentos envolvidos ({previa.documentos_envolvidos.length}{previa.documentos_envolvidos.length >= 200 ? "+" : ""})</summary>
+                  <ul className="lista-compacta">{previa.documentos_envolvidos.map((d) => <li key={d.id}>{d.titulo ?? "(sem título aprovado)"}</li>)}</ul>
+                </details>
+              )}
               <div className="grupo-botoes">
                 <button className="botao primario" onClick={() => void unificar()}>Unificar</button>
                 <button className="botao" onClick={() => setPrevia(null)}>Cancelar</button>

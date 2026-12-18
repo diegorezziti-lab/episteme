@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { AlertTriangle, TextSearch } from "lucide-react";
 import { api } from "../api";
 import { useEpisteme } from "../contexto";
@@ -21,47 +22,75 @@ const ROTULO_MODO: Record<string, string> = {
   misto: "Busca combinada: frase exata e palavras avulsas",
 };
 
-/** Trechos ampliados de uma página ("Mais contexto"), lidos do texto normalizado do índice. */
+const CHAVE_LEITURA = "episteme.busca.formatoLeitura";
+
+/** Trechos ampliados de uma página ("Mais contexto"). UX-017: o formato de leitura une quebras de
+ * linha internas só para apresentação; o texto bruto continua disponível e não é validação literal. */
 function MaisContexto({ r, q }: { r: ResultadoBusca; q: string }) {
-  const [trechos, setTrechos] = useState<Segmento[][] | null>(null);
+  const [dados, setDados] = useState<{ chave: string; trechos: Segmento[][]; aviso: string | null; origem_texto: string } | null>(null);
   const [aberto, setAberto] = useState(false);
+  const [leitura, setLeitura] = useState(() => localStorage.getItem(CHAVE_LEITURA) !== "0");
   const { avisarErro } = useEpisteme();
+  const carregar = async (lt: boolean) => {
+    try {
+      const d = await api.get<{ trechos: Segmento[][]; aviso: string | null; origem_texto: string }>(
+        `/api/busca/contexto?documento_id=${encodeURIComponent(r.documento_id)}&pagina=${r.pagina}&q=${encodeURIComponent(q)}&leitura=${lt}`);
+      setDados({ ...d, chave: String(lt) });
+      return true;
+    } catch (e) { avisarErro(e); return false; }
+  };
   const alternar = async () => {
-    if (!aberto && trechos === null) {
-      try {
-        const d = await api.get<{ trechos: Segmento[][] }>(`/api/busca/contexto?documento_id=${encodeURIComponent(r.documento_id)}&pagina=${r.pagina}&q=${encodeURIComponent(q)}`);
-        setTrechos(d.trechos);
-      } catch (e) { avisarErro(e); return; }
-    }
+    if (!aberto && dados?.chave !== String(leitura) && !(await carregar(leitura))) return;
     setAberto((v) => !v);
+  };
+  const mudarFormato = async (lt: boolean) => {
+    setLeitura(lt); localStorage.setItem(CHAVE_LEITURA, lt ? "1" : "0");
+    await carregar(lt);
   };
   return (
     <>
       <button className="link pequeno" aria-expanded={aberto} onClick={() => void alternar()}>{aberto ? "Menos contexto" : "Mais contexto"}</button>
-      {aberto && trechos && (
+      {aberto && dados && (
         <div className="texto-pagina" style={{ marginTop: 4 }}>
-          {trechos.length === 0 ? "Sem trecho disponível." : trechos.map((t, i) => <p key={i}>…<Trecho segmentos={t} />…</p>)}
+          <div className="grupo-botoes pequeno">
+            <label className="caixa"><input type="checkbox" checked={leitura} onChange={(e) => void mudarFormato(e.target.checked)} /> Formato de leitura</label>
+            <span className="subtitulo">{leitura ? dados.aviso ?? "" : "Texto bruto do índice, com as quebras de linha originais."}</span>
+          </div>
+          {dados.trechos.length === 0 ? "Sem trecho disponível." : dados.trechos.map((t, i) => <p key={i} className={leitura ? "texto-leitura" : undefined}>…<Trecho segmentos={t} />…</p>)}
         </div>
       )}
     </>
   );
 }
 
+/** INT-005: página física sempre; página editorial só como informada, com a origem. */
+function ChipEditorial({ r }: { r: ResultadoBusca }) {
+  const e = r.pagina_editorial;
+  if (!e) return null;
+  if (e.origem === "pesquisador") return <span className="chip sucesso" title="Página editorial confirmada pelo pesquisador">p. {e.inicio} (editorial)</span>;
+  if (e.origem === "ambigua") return <span className="chip atencao" title="Página dupla: a página editorial do trecho precisa ser confirmada">pp. {e.inicio}–{e.fim}? (editorial não confirmada)</span>;
+  if (e.origem === "sem_numero") return <span className="chip" title="O pesquisador indicou que esta página não tem numeração editorial">sem numeração editorial</span>;
+  if (e.origem === "declarada_arquivo") return <span className="chip" title="Rótulo gravado no PDF; não foi conferido como página editorial">rótulo do PDF: {e.inicio} (não conferido)</span>;
+  return <span className="chip" title="Paginação editorial ainda não cadastrada para este documento">editorial não identificada</span>;
+}
+
 function LinhaResultado({ r, q, mostrarTitulo }: { r: ResultadoBusca; q: string; mostrarTitulo: boolean }) {
   return (
     <li>
       {mostrarTitulo && <a className="resultado-titulo" href={linkDocumento(r.documento_id, r.pagina, q)}>{r.titulo ?? "(sem título)"}</a>}
-      <a className="chip" href={linkDocumento(r.documento_id, r.pagina, q)}>pág. {r.pagina}{r.rotulo && r.rotulo !== String(r.pagina) ? ` (rótulo no arquivo: ${r.rotulo})` : ""}</a>
+      <a className="chip" href={linkDocumento(r.documento_id, r.pagina, q)} title="Página física: posição no arquivo PDF">pág. física {r.pagina}</a>
+      <ChipEditorial r={r} />
       {r.ocorrencias != null && <span className="chip">{r.ocorrencias} ocorrência(s)</span>}
       {r.sequencia_exata != null && r.sequencia_exata > 0 && <span className="chip acento" title="Além das palavras, a página contém a sequência exata digitada">contém a sequência exata</span>}
-      {r.origem_texto !== "camada_texto" && <span className="chip">texto de OCR</span>}
+      {r.origem_texto === "ocr" && <span className="chip atencao" title="Texto reconhecido por OCR: pode conter erros. Confira citações no original.">texto de OCR</span>}
+      {r.somente_variante && <span className="chip atencao" title="A página foi encontrada por uma forma alternativa de hifenização registrada no índice (ex.: palavra unida ou separada no fim da linha). Confira no original.">encontrada por forma alternativa</span>}
       <div><Trecho segmentos={r.trecho} /></div>
       <MaisContexto r={r} q={q} />
     </li>
   );
 }
 
-export function Busca({ q, escopo: escopoRota, docs, agrupar = false, ordem = "relevancia" }: { q: string; escopo?: string; docs?: string[]; agrupar?: boolean; ordem?: string }) {
+export function Busca({ q, escopo: escopoRota, docs, agrupar = false, ordem = "relevancia", grupos = "relevancia" }: { q: string; escopo?: string; docs?: string[]; agrupar?: boolean; ordem?: string; grupos?: string }) {
   const { avisarErro, projetos, projetoAtivoId } = useEpisteme();
   const [consulta, setConsulta] = useState(q);
   const escopoInicial = docs?.length ? "documentos" : escopoRota ?? (projetoAtivoId ? "projeto" : "biblioteca");
@@ -71,6 +100,10 @@ export function Busca({ q, escopo: escopoRota, docs, agrupar = false, ordem = "r
   const [deslocamento, setDeslocamento] = useState(0);
   const [carregando, setCarregando] = useState(false);
   const projetoAtivo = projetos.find((p) => p.id === projetoAtivoId);
+  // UX-016: grupos recolhidos ficam guardados para a mesma busca (ao voltar de um documento)
+  const chaveRecolhidos = `episteme.busca.recolhidos:${q}`;
+  const [recolhidos, setRecolhidos] = useState<Set<string>>(() => { try { return new Set(JSON.parse(sessionStorage.getItem(chaveRecolhidos) ?? "[]")); } catch { return new Set(); } });
+  const salvarRecolhidos = (n: Set<string>) => { setRecolhidos(n); sessionStorage.setItem(chaveRecolhidos, JSON.stringify([...n])); };
 
   useEffect(() => { setConsulta(q); setEscopo(escopoInicial); setDeslocamento(0); }, [q, escopoRota, docs?.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -82,23 +115,23 @@ export function Busca({ q, escopo: escopoRota, docs, agrupar = false, ordem = "r
     setErro(null);
     api.post<RespostaBusca>("/api/busca", {
       consulta: q, escopo, projeto_id: escopo === "projeto" ? projetoAtivoId : null,
-      documentos: escopo === "documentos" ? docs : null, deslocamento, limite: POR_PAGINA, agrupar, ordem,
+      documentos: escopo === "documentos" ? docs : null, deslocamento, limite: POR_PAGINA, agrupar, ordem, ordenar_grupos: grupos,
     }).then(
       (r) => { if (vivo) setResp(r); },
       (e) => { if (vivo) { setResp(null); setErro((e as Error).message); } },
     ).finally(() => { if (vivo) setCarregando(false); });
     return () => { vivo = false; };
-  }, [q, escopo, projetoAtivoId, docs?.join(","), deslocamento, agrupar, ordem, avisarErro]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [q, escopo, projetoAtivoId, docs?.join(","), deslocamento, agrupar, ordem, grupos, avisarErro]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Opções de exibição ficam no endereço (preservadas ao voltar de um documento)
-  const mudarExibicao = (o: { agrupar?: boolean; ordem?: string }) => {
+  const mudarExibicao = (o: { agrupar?: boolean; ordem?: string; grupos?: string }) => {
     setDeslocamento(0);
-    irPara(linkBusca(q, escopo, escopo === "documentos" ? docs : undefined, { agrupar, ordem, ...o }).slice(1));
+    irPara(linkBusca(q, escopo, escopo === "documentos" ? docs : undefined, { agrupar, ordem, grupos, ...o }).slice(1));
   };
 
   const enviar = (e: FormEvent) => {
     e.preventDefault();
-    if (consulta.trim()) irPara(linkBusca(consulta.trim(), escopo, escopo === "documentos" ? docs : undefined, { agrupar, ordem }).slice(1));
+    if (consulta.trim()) irPara(linkBusca(consulta.trim(), escopo, escopo === "documentos" ? docs : undefined, { agrupar, ordem, grupos }).slice(1));
   };
 
   const cob = resp?.cobertura;
@@ -106,9 +139,9 @@ export function Busca({ q, escopo: escopoRota, docs, agrupar = false, ordem = "r
     <>
       <div className="cabecalho-pagina">
         <div style={{ flex: 1 }}>
-          <h1>Busca no texto</h1>
+          <h1>Busca no conteúdo</h1>
           <div className="subtitulo">
-            Pesquisa no texto extraído dos PDFs. Não é busca semântica: encontra as palavras escritas, ignorando acentos e maiúsculas. Use aspas para a frase exata.
+            Pesquisa no texto extraído dos PDFs (não filtra a lista de documentos: para isso, use o filtro da Biblioteca). Não é busca semântica: encontra as palavras escritas, ignorando acentos e maiúsculas. Use aspas para a frase exata.
           </div>
         </div>
       </div>
@@ -179,7 +212,21 @@ export function Busca({ q, escopo: escopoRota, docs, agrupar = false, ordem = "r
                   <option value="pagina">por documento e página</option>
                 </select>
               </label>
-              {agrupar && <span className="subtitulo">Documentos por relevância; páginas em ordem dentro de cada documento.</span>}
+              {agrupar && resp.grupos && (
+                <>
+                  <label className="caixa" htmlFor="ordem-grupos">Documentos
+                    <select id="ordem-grupos" className="entrada" style={{ width: "auto" }} value={grupos} onChange={(e) => mudarExibicao({ grupos: e.target.value })}>
+                      <option value="relevancia">por relevância</option>
+                      <option value="titulo">por título</option>
+                      <option value="ano">por ano</option>
+                      <option value="ocorrencias">por nº de ocorrências</option>
+                    </select>
+                  </label>
+                  <button className="botao discreto" onClick={() => salvarRecolhidos(new Set())}>Expandir todos</button>
+                  <button className="botao discreto" onClick={() => salvarRecolhidos(new Set(resp.grupos!.map((g) => g.documento_id)))}>Recolher todos</button>
+                  <span className="subtitulo">Páginas em ordem dentro de cada documento.</span>
+                </>
+              )}
             </div>
           )}
           {agrupar && resp.grupos ? (
@@ -187,13 +234,21 @@ export function Busca({ q, escopo: escopoRota, docs, agrupar = false, ordem = "r
               {resp.grupos.map((g) => (
                 <section key={g.documento_id} className="grupo-busca">
                   <header>
+                    <button className="botao-icone" aria-expanded={!recolhidos.has(g.documento_id)} aria-label={recolhidos.has(g.documento_id) ? "Expandir" : "Recolher"}
+                      onClick={() => { const n = new Set(recolhidos); if (n.has(g.documento_id)) n.delete(g.documento_id); else n.add(g.documento_id); salvarRecolhidos(n); }}>
+                      {recolhidos.has(g.documento_id) ? <ChevronRight aria-hidden size={15} /> : <ChevronDown aria-hidden size={15} />}
+                    </button>
                     <a className="resultado-titulo" href={linkDocumento(g.documento_id, g.paginas[0]?.pagina, resp.consulta)}>{g.titulo ?? "(sem título)"}</a>
                     <span className="subtitulo">{g.paginas_encontradas} página(s) · {g.ocorrencias} ocorrência(s)</span>
                   </header>
-                  <ol className="resultados-busca">
-                    {g.paginas.map((r) => <LinhaResultado key={r.pagina} r={r} q={resp.consulta} mostrarTitulo={false} />)}
-                  </ol>
-                  {g.paginas_encontradas > g.paginas.length && <p className="subtitulo">Mostrando as primeiras {g.paginas.length} páginas; abra o documento para ver todas.</p>}
+                  {!recolhidos.has(g.documento_id) && (
+                    <>
+                      <ol className="resultados-busca">
+                        {g.paginas.map((r) => <LinhaResultado key={r.pagina} r={r} q={resp.consulta} mostrarTitulo={false} />)}
+                      </ol>
+                      {g.paginas_encontradas > g.paginas.length && <p className="subtitulo">Mostrando as primeiras {g.paginas.length} páginas; abra o documento para ver todas.</p>}
+                    </>
+                  )}
                 </section>
               ))}
               {resp.total_documentos > POR_PAGINA && (

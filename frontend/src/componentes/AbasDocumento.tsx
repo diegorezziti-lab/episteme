@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CornerDownRight, RefreshCw, X } from "lucide-react";
 import { api, formatarData, formatarTamanho } from "../api";
+import { PainelOcr } from "./PainelOcr";
 import { useEpisteme } from "../contexto";
 import { linkDocumento } from "../rotas";
 import { avisarAgrupadoresAlterados, useAgrupadores } from "../paginas/Biblioteca";
@@ -242,6 +243,7 @@ export function AbaDetalhesTecnicos({ documento, aoMudar }: { documento: Documen
           {det.motivos.length > 0 && <ul className="lista-compacta subtitulo">{det.motivos.map((m) => <li key={m}>{m}</li>)}</ul>}
         </section>
       )}
+      <PainelOcr documento={documento} aoMudar={aoMudar} />
       <button
         className="botao discreto secao-compacta"
         title="Apaga apenas o texto extraído e extrai de novo. O PDF original não é tocado."

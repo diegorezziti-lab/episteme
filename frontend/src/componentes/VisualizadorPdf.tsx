@@ -7,11 +7,14 @@ import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import urlTrabalhador from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import {
-  ChevronLeft, ChevronRight, ExternalLink, Maximize2, PanelLeft, RectangleVertical, ZoomIn, ZoomOut,
+  BookMarked, ChevronLeft, ChevronRight, ExternalLink, Maximize2, NotebookPen, PanelLeft, RectangleVertical, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { api } from "../api";
 import { useEpisteme } from "../contexto";
-import type { Anotacao, Destaque, ItemBusca, Paginacao } from "../tipos";
+import type { Anotacao, Destaque, Documento, ItemBusca, Paginacao } from "../tipos";
+import { Modal } from "./FormularioProjeto";
+import { NovoFichamento } from "./NovoFichamento";
+import { PaginacaoEditorial } from "./PaginacaoEditorial";
 import { intervalo } from "../util/paginacao";
 import { PainelLeitura, type AbaLeitura, type ResultadoBuscaDoc } from "./PainelLeitura";
 
@@ -154,7 +157,13 @@ export function VisualizadorPdf({
   // Busca interna
   const [busca, setBusca] = useState<ResultadoBuscaDoc | null>(null);
   const [paginacao, setPaginacao] = useState<Paginacao | null>(null);
-  useEffect(() => { api.get<Paginacao>(`/api/documentos/${documentoId}/paginacao`).then(setPaginacao).catch(() => setPaginacao(null)); }, [documentoId]);
+  const [versaoPaginacao, setVersaoPaginacao] = useState(0);
+  useEffect(() => { api.get<Paginacao>(`/api/documentos/${documentoId}/paginacao`).then(setPaginacao).catch(() => setPaginacao(null)); }, [documentoId, versaoPaginacao]);
+  // UX-014: paginação editorial acessível direto do visualizador
+  const [docPaginacao, setDocPaginacao] = useState<Documento | null>(null);
+  const abrirPaginacao = () => api.get<Documento>(`/api/documentos/${documentoId}`).then(setDocPaginacao).catch(avisarErro);
+  // FIC-001: fichar o trecho selecionado
+  const [fichando, setFichando] = useState<{ texto: string; pagina: number } | null>(null);
   const editorialAtual = useMemo(() => {
     const p = paginacao?.paginas.find((x) => x.pagina_fisica === pagina);
     if (!p) return null;
@@ -440,6 +449,9 @@ export function VisualizadorPdf({
         />
         <span className="subtitulo" aria-live="polite">de {total || "—"}</span>
         {editorialAtual && <span className="chip" title={editorialAtual.titulo}>{editorialAtual.texto}</span>}
+        <button className="botao discreto" onClick={() => void abrirPaginacao()} title="Cadastrar ou conferir a paginação editorial (página impressa) deste documento" aria-label="Paginação editorial">
+          <BookMarked aria-hidden /><span className="rotulo-opcional">Pág. editorial</span>
+        </button>
         <button className="botao" onClick={() => irPagina(pagina + 1)} disabled={!total || pagina >= total} aria-label="Próxima página" title="Próxima página (PageDown)">
           <ChevronRight aria-hidden />
         </button>
@@ -496,10 +508,19 @@ export function VisualizadorPdf({
               ))}
               <button className="botao discreto" onClick={() => void criarDestaque("amarelo", true)}>Destacar e anotar</button>
               <button className="botao discreto" onClick={() => void copiar()}>Copiar</button>
+              <button className="botao discreto" title="Criar um fichamento com este trecho, com documento e página registrados" onClick={() => { setFichando({ texto: selecao.texto, pagina }); setSelecao(null); }}>
+                <NotebookPen aria-hidden size={14} /> Fichar
+              </button>
             </div>
           )}
         </div>
       </div>
+      {fichando && <NovoFichamento documentoId={documentoId} pagina={fichando.pagina} trecho={fichando.texto} aoFechar={() => setFichando(null)} />}
+      {docPaginacao && (
+        <Modal titulo="Paginação editorial" aoFechar={() => { setDocPaginacao(null); setVersaoPaginacao((v) => v + 1); }} largo>
+          <PaginacaoEditorial documento={docPaginacao} />
+        </Modal>
+      )}
     </div>
   );
 }
