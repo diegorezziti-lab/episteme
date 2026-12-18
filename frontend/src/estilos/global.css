@@ -387,3 +387,109 @@ button.link { background: none; border: none; padding: 0; font: inherit; color: 
 /* Marcadores (UX-015) e OCR */
 .marcador-tecnico { color: var(--cor-texto-suave); font-style: italic; }
 .painel-ocr .tabela td, .painel-ocr .tabela th { font-size: var(--escala-sm); }
+
+/* ---------------- v0.4.0 · 006-A: revisão estrutural de formulários e modais ----------------
+   Causas encontradas (homologação da v0.3.0):
+   1. campos <input> sem atributo type não recebiam o estilo (o seletor exigia type="text"):
+      ficavam com a largura padrão do navegador (~20 caracteres) e altura diferente;
+   2. .grade-form era uma grade auto-fill de 140 px em que rótulo e campo são irmãos: cada um
+      caía numa célula, e rótulos ficavam ao lado de campos de outro rótulo;
+   3. modais com largura fixa de 520 px, sem rolagem interna nem altura máxima (a não ser os largos);
+   4. larguras fixas em linha (style width) e textos longos sem quebra (chips, listas, títulos).
+   A correção é nos componentes compartilhados, valendo para todas as telas. */
+input:not([type]), input[type="text"], input[type="search"], input[type="number"], input[type="email"], input[type="url"],
+input[type="date"], select, textarea {
+  font: inherit; color: var(--cor-texto); background: var(--cor-fundo); border: 1px solid var(--cor-borda-forte);
+  border-radius: var(--raio); padding: 6px 8px; width: 100%; max-width: 100%; min-height: 34px; box-sizing: border-box;
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--cor-foco); outline-offset: 1px; }
+textarea { resize: vertical; min-height: 88px; line-height: 1.5; }
+textarea.amplo { min-height: 180px; }
+.grupo-botoes > input, .grupo-botoes > select { width: auto; flex: 1 1 160px; min-width: 0; }
+.grupo-botoes > input[type="number"] { flex: 0 1 120px; }
+/* Formulário: rótulo acima do campo, um campo por linha (padrão) */
+.grade-form { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.grade-form > label { font-size: var(--escala-sm); font-weight: 600; color: var(--cor-texto-suave); margin-top: var(--espaco-2); }
+.grade-form > label:first-child { margin-top: 0; }
+.grade-form > label > input, .grade-form > label > select, .grade-form > label > textarea { margin-top: 4px; font-weight: 400; }
+.grade-form .grupo-radio { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.campo { min-width: 0; }
+/* Linha de campos curtos lado a lado (quebra sozinha em telas estreitas) */
+.linha-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: var(--espaco-2) var(--espaco-3); align-items: start; }
+.linha-campos .campo { margin-bottom: 0; }
+.campo label, .campo > .rotulo { font-size: var(--escala-sm); color: var(--cor-texto-suave); font-weight: 600; }
+/* Modais proporcionais ao conteúdo, com rolagem interna e ações sempre visíveis */
+.fundo-modal { padding: 16px; overflow: auto; }
+.modal { width: min(640px, 94vw); max-height: calc(100vh - 32px); display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.modal.largo { width: min(980px, 96vw); max-height: calc(100vh - 32px); overflow: hidden; }
+.modal > h2 { padding: var(--espaco-4) var(--espaco-5) 0; margin-bottom: var(--espaco-3); overflow-wrap: anywhere; }
+.modal > .modal-corpo { padding: 0 var(--espaco-5) var(--espaco-4); overflow: auto; flex: 1 1 auto; min-height: 0; }
+.modal .acoes { position: sticky; bottom: calc(-1 * var(--espaco-4)); background: var(--cor-superficie); padding: var(--espaco-3) 0 0; margin-top: var(--espaco-4); flex-wrap: wrap; }
+/* Textos longos: quebram em vez de ultrapassar o limite */
+.chip { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+.lista-selecao .botao { white-space: normal; overflow-wrap: anywhere; height: auto; min-height: 32px; }
+h1, h2, h3, .subtitulo, .titulo-quebra { overflow-wrap: anywhere; }
+.resumo-destino { border: 1px solid var(--cor-borda); border-radius: var(--raio); padding: var(--espaco-3); background: var(--cor-superficie-2); font-size: var(--escala-sm); }
+.resumo-destino ul { margin: 4px 0 0; padding-left: 18px; }
+/* Integridade das citações */
+.chip.perigo { border-color: var(--cor-perigo); color: var(--cor-perigo); }
+.chip.sucesso { border-color: var(--cor-sucesso); color: var(--cor-sucesso); }
+.chip.atencao { border-color: var(--cor-aviso); color: var(--cor-aviso); }
+.bloco-integridade { margin-top: 6px; padding: 6px 10px; border-radius: var(--raio); font-size: var(--escala-sm); border: 1px solid var(--cor-borda); }
+.bloco-integridade.bloqueada { border-color: var(--cor-perigo); background: var(--cor-perigo-fundo); color: var(--cor-perigo); }
+.bloco-integridade.valida { border-color: var(--cor-sucesso); color: var(--cor-sucesso); }
+.conferencia-form { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; padding: 8px; border: 1px dashed var(--cor-borda-forte); border-radius: var(--raio); }
+.texto-documental { border-left: 3px solid var(--cor-acento); padding-left: 10px; }
+.texto-pesquisador { border-left: 3px dashed var(--cor-borda-forte); padding-left: 10px; }
+.rotulo-natureza { font-size: var(--escala-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--cor-texto-suave); font-weight: 700; }
+/* Seletor de fontes reutilizáveis */
+.lista-fontes { list-style: none; margin: 6px 0; padding: 0; max-height: 320px; overflow: auto; border: 1px solid var(--cor-borda); border-radius: var(--raio); }
+.lista-fontes li { padding: 8px 10px; border-bottom: 1px solid var(--cor-borda); cursor: pointer; }
+.lista-fontes li:hover, .lista-fontes li[aria-selected="true"] { background: var(--cor-superficie-2); }
+.lista-fontes .trecho { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
+/* Matriz: cabeçalho e primeira coluna fixos, larguras ajustáveis, editor amplo */
+.grade-matriz th, .grade-matriz td { position: relative; }
+.grade-matriz th { white-space: normal; overflow-wrap: anywhere; }
+.grade-matriz td { max-width: none; }
+.grade-matriz thead th { position: sticky; top: 0; z-index: 2; }
+.grade-matriz .fixa { position: sticky; left: 44px; z-index: 1; background: var(--cor-superficie); box-shadow: 1px 0 0 var(--cor-borda-forte); }
+.grade-matriz thead th.fixa { z-index: 3; background: var(--cor-superficie-2); }
+.grade-matriz .col-acoes { position: sticky; left: 0; z-index: 1; background: var(--cor-superficie); }
+.grade-matriz thead .col-acoes { z-index: 3; background: var(--cor-superficie-2); }
+.alca-coluna { position: absolute; top: 0; right: -3px; width: 7px; height: 100%; cursor: col-resize; z-index: 4; touch-action: none; }
+.alca-coluna:hover, .alca-coluna.ativa { background: var(--cor-acento); opacity: 0.5; }
+.valor-celula.expandida { max-height: none; }
+.estado-celula { font-style: italic; color: var(--cor-texto-suave); }
+.editor-celula.painel-lateral { position: fixed; top: 56px; right: 16px; bottom: calc(var(--altura-rodape) + 16px); width: min(560px, 46vw); overflow: auto; z-index: 40; box-shadow: 0 8px 30px rgba(0,0,0,0.25); }
+.editor-celula textarea { min-height: 200px; }
+.mapeamento td, .mapeamento th { vertical-align: top; }
+.mapeamento select { min-width: 220px; }
+/* Revisão de metadados */
+.revisao-grade { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: var(--espaco-3); align-items: start; }
+.revisao-grade.foco-edicao { grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); }
+@media (max-width: 1100px) { .revisao-grade, .revisao-grade.foco-edicao { grid-template-columns: 1fr; } }
+.abas.pequenas .aba { flex: 0 1 auto; padding: 6px 10px; }
+.abas.pequenas .aba.ativa, .abas.pequenas .aba[aria-selected="true"] { border-bottom-color: var(--cor-acento); color: var(--cor-texto); font-weight: 600; }
+
+/* 006-A: rótulo embutido (<label class="campo"><span>Rótulo</span><input/></label>) e utilitários
+   que substituem larguras inline (style={{ width }}), causa 4 da revisão estrutural. */
+label.campo > span:first-child { font-size: var(--escala-sm); color: var(--cor-texto-suave); font-weight: 600; }
+.linha-campos .campo.estreito { max-width: 9rem; }
+.cresce { flex: 1 1 auto; min-width: 0; }
+.margem-topo { margin-top: var(--espaco-2); }
+.acoes-fixas { position: sticky; bottom: 0; background: var(--cor-superficie); padding: 8px 0; z-index: 1; }
+.destino-importacao label { display: flex; align-items: flex-start; gap: 8px; overflow-wrap: anywhere; }
+.destino-importacao label > input { margin-top: 3px; flex: none; }
+.lista-arquivos { max-height: 180px; overflow: auto; }
+.lista-arquivos li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Progresso só com contagens reais (páginas processadas / total conhecido), sem estimativas. */
+progress { display: block; width: 100%; max-width: 360px; height: 6px; accent-color: var(--cor-acento); }
+.progresso-atual p { margin-bottom: 4px; overflow-wrap: anywhere; }
+.rotulo-zoom { min-width: 48px; text-align: center; }
+.opcao-rotacao { display: inline-flex; align-items: center; gap: 4px; font-size: var(--escala-xs); white-space: nowrap; }
+.opcao-rotacao input { width: auto; }
+/* Camada de texto do PDF.js em páginas giradas (mesmas regras de pdf_viewer.css): mantém a seleção
+   de texto alinhada ao desenho quando a rotação de visualização (ou a /Rotate do PDF) é 90/180/270. */
+.textLayer[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
+.textLayer[data-main-rotation="180"] { transform: rotate(180deg) translate(-100%, -100%); }
+.textLayer[data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }

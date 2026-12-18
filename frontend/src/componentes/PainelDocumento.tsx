@@ -43,6 +43,8 @@ function paraForm(m: Metadados): Form {
   f.tipo_documento = m.tipo_documento ?? "";
   f.versao_documental = m.versao_documental ?? "";
   f.autores = (m.autores ?? []).join("\n");
+  f.organizadores = (m.organizadores ?? []).join("\n");
+  f.editores = (m.editores ?? []).join("\n");
   return f;
 }
 
@@ -134,7 +136,8 @@ function AbaMetadados({ documento, aoAtualizar, aoMudar }: { documento: Document
   const salvar = async () => {
     setSalvando(true);
     try {
-      const corpo: Record<string, unknown> = { ...form, autores: form.autores.split("\n") };
+      const linhas = (v: string) => v.split("\n").map((x) => x.trim()).filter(Boolean);
+      const corpo: Record<string, unknown> = { ...form, autores: linhas(form.autores), organizadores: linhas(form.organizadores), editores: linhas(form.editores) };
       const d = await api.put<Documento>(`/api/documentos/${documento.id}/metadados`, corpo);
       aoAtualizar(d);
       avisar(`Metadados salvos (versão ${d.metadados.versao}).`);
@@ -176,8 +179,19 @@ function AbaMetadados({ documento, aoAtualizar, aoMudar }: { documento: Document
         <div className="campo">
           <label htmlFor="meta-autores">Autores</label>
           <textarea id="meta-autores" rows={3} value={form.autores} onChange={(e) => definir("autores", e.target.value)} placeholder="Um por linha: SOBRENOME, Nome" />
-          <span className="ajuda">Um autor por linha, na forma SOBRENOME, Nome.</span>
+          <span className="ajuda">Um autor por linha, na forma SOBRENOME, Nome. Autor institucional: o nome completo da entidade, sem vírgula (ex.: Polícia Militar do Estado de São Paulo).</span>
         </div>
+        <div className="linha-campos">
+          <div className="campo">
+            <label htmlFor="meta-organizadores">Organizadores (org.)</label>
+            <textarea id="meta-organizadores" rows={2} value={form.organizadores} onChange={(e) => definir("organizadores", e.target.value)} placeholder="Um por linha" />
+          </div>
+          <div className="campo">
+            <label htmlFor="meta-editores">Editores (ed.)</label>
+            <textarea id="meta-editores" rows={2} value={form.editores} onChange={(e) => definir("editores", e.target.value)} placeholder="Um por linha" />
+          </div>
+        </div>
+        <span className="ajuda">Organizadores e editores ficam separados dos autores. Sem autores, a referência ABNT entra pelo responsável com “(org.)” ou “(ed.)”.</span>
         {CAMPOS.map(({ chave, rotulo, ajuda }) => (
           <div className="campo" key={chave}>
             <label htmlFor={`meta-${chave}`}>{rotulo}</label>
@@ -189,7 +203,7 @@ function AbaMetadados({ documento, aoAtualizar, aoMudar }: { documento: Document
             {ajuda && <span className="ajuda">{ajuda}</span>}
           </div>
         ))}
-        <div className="grupo-botoes" style={{ position: "sticky", bottom: 0, background: "var(--cor-superficie)", padding: "8px 0" }}>
+        <div className="grupo-botoes acoes-fixas">
           <button type="submit" className="botao primario" disabled={!alterado || salvando}>{salvando ? "Salvando…" : "Salvar metadados"}</button>
           <button type="button" className="botao" disabled={!alterado} onClick={() => setForm(paraForm(documento.metadados))}>Descartar alterações</button>
         </div>

@@ -1,7 +1,7 @@
 // Cliente da API local. Todas as chamadas vão para a mesma origem (127.0.0.1).
 
 export class ErroApi extends Error {
-  constructor(public status: number, mensagem: string) {
+  constructor(public status: number, mensagem: string, public dados: unknown = null) {
     super(mensagem);
   }
 }
@@ -26,7 +26,7 @@ async function requisitar<T>(metodo: string, caminho: string, corpo?: unknown): 
   const dados = tipo.includes("application/json") ? await resp.json() : null;
   if (!resp.ok) {
     const msg = (dados && (dados as { detalhe?: string }).detalhe) || `Erro ${resp.status}`;
-    throw new ErroApi(resp.status, msg);
+    throw new ErroApi(resp.status, msg, dados);
   }
   return dados as T;
 }

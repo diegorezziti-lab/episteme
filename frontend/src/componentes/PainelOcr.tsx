@@ -18,6 +18,7 @@ export function PainelOcr({ documento, aoMudar }: { documento: Documento; aoMuda
   const [dados, setDados] = useState<{ paginas: PaginaOcr[]; tarefas: TarefaOcr[] } | null>(null);
   const [modo, setModo] = useState("sem_texto");
   const [idioma, setIdioma] = useState("por+eng");
+  const [considerarRotacao, setConsiderarRotacao] = useState(true);
   const [intervalo, setIntervalo] = useState("");
   const [caminho, setCaminho] = useState("");
   const [texto, setTexto] = useState<{ numero: number; texto: string; aviso: string; confianca_media: number | null } | null>(null);
@@ -43,7 +44,7 @@ export function PainelOcr({ documento, aoMudar }: { documento: Documento; aoMuda
     });
     if (!ok) return;
     try {
-      await api.post(`/api/documentos/${documento.id}/ocr`, { modo, idioma, intervalo: modo === "selecionadas" ? intervalo : null });
+      await api.post(`/api/documentos/${documento.id}/ocr`, { modo, idioma, intervalo: modo === "selecionadas" ? intervalo : null, considerar_rotacao: considerarRotacao });
       avisar("OCR enfileirado.");
       void carregar();
     } catch (e) { avisarErro(e); }
@@ -95,6 +96,8 @@ export function PainelOcr({ documento, aoMudar }: { documento: Documento; aoMuda
                 <option value="por">Português</option>
                 <option value="eng">Inglês</option>
               </select>
+              <label className="grupo-radio"><input type="checkbox" checked={considerarRotacao} onChange={(e) => setConsiderarRotacao(e.target.checked)} />
+                Considerar a rotação de visualização definida no visualizador (páginas digitalizadas de lado)</label>
               <div className="acoes"><button className="botao" disabled={modo === "selecionadas" && !intervalo.trim()} onClick={() => void solicitar()}>Executar OCR</button></div>
               {modo === "todas" && <p className="subtitulo">Em páginas que já têm camada de texto, o OCR fica guardado à parte e não substitui o texto do PDF na busca.</p>}
             </div>

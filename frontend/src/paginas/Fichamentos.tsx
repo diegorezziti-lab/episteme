@@ -1,7 +1,7 @@
 // Fichamentos (FIC-001..006): lista com filtros e editor com campos da modalidade, itens tipados,
 // fonte rastreável por item, versões, reutilização com origem e exportação DOCX/Markdown.
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Copy, FileDown, History, NotebookPen, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, History, NotebookPen, Plus, Trash2, X } from "lucide-react";
 import { api, formatarData } from "../api";
 import { useEpisteme } from "../contexto";
 import { irPara } from "../rotas";
@@ -10,6 +10,7 @@ import {
   type Fichamento, type ModeloFichamento, type ResumoFichamento, type TrechoFichamento,
 } from "../tipos";
 import { FonteInfo } from "../componentes/FonteInfo";
+import { BotaoExportar } from "../componentes/Integridade";
 import { Modal } from "../componentes/FormularioProjeto";
 import { NovoFichamento } from "../componentes/NovoFichamento";
 import { SeletorDocumento, SeletorFonte } from "../componentes/SeletorFonte";
@@ -53,8 +54,8 @@ function ListaFichamentos() {
         </div>
         {escopo !== "todos" && escopo !== "central" && (
           <>
-            <a className="botao" href={`/api/projetos/${escopo}/fichamentos/exportar?formato=docx`}><FileDown aria-hidden size={14} /> Exportar projeto (DOCX)</a>
-            <a className="botao" href={`/api/projetos/${escopo}/fichamentos/exportar?formato=md`}>Markdown</a>
+            <BotaoExportar url={`/api/projetos/${escopo}/fichamentos/exportar?formato=docx`} rotulo="Exportar projeto (DOCX)" />
+            <BotaoExportar url={`/api/projetos/${escopo}/fichamentos/exportar?formato=md`} rotulo="Markdown" icone={false} />
           </>
         )}
         <button className="botao primario" onClick={() => setCriando(true)}><Plus aria-hidden size={14} /> Novo fichamento</button>
@@ -74,8 +75,8 @@ function ListaFichamentos() {
           <option value="">Todos os estados</option>
           {Object.entries(ROTULOS_ESTADO_REVISAO).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
         </select>
-        <input aria-label="Tema" placeholder="Tema" value={tema} onChange={(e) => setTema(e.target.value)} style={{ width: 140 }} />
-        <input aria-label="Autor" placeholder="Autor" value={autor} onChange={(e) => setAutor(e.target.value)} style={{ width: 140 }} />
+        <input aria-label="Tema" placeholder="Tema" value={tema} onChange={(e) => setTema(e.target.value)} style={{ flex: "0 1 160px" }} />
+        <input aria-label="Autor" placeholder="Autor" value={autor} onChange={(e) => setAutor(e.target.value)} style={{ flex: "0 1 160px" }} />
         <input aria-label="Filtrar fichamentos por texto" placeholder="Filtrar fichamentos por texto" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1, minWidth: 180 }} />
       </div>
 
@@ -122,8 +123,10 @@ function EditorFichamento({ id }: { id: string }) {
   const [novoTipo, setNovoTipo] = useState("citacao_direta");
   const [novoTexto, setNovoTexto] = useState("");
   const [tipoAutoral, setTipoAutoral] = useState("comentario_critico");
-  const [versoes, setVersoes] = useState<{ versao: number; motivo: string | null; criado_em: string }[] | null>(null);
+  const [versoes, setVersoes] = useState<VersaoFichamento[] | null>(null);
   const [reutilizando, setReutilizando] = useState(false);
+  const [redacaoFonte, setRedacaoFonte] = useState("");
+  const [novoTema, setNovoTema] = useState("");
 
   const aplicar = (n: Fichamento) => {
     setF(n); setCampos(n.campos ?? {}); setTitulo(n.titulo); setTemas(n.temas.join("; ")); setAlterado(false);
@@ -177,10 +180,10 @@ function EditorFichamento({ id }: { id: string }) {
         <select className="entrada" style={{ width: "auto" }} aria-label="Estado de revisão" value={f.estado_revisao} onChange={(e) => void salvar({ estado_revisao: e.target.value })}>
           {Object.entries(ROTULOS_ESTADO_REVISAO).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
         </select>
-        <a className="botao" href={`/api/fichamentos/${f.id}/exportar?formato=docx`}><FileDown aria-hidden size={14} /> DOCX</a>
-        <a className="botao" href={`/api/fichamentos/${f.id}/exportar?formato=md`}>Markdown</a>
+        <BotaoExportar url={`/api/fichamentos/${f.id}/exportar?formato=docx`} rotulo="DOCX" />
+        <BotaoExportar url={`/api/fichamentos/${f.id}/exportar?formato=md`} rotulo="Markdown" icone={false} />
         <button className="botao" onClick={() => setReutilizando(true)}><Copy aria-hidden size={14} /> Reutilizar</button>
-        <button className="botao" onClick={() => api.get<{ versoes: { versao: number; motivo: string | null; criado_em: string }[] }>(`/api/fichamentos/${f.id}/versoes`).then((r) => setVersoes(r.versoes)).catch(avisarErro)}>
+        <button className="botao" onClick={() => api.get<{ versoes: VersaoFichamento[] }>(`/api/fichamentos/${f.id}/versoes`).then((r) => setVersoes(r.versoes)).catch(avisarErro)}>
           <History aria-hidden size={14} /> Versões
         </button>
         <button className="botao-icone" title="Excluir fichamento" aria-label="Excluir fichamento" onClick={() => void excluir()}><Trash2 aria-hidden size={15} /></button>
@@ -204,8 +207,23 @@ function EditorFichamento({ id }: { id: string }) {
             {extras.map((k) => (
               <CampoTexto key={k} id={k} rotulo={`${k} (campo de outra modalidade)`} valor={campos[k] ?? ""} aoMudar={(v) => { setCampos({ ...campos, [k]: v }); setAlterado(true); }} />
             ))}
-            <label htmlFor="f-temas">Temas (separados por ponto e vírgula)</label>
-            <input id="f-temas" value={temas} onChange={(e) => { setTemas(e.target.value); setAlterado(true); }} />
+            <label htmlFor="f-temas">Temas</label>
+            <div className="linha-chips">
+              {temas.split(/[;\n]/).map((t) => t.trim()).filter(Boolean).map((t) => (
+                <span key={t} className="chip">{t} <button type="button" className="botao-icone" aria-label={`Remover tema ${t}`} onClick={() => {
+                  setTemas(temas.split(/[;\n]/).map((x) => x.trim()).filter((x) => x && x !== t).join("; ")); setAlterado(true);
+                }}><X aria-hidden size={11} /></button></span>
+              ))}
+            </div>
+            <input id="f-temas" value={novoTema} placeholder="Novo tema e Enter (ou vários separados por ;)" onChange={(e) => setNovoTema(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && novoTema.trim()) {
+                  e.preventDefault();
+                  const atuais = temas.split(/[;\n]/).map((x) => x.trim()).filter(Boolean);
+                  setTemas([...atuais, ...novoTema.split(";").map((x) => x.trim()).filter((x) => x && !atuais.includes(x))].join("; "));
+                  setNovoTema(""); setAlterado(true);
+                }
+              }} />
           </div>
           <div className="acoes">
             <button className="botao primario" disabled={!alterado} onClick={() => void salvar()}>Salvar</button>
@@ -225,38 +243,58 @@ function EditorFichamento({ id }: { id: string }) {
           </ol>
           <details className="secao-compacta">
             <summary>Adicionar trecho com fonte</summary>
-            <label className="campo-linha">Tipo
-              <select className="entrada" value={novoTipo} onChange={(e) => setNovoTipo(e.target.value)}>
+            <label className="campo">Tipo do item
+              <select value={novoTipo} onChange={(e) => setNovoTipo(e.target.value)}>
                 {Object.entries(ROTULOS_TRECHO).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
               </select>
             </label>
+            {novoTipo !== "citacao_direta" && (
+              <label className="campo">Sua redação ({ROTULOS_TRECHO[novoTipo]?.toLowerCase()})
+                <textarea className="texto-pesquisador" rows={4} value={redacaoFonte} onChange={(e) => setRedacaoFonte(e.target.value)} />
+              </label>
+            )}
             <SeletorFonte documentoInicial={f.documento_id} exigirTrecho={novoTipo === "citacao_direta"} rotulo="Adicionar"
               aoEnviar={async (fonte) => {
+                if (novoTipo !== "citacao_direta" && !redacaoFonte.trim()) { avisarErro(new Error("Escreva a sua redação antes de adicionar.")); return; }
                 try {
                   aplicar(await api.post<Fichamento>(`/api/fichamentos/${f.id}/trechos`, {
-                    tipo: novoTipo, texto: novoTipo === "citacao_direta" ? "" : fonte.trecho, fonte,
+                    tipo: novoTipo, texto: novoTipo === "citacao_direta" ? "" : redacaoFonte.trim(), fonte,
                   }));
+                  setRedacaoFonte("");
                 } catch (e) { avisarErro(e); }
               }} />
           </details>
           <details className="secao-compacta">
             <summary>Adicionar texto do pesquisador (sem fonte)</summary>
-            <select className="entrada" aria-label="Tipo do texto" value={tipoAutoral} onChange={(e) => setTipoAutoral(e.target.value)}>
-              {Object.entries(ROTULOS_TRECHO).filter(([v]) => v !== "citacao_direta").map(([v, r]) => <option key={v} value={v}>{r}</option>)}
-            </select>
-            <textarea rows={3} value={novoTexto} onChange={(e) => setNovoTexto(e.target.value)} aria-label="Texto do pesquisador" />
-            <button className="botao" disabled={!novoTexto.trim()} onClick={() => void adicionarAutoral()}>Adicionar</button>
+            <label className="campo">Tipo do texto
+              <select aria-label="Tipo do texto" value={tipoAutoral} onChange={(e) => setTipoAutoral(e.target.value)}>
+                {Object.entries(ROTULOS_TRECHO).filter(([v]) => v !== "citacao_direta").map(([v, r]) => <option key={v} value={v}>{r}</option>)}
+              </select>
+            </label>
+            <textarea className="texto-pesquisador" rows={4} value={novoTexto} onChange={(e) => setNovoTexto(e.target.value)} aria-label="Texto do pesquisador" />
+            <div className="grupo-botoes"><button className="botao" disabled={!novoTexto.trim()} onClick={() => void adicionarAutoral()}>Adicionar</button></div>
           </details>
         </section>
       </div>
 
       {versoes && (
-        <Modal titulo="Versões do fichamento" aoFechar={() => setVersoes(null)}>
-          <p className="subtitulo">Cada gravação guarda o estado anterior. Versão atual: {f.versao}.</p>
-          <ul className="lista-compacta">
-            {versoes.length === 0 && <li>Nenhuma versão anterior.</li>}
-            {versoes.map((v) => <li key={v.versao}>Versão {v.versao} · {formatarData(v.criado_em)}{v.motivo ? ` · ${v.motivo}` : ""}</li>)}
-          </ul>
+        <Modal titulo="Versões do fichamento" aoFechar={() => setVersoes(null)} largo>
+          <p className="subtitulo">Cada gravação guarda o estado anterior, que pode ser consultado aqui. Versão atual: {f.versao}.</p>
+          {versoes.length === 0 && <p>Nenhuma versão anterior.</p>}
+          {versoes.map((v) => (
+            <details key={v.versao} className="secao-compacta">
+              <summary>Versão {v.versao} · {formatarData(v.criado_em)}{v.motivo ? ` · ${v.motivo}` : ""}</summary>
+              <p><strong>{v.dados.titulo}</strong> · {ROTULOS_ESTADO_REVISAO[v.dados.estado_revisao] ?? v.dados.estado_revisao}{v.dados.temas?.length ? ` · temas: ${v.dados.temas.join(", ")}` : ""}</p>
+              {Object.entries(v.dados.campos ?? {}).map(([k, val]) => <p key={k} className="texto-pesquisador"><span className="rotulo-natureza">{k}</span><br />{val}</p>)}
+              <ol className="lista-compacta">
+                {(v.dados.trechos ?? []).map((t, i) => (
+                  <li key={i} className={t.tipo === "citacao_direta" ? "texto-documental" : "texto-pesquisador"}>
+                    <span className="rotulo-natureza">{ROTULOS_TRECHO[t.tipo] ?? t.tipo}</span><br />{t.tipo === "citacao_direta" ? t.fonte?.trecho ?? t.texto : t.texto}
+                  </li>
+                ))}
+              </ol>
+            </details>
+          ))}
         </Modal>
       )}
       {reutilizando && (
@@ -274,6 +312,12 @@ function EditorFichamento({ id }: { id: string }) {
       )}
     </>
   );
+}
+
+interface VersaoFichamento {
+  versao: number; motivo: string | null; criado_em: string;
+  dados: { titulo: string; estado_revisao: string; temas?: string[]; campos?: Record<string, string>;
+    trechos?: { tipo: string; texto: string; fonte: { trecho: string } | null }[] };
 }
 
 function CampoTexto({ id, rotulo, valor, aoMudar }: { id: string; rotulo: string; valor: string; aoMudar: (v: string) => void }) {
@@ -294,11 +338,11 @@ function ItemTrecho({ t, indice, primeiro, ultimo, aoMudar, aoExcluir, aoAtualiz
   const [texto, setTexto] = useState(textoAtual);
   return (
     <li className={`item-trecho${t.autoral ? " autoral" : " citacao"}`}>
+      <div className="rotulo-natureza">{t.autoral ? "Produção do pesquisador" : "Texto do documento (citação direta)"}</div>
       <div className="grupo-botoes pequeno">
-        <select className="entrada" aria-label="Tipo do item" value={t.tipo} onChange={(e) => aoMudar({ tipo: e.target.value })}>
+        <select aria-label="Tipo do item" value={t.tipo} onChange={(e) => aoMudar({ tipo: e.target.value })} style={{ flex: "0 1 280px" }}>
           {Object.entries(ROTULOS_TRECHO).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
         </select>
-        <span className="chip">{t.autoral ? "redação do pesquisador" : "texto do documento"}</span>
         <span style={{ flex: 1 }} />
         <button className="botao discreto" disabled={primeiro} onClick={() => aoMudar({ ordem: indice - 1 })} aria-label="Mover para cima">↑</button>
         <button className="botao discreto" disabled={ultimo} onClick={() => aoMudar({ ordem: indice + 1 })} aria-label="Mover para baixo">↓</button>
@@ -314,9 +358,12 @@ function ItemTrecho({ t, indice, primeiro, ultimo, aoMudar, aoExcluir, aoAtualiz
       ) : t.tipo === "citacao_direta" ? (
         <blockquote className="citacao-previa">{textoAtual}</blockquote>
       ) : (
-        <p className="texto-autoral">{t.texto}</p>
+        <p className="texto-autoral texto-pesquisador">{t.texto}</p>
       )}
-      {t.fonte && <FonteInfo f={t.fonte} aoMudar={() => aoAtualizarFonte()} />}
+      {t.fonte && t.tipo !== "citacao_direta" && t.fonte.trecho && (
+        <details className="secao-compacta"><summary>Trecho do documento que apoia este item</summary><blockquote className="citacao-previa">{t.fonte.trecho}</blockquote></details>
+      )}
+      {t.fonte && <FonteInfo f={t.fonte} integridade={t.integridade} tipo={t.tipo === "citacao_direta" ? "citacao_direta" : "indireta"} aoMudar={() => aoAtualizarFonte()} />}
       {t.chamada && (
         <div className="subtitulo">Chamada: {t.chamada.texto}{t.chamada.pendencias.length > 0 && <> · <span className="texto-atencao">pendente: {t.chamada.pendencias.join("; ")}</span></>}</div>
       )}

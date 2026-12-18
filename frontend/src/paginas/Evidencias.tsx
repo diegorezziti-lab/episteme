@@ -1,15 +1,16 @@
 // Evidências do projeto ativo (EVI-001..007): matrizes com rastreabilidade por célula, banco de
 // conceitos e banco de argumentos. Nada é consolidado ou pontuado automaticamente.
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, ArrowLeft, Copy, FileDown, History, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Copy, History, Maximize2, Minimize2, Pencil, Plus, Trash2 } from "lucide-react";
 import { api, formatarData } from "../api";
 import { useEpisteme } from "../contexto";
 import { irPara } from "../rotas";
 import {
-  ROTULOS_ESTADO_REVISAO, ROTULOS_NATUREZA,
-  type Argumento, type CelulaMatriz, type ColunaMatriz, type Conceito, type Matriz, type Projeto, type ResumoFichamento,
+  ROTULOS_ESTADO_REVISAO, ROTULOS_NATUREZA, ROTULOS_PREENCHIMENTO,
+  type Argumento, type CelulaMatriz, type ColunaMatriz, type Conceito, type Definicao, type Matriz, type Projeto, type ResumoFichamento,
 } from "../tipos";
 import { FonteInfo } from "../componentes/FonteInfo";
+import { AvisoIntegridade, BotaoExportar, SeloIntegridade } from "../componentes/Integridade";
 import { Modal } from "../componentes/FormularioProjeto";
 import { SeletorDocumento, SeletorFonte } from "../componentes/SeletorFonte";
 
@@ -64,6 +65,7 @@ function ListaMatrizes({ projeto }: { projeto: Projeto }) {
   const [criando, setCriando] = useState(false);
   const [titulo, setTitulo] = useState("");
   const [modelo, setModelo] = useState("caracterizacao_estudos");
+  const [descricao, setDescricao] = useState("");
   useEffect(() => {
     api.get<ResumoMatriz[]>(`/api/projetos/${projeto.id}/matrizes`).then(setLista).catch(avisarErro);
     api.get<{ modelos: ModeloMatriz[] }>("/api/matrizes/modelos").then((r) => setModelos(r.modelos)).catch(avisarErro);
@@ -88,18 +90,20 @@ function ListaMatrizes({ projeto }: { projeto: Projeto }) {
           <form className="grade-form" onSubmit={async (e) => {
             e.preventDefault();
             try {
-              const n = await api.post<Matriz>(`/api/projetos/${projeto.id}/matrizes`, { titulo: titulo.trim(), modelo });
+              const n = await api.post<Matriz>(`/api/projetos/${projeto.id}/matrizes`, { titulo: titulo.trim(), modelo, descricao: descricao.trim() || null });
               avisar("Matriz criada."); irPara(`/evidencias/matrizes/${n.id}`);
             } catch (err) { avisarErro(err); }
           }}>
             <label htmlFor="nm-titulo">Título</label>
             <input id="nm-titulo" required value={titulo} onChange={(e) => setTitulo(e.target.value)} />
             <label htmlFor="nm-modelo">Modelo</label>
-            <select id="nm-modelo" className="entrada" value={modelo} onChange={(e) => setModelo(e.target.value)}>
+            <select id="nm-modelo" value={modelo} onChange={(e) => setModelo(e.target.value)}>
               {modelos.map((x) => <option key={x.id} value={x.id}>{x.nome}{x.sistema ? "" : " (próprio)"}</option>)}
             </select>
-            {m && <p className="subtitulo">Colunas: {m.colunas.map((c) => c.nome).join(", ")}. Colunas podem ser alteradas depois.</p>}
-            <div className="acoes"><button className="botao primario" type="submit">Criar</button></div>
+            {m && <p className="subtitulo">Colunas: {m.colunas.map((c) => c.nome).join(", ")}. As colunas podem ser alteradas depois, para pesquisas qualitativas, empíricas, teóricas ou documentais.</p>}
+            <label htmlFor="nm-descricao">Descrição (opcional)</label>
+            <textarea id="nm-descricao" rows={3} value={descricao} onChange={(e) => setDescricao(e.target.value)} />
+            <div className="acoes"><button className="botao" type="button" onClick={() => setCriando(false)}>Cancelar</button><button className="botao primario" type="submit">Criar</button></div>
           </form>
         </Modal>
       )}
@@ -114,35 +118,63 @@ function EditorMatriz({ id, projeto }: { id: string; projeto: Projeto }) {
   const [addLinha, setAddLinha] = useState(false);
   const [editandoColunas, setEditandoColunas] = useState(false);
   const [reutilizando, setReutilizando] = useState(false);
+  const [expandida, setExpandida] = useState(false);
+  const [larguras, setLarguras] = useState<Record<string, number>>({});
   const [versoes, setVersoes] = useState<{ versao: number; motivo: string | null; criado_em: string }[] | null>(null);
   const carregar = useCallback(() => api.get<Matriz>(`/api/matrizes/${id}`).then(setM).catch(avisarErro), [id, avisarErro]);
   useEffect(() => { void carregar(); }, [carregar]);
   if (!m) return <p className="subtitulo">Carregando…</p>;
 
-  const salvarCelula = async (lid: string, col: ColunaMatriz, dados: { valor?: unknown; natureza?: string; observacao?: string }, atual?: CelulaMatriz) => {
+  const salvarCelula = async (lid: string, col: ColunaMatriz, dados: { valor?: unknown; natureza?: string; observacao?: string; estado_preenchimento?: string }, atual?: CelulaMatriz) => {
     try {
       setM(await api.put<Matriz>(`/api/matrizes/linhas/${lid}/celulas/${col.id}`, { valor: dados.valor !== undefined ? dados.valor : atual?.valor ?? null,
-        natureza: dados.natureza, observacao: dados.observacao }));
+        natureza: dados.natureza, observacao: dados.observacao, estado_preenchimento: dados.estado_preenchimento }));
     } catch (e) { avisarErro(e); }
   };
   const excluirLinha = async (lid: string) => {
     if (!(await confirmar({ titulo: "Excluir linha", mensagem: "A linha, suas células e vínculos de fonte serão excluídos. Documentos e fichamentos não são alterados.", rotuloConfirmar: "Excluir", perigo: true }))) return;
     try { setM(await api.del<Matriz>(`/api/matrizes/linhas/${lid}`)); } catch (e) { avisarErro(e); }
   };
+  const largura = (c: ColunaMatriz) => larguras[c.id] ?? c.largura ?? (c.tipo === "trecho" || c.tipo === "texto" ? 240 : 170);
+  const iniciarAjuste = (e: React.PointerEvent, c: ColunaMatriz) => {
+    e.preventDefault(); e.stopPropagation();
+    const x0 = e.clientX, w0 = largura(c);
+    let atual = w0;
+    const mover = (ev: PointerEvent) => { atual = Math.max(80, Math.min(1200, Math.round(w0 + ev.clientX - x0))); setLarguras((l) => ({ ...l, [c.id]: atual })); };
+    const soltar = async () => {
+      window.removeEventListener("pointermove", mover); window.removeEventListener("pointerup", soltar);
+      if (atual === w0) return;
+      try {
+        const n = await api.put<Matriz>(`/api/matrizes/${m.id}`, { colunas: m.colunas.map((x) => (x.id === c.id ? { ...x, largura: atual } : x)), motivo: "largura de coluna" });
+        setM(n); setLarguras((l) => { const r = { ...l }; delete r[c.id]; return r; });
+      } catch (err) { avisarErro(err); }
+    };
+    window.addEventListener("pointermove", mover); window.addEventListener("pointerup", soltar);
+  };
   const sel = celulaAberta && m.linhas.find((l) => l.id === celulaAberta.linha);
   const colSel = celulaAberta && m.colunas.find((c) => c.id === celulaAberta.coluna);
+  const exibir = (c: ColunaMatriz, cel?: CelulaMatriz) => {
+    if (!cel) return "";
+    if (cel.estado_preenchimento === "nao_informado") return <span className="estado-celula">não informado pela fonte</span>;
+    if (cel.estado_preenchimento === "nao_aplicavel") return <span className="estado-celula">não se aplica</span>;
+    return cel.exibicao ?? (c.tipo === "estado_revisao" ? ROTULOS_ESTADO_REVISAO[String(cel.valor)] : cel.valor) ?? "";
+  };
 
   return (
     <>
       <div className="grupo-botoes" style={{ marginBottom: 4 }}>
         <a className="botao discreto" href="#/evidencias/matrizes"><ArrowLeft aria-hidden size={14} /> Matrizes</a>
-        <h2 style={{ margin: 0 }}>{m.titulo}</h2><span className="subtitulo">versão {m.versao} · {m.linhas.length} linha(s)</span>
+        <h2 style={{ margin: 0, flex: "1 1 300px" }}>{m.titulo}</h2><span className="subtitulo">versão {m.versao} · {m.linhas.length} linha(s)</span>
       </div>
+      {m.descricao && <p className="subtitulo">{m.descricao}</p>}
       <div className="grupo-botoes" style={{ marginBottom: 8 }}>
         <button className="botao primario" onClick={() => setAddLinha(true)}><Plus aria-hidden size={14} /> Linha</button>
         <button className="botao" onClick={() => setEditandoColunas(true)}>Colunas</button>
-        <a className="botao" href={`/api/matrizes/${m.id}/exportar?formato=xlsx`}><FileDown aria-hidden size={14} /> XLSX</a>
-        <a className="botao" href={`/api/matrizes/${m.id}/exportar?formato=md`}>Markdown</a>
+        <button className="botao" onClick={() => setExpandida(!expandida)} aria-pressed={expandida}>
+          {expandida ? <><Minimize2 aria-hidden size={14} /> Recolher células</> : <><Maximize2 aria-hidden size={14} /> Expandir células</>}
+        </button>
+        <BotaoExportar url={`/api/matrizes/${m.id}/exportar?formato=xlsx`} rotulo="XLSX" />
+        <BotaoExportar url={`/api/matrizes/${m.id}/exportar?formato=md`} rotulo="Markdown" icone={false} />
         <button className="botao" onClick={() => setReutilizando(true)}><Copy aria-hidden size={14} /> Reutilizar</button>
         <button className="botao" onClick={() => api.get<{ versoes: { versao: number; motivo: string | null; criado_em: string }[] }>(`/api/matrizes/${m.id}/versoes`).then((r) => setVersoes(r.versoes)).catch(avisarErro)}><History aria-hidden size={14} /> Versões</button>
         <button className="botao-icone" aria-label="Excluir matriz" title="Excluir matriz" onClick={async () => {
@@ -150,10 +182,15 @@ function EditorMatriz({ id, projeto }: { id: string; projeto: Projeto }) {
           try { await api.del(`/api/matrizes/${m.id}`); avisar("Matriz excluída."); irPara("/evidencias/matrizes"); } catch (e) { avisarErro(e); }
         }}><Trash2 aria-hidden size={15} /></button>
       </div>
-      <p className="subtitulo"><AlertTriangle aria-hidden size={12} /> Células marcadas “sem fonte” têm conteúdo sem suporte documental registrado. Clique numa célula para editar, classificar e vincular fontes.</p>
+      <p className="subtitulo"><AlertTriangle aria-hidden size={12} /> Células marcadas “sem fonte” têm conteúdo sem suporte documental registrado. Clique numa célula para editar; arraste a borda do cabeçalho para ajustar a largura.</p>
       <div className="grade-matriz-rolagem">
-        <table className="grade-matriz">
-          <thead><tr><th className="col-acoes" />{m.colunas.map((c) => <th key={c.id} title={`Tipo: ${c.tipo}`}>{c.nome}</th>)}</tr></thead>
+        <table className="grade-matriz" style={{ tableLayout: "fixed", width: 44 + m.colunas.reduce((t, c) => t + largura(c), 0) }}>
+          <colgroup><col style={{ width: 44 }} />{m.colunas.map((c) => <col key={c.id} style={{ width: largura(c) }} />)}</colgroup>
+          <thead><tr><th className="col-acoes" />{m.colunas.map((c, i) => (
+            <th key={c.id} title={`Tipo: ${c.tipo}`} className={i === 0 ? "fixa" : undefined}>
+              {c.nome}
+              <span className="alca-coluna" role="separator" aria-orientation="vertical" aria-label={`Ajustar largura de ${c.nome}`} onPointerDown={(e) => iniciarAjuste(e, c)} />
+            </th>))}</tr></thead>
           <tbody>
             {m.linhas.map((l) => (
               <tr key={l.id}>
@@ -161,18 +198,21 @@ function EditorMatriz({ id, projeto }: { id: string; projeto: Projeto }) {
                   <button className="botao-icone" aria-label="Excluir linha" title="Excluir linha" onClick={() => void excluirLinha(l.id)}><Trash2 aria-hidden size={13} /></button>
                   {l.fichamento_id && <a href={`#/fichamentos/${l.fichamento_id}`} title="Linha criada a partir de um fichamento">fich.</a>}
                 </td>
-                {m.colunas.map((c) => {
+                {m.colunas.map((c, i) => {
                   const cel = l.celulas[c.id];
                   const aberta = celulaAberta?.linha === l.id && celulaAberta.coluna === c.id;
+                  const bloqueada = cel?.fontes.some((f) => f.integridade?.estado === "bloqueada");
                   return (
-                    <td key={c.id} className={`celula${aberta ? " aberta" : ""}${cel?.sem_suporte_documental ? " sem-suporte" : ""}`}
+                    <td key={c.id} className={`celula${i === 0 ? " fixa" : ""}${aberta ? " aberta" : ""}${cel?.sem_suporte_documental ? " sem-suporte" : ""}`}
                       onClick={() => setCelulaAberta({ linha: l.id, coluna: c.id })} tabIndex={0}
                       onKeyDown={(e) => { if (e.key === "Enter") setCelulaAberta({ linha: l.id, coluna: c.id }); }}>
-                      <div className="valor-celula">{cel ? (cel.exibicao ?? (c.tipo === "estado_revisao" ? ROTULOS_ESTADO_REVISAO[String(cel.valor)] : cel.valor) ?? "") : ""}</div>
-                      {cel && (cel.fontes.length > 0 || cel.sem_suporte_documental || cel.natureza === "autoral") && (
+                      <div className={`valor-celula${expandida ? " expandida" : ""}`}>{exibir(c, cel)}</div>
+                      {cel && (cel.fontes.length > 0 || cel.sem_suporte_documental || cel.natureza === "autoral" || cel.natureza === "metadado") && (
                         <div className="marcas-celula">
                           {cel.fontes.length > 0 && <span className="chip">{cel.fontes.length} fonte{cel.fontes.length > 1 ? "s" : ""}</span>}
                           {cel.natureza === "autoral" && <span className="chip">autoral</span>}
+                          {cel.natureza === "metadado" && <span className="chip">metadados</span>}
+                          {bloqueada && <span className="chip perigo">citação não verificada</span>}
                           {cel.sem_suporte_documental && <span className="chip atencao">sem fonte</span>}
                         </div>
                       )}
@@ -189,7 +229,7 @@ function EditorMatriz({ id, projeto }: { id: string; projeto: Projeto }) {
       {sel && colSel && (
         <EditorCelula key={`${sel.id}-${colSel.id}`} linhaId={sel.id} coluna={colSel} celula={sel.celulas[colSel.id]} documentoLinha={sel.documento_id}
           aoSalvar={(d) => void salvarCelula(sel.id, colSel, d, sel.celulas[colSel.id])}
-          aoMudarMatriz={setM} aoFechar={() => setCelulaAberta(null)} />
+          aoMudarMatriz={setM} aoRecarregar={() => void carregar()} aoFechar={() => setCelulaAberta(null)} />
       )}
       {addLinha && <AdicionarLinha matriz={m} projeto={projeto} aoFechar={() => setAddLinha(false)} aoAdicionar={(n) => { setM(n); setAddLinha(false); }} />}
       {editandoColunas && <EditarColunas matriz={m} aoFechar={() => setEditandoColunas(false)} aoSalvar={(n) => { setM(n); setEditandoColunas(false); }} />}
@@ -207,7 +247,7 @@ function EditorMatriz({ id, projeto }: { id: string; projeto: Projeto }) {
           <p className="subtitulo">Cria uma cópia independente, com origem registrada e fontes copiadas.</p>
           <ul className="lista-selecao">
             {projetos.filter((p) => p.id !== m.projeto_id).map((p) => (
-              <li key={p.id}><button className="botao discreto" onClick={async () => {
+              <li key={p.id}><button className="botao discreto" title={p.titulo} onClick={async () => {
                 try { await api.post(`/api/matrizes/${m.id}/reutilizar`, { projeto_id: p.id }); setReutilizando(false); avisar(`Cópia criada no projeto ${p.nome_curto ?? p.titulo}.`); }
                 catch (e) { avisarErro(e); }
               }}>{p.nome_curto ?? p.titulo}</button></li>
@@ -219,35 +259,51 @@ function EditorMatriz({ id, projeto }: { id: string; projeto: Projeto }) {
   );
 }
 
-function EditorCelula({ linhaId, coluna, celula, documentoLinha, aoSalvar, aoMudarMatriz, aoFechar }: {
+type VersaoCelula = { versao: number; dados: { valor: unknown; natureza?: string; observacao?: string | null; estado_preenchimento?: string }; criado_em: string };
+
+function EditorCelula({ linhaId, coluna, celula, documentoLinha, aoSalvar, aoMudarMatriz, aoRecarregar, aoFechar }: {
   linhaId: string; coluna: ColunaMatriz; celula?: CelulaMatriz; documentoLinha: string | null;
-  aoSalvar: (d: { valor?: unknown; natureza?: string; observacao?: string }) => void; aoMudarMatriz: (m: Matriz) => void; aoFechar: () => void;
+  aoSalvar: (d: { valor?: unknown; natureza?: string; observacao?: string; estado_preenchimento?: string }) => void;
+  aoMudarMatriz: (m: Matriz) => void; aoRecarregar: () => void; aoFechar: () => void;
 }) {
   const { avisarErro } = useEpisteme();
   const [valor, setValor] = useState(celula?.valor == null ? "" : String(celula.valor));
   const [obs, setObs] = useState(celula?.observacao ?? "");
-  const [versoes, setVersoes] = useState<{ versao: number; dados: { valor: unknown }; criado_em: string }[] | null>(null);
+  const [versoes, setVersoes] = useState<VersaoCelula[] | null>(null);
+  const estado = celula?.estado_preenchimento ?? (celula?.valor != null && celula.valor !== "" ? "preenchida" : "vazia");
+  useEffect(() => {
+    const t = (e: KeyboardEvent) => e.key === "Escape" && aoFechar();
+    window.addEventListener("keydown", t);
+    return () => window.removeEventListener("keydown", t);
+  }, [aoFechar]);
   const campoValor = () => {
     switch (coluna.tipo) {
       case "selecao":
-        return <select className="entrada" value={valor} onChange={(e) => setValor(e.target.value)}><option value="">(vazio)</option>{(coluna.opcoes ?? []).map((o) => <option key={o}>{o}</option>)}</select>;
+        return <select id="cel-valor" value={valor} onChange={(e) => setValor(e.target.value)}><option value="">(vazio)</option>{(coluna.opcoes ?? []).map((o) => <option key={o}>{o}</option>)}</select>;
       case "estado_revisao":
-        return <select className="entrada" value={valor} onChange={(e) => setValor(e.target.value)}><option value="">(vazio)</option>{Object.entries(ROTULOS_ESTADO_REVISAO).map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select>;
+        return <select id="cel-valor" value={valor} onChange={(e) => setValor(e.target.value)}><option value="">(vazio)</option>{Object.entries(ROTULOS_ESTADO_REVISAO).map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select>;
       case "documento":
-        return <SeletorDocumento valor={valor} aoMudar={setValor} />;
+        return <SeletorDocumento id="cel-valor" valor={valor} aoMudar={setValor} />;
       case "numero":
-        return <input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} />;
+        return <input id="cel-valor" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} />;
       case "data":
-        return <input value={valor} onChange={(e) => setValor(e.target.value)} placeholder="ex.: 2024 ou 2024-03-15" />;
+        return <input id="cel-valor" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="ex.: 2024 ou 2024-03-15" />;
       default:
-        return <textarea rows={4} value={valor} onChange={(e) => setValor(e.target.value)} />;
+        return <textarea id="cel-valor" className="amplo" rows={8} value={valor} onChange={(e) => setValor(e.target.value)} />;
     }
   };
   return (
-    <aside className="cartao editor-celula" aria-label={`Célula ${coluna.nome}`}>
-      <div className="grupo-botoes"><strong style={{ flex: 1 }}>{coluna.nome}</strong><button className="botao discreto" onClick={aoFechar}>Fechar</button></div>
+    <aside className="cartao editor-celula painel-lateral" aria-label={`Célula ${coluna.nome}`}>
+      <div className="grupo-botoes"><strong style={{ flex: 1 }} className="titulo-quebra">{coluna.nome}</strong><button className="botao discreto" onClick={aoFechar}>Fechar</button></div>
       <div className="grade-form">
-        <label>Valor</label>{campoValor()}
+        <label htmlFor="cel-valor">Valor</label>{campoValor()}
+        <label>Situação do preenchimento</label>
+        <div className="grupo-radio">
+          {(["preenchida", "nao_informado", "nao_aplicavel"] as const).map((v) => (
+            <label key={v}><input type="radio" name="preenchimento" checked={estado === v || (v === "preenchida" && estado === "vazia")}
+              onChange={() => v === "preenchida" ? undefined : aoSalvar({ valor: null, estado_preenchimento: v })} /> {v === "preenchida" ? "Com valor (ou vazia)" : ROTULOS_PREENCHIMENTO[v]}</label>
+          ))}
+        </div>
         <label>Natureza do conteúdo</label>
         <div className="grupo-radio">
           {Object.entries(ROTULOS_NATUREZA).map(([v, r]) => (
@@ -255,21 +311,23 @@ function EditorCelula({ linhaId, coluna, celula, documentoLinha, aoSalvar, aoMud
               onChange={() => aoSalvar({ valor: valor === "" ? null : valor, natureza: v })} /> {r}</label>
           ))}
         </div>
-        <label>Observação</label>
-        <textarea rows={2} value={obs} onChange={(e) => setObs(e.target.value)} />
+        <label htmlFor="cel-obs">Observação do pesquisador</label>
+        <textarea id="cel-obs" rows={3} value={obs} onChange={(e) => setObs(e.target.value)} />
       </div>
       <div className="acoes">
         <button className="botao primario" onClick={() => aoSalvar({ valor: valor === "" ? null : valor, observacao: obs })}>Salvar célula</button>
-        {celula && <button className="botao discreto" onClick={() => api.get<{ versoes: { versao: number; dados: { valor: unknown }; criado_em: string }[] }>(`/api/matrizes/celulas/${celula.id}/versoes`).then((r) => setVersoes(r.versoes)).catch(avisarErro)}>Versões da célula</button>}
+        {celula && <button className="botao discreto" onClick={() => api.get<{ versoes: VersaoCelula[] }>(`/api/matrizes/celulas/${celula.id}/versoes`).then((r) => setVersoes(r.versoes)).catch(avisarErro)}><History aria-hidden size={13} /> Versões da célula</button>}
       </div>
-      {versoes && <ul className="lista-compacta">{versoes.length === 0 ? <li>Nenhuma versão anterior.</li> : versoes.map((v) => <li key={v.versao}>v{v.versao} · {formatarData(v.criado_em)} · {String(v.dados?.valor ?? "(vazio)")}</li>)}</ul>}
+      {versoes && <ul className="lista-compacta">{versoes.length === 0 ? <li>Nenhuma versão anterior.</li> : versoes.map((v) => (
+        <li key={v.versao}>v{v.versao} · {formatarData(v.criado_em)} · {v.dados?.estado_preenchimento && v.dados.estado_preenchimento !== "preenchida" && v.dados.estado_preenchimento !== "vazia"
+          ? ROTULOS_PREENCHIMENTO[v.dados.estado_preenchimento] : String(v.dados?.valor ?? "(vazio)")}</li>))}</ul>}
       {celula?.sem_suporte_documental && <div className="aviso atencao">Conteúdo sem fonte documental registrada. Vincule uma fonte ou classifique como autoral.</div>}
       <h3>Fontes ({celula?.fontes.length ?? 0})</h3>
       {(celula?.fontes ?? []).map((f) => (
         <div key={f.id} className="fonte-celula">
           {f.trecho && <blockquote className="citacao-previa">{f.trecho}</blockquote>}
           {f.nota && <p className="subtitulo">{f.nota}</p>}
-          <FonteInfo f={f} compacta />
+          <FonteInfo f={f} integridade={f.integridade} tipo={f.trecho ? "citacao_direta" : "indireta"} aoMudar={aoRecarregar} />
           <button className="botao discreto" onClick={async () => {
             try { aoMudarMatriz(await api.del<Matriz>(`/api/matrizes/celulas/${celula!.id}/fontes/${f.id}`)); } catch (e) { avisarErro(e); }
           }}>Desvincular fonte</button>
@@ -285,29 +343,89 @@ function EditorCelula({ linhaId, coluna, celula, documentoLinha, aoSalvar, aoMud
   );
 }
 
+interface PreviaMapeamento {
+  fichamento: { id: string; titulo: string; modalidade: string };
+  conteudos: { chave: string; rotulo: string; valor: unknown; natureza: string; exibicao?: string; tipo_item?: string }[];
+  colunas: (ColunaMatriz & { sugestao: { origem: string; motivo: string } | null })[];
+  aviso: string;
+}
+
 function AdicionarLinha({ matriz, projeto, aoFechar, aoAdicionar }: { matriz: Matriz; projeto: Projeto; aoFechar: () => void; aoAdicionar: (m: Matriz) => void }) {
   const { avisarErro } = useEpisteme();
   const [doc, setDoc] = useState("");
   const [fichs, setFichs] = useState<ResumoFichamento[]>([]);
+  const [previa, setPrevia] = useState<PreviaMapeamento | null>(null);
+  const [mapa, setMapa] = useState<Record<string, string>>({});
   useEffect(() => {
     Promise.all([api.get<ResumoFichamento[]>(`/api/fichamentos?projeto_id=${projeto.id}`), api.get<ResumoFichamento[]>("/api/fichamentos?central=true")])
       .then(([a, b]) => setFichs([...a, ...b])).catch(avisarErro);
   }, [projeto.id, avisarErro]);
+  const abrirPrevia = async (fid: string) => {
+    try {
+      const p = await api.get<PreviaMapeamento>(`/api/matrizes/${matriz.id}/de-fichamento/previa?fichamento_id=${fid}`);
+      setPrevia(p);
+      setMapa(Object.fromEntries(p.colunas.map((c) => [c.id, c.sugestao?.origem ?? ""])));
+    } catch (e) { avisarErro(e); }
+  };
+  const resumo = (v: unknown, n = 140) => { const t = String(v ?? ""); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
+  if (previa) {
+    return (
+      <Modal titulo={`Prévia: “${previa.fichamento.titulo}” → linha da matriz`} aoFechar={aoFechar} largo>
+        <div className="aviso informacao">{previa.aviso} Discussão teórica não é tratada como resultado empírico sem a sua escolha.</div>
+        <table className="tabela mapeamento">
+          <thead><tr><th>Coluna</th><th>Conteúdo</th><th>Prévia</th></tr></thead>
+          <tbody>
+            {previa.colunas.map((c) => {
+              const escolha = mapa[c.id] ?? "";
+              const ct = previa.conteudos.find((x) => x.chave === escolha);
+              const opcoes = previa.conteudos.filter((x) => (c.tipo === "documento" ? x.chave === "metadado:documento" : x.chave !== "metadado:documento"));
+              return (
+                <tr key={c.id}>
+                  <td><strong className="titulo-quebra">{c.nome}</strong>{c.sugestao && <div className="subtitulo">sugerido: {c.sugestao.motivo}</div>}</td>
+                  <td>
+                    <select aria-label={`Conteúdo para ${c.nome}`} value={escolha} onChange={(e) => setMapa({ ...mapa, [c.id]: e.target.value })}>
+                      <option value="">Deixar vazia</option>
+                      <option value="estado:nao_informado">Não informado pela fonte</option>
+                      <option value="estado:nao_aplicavel">Não se aplica</option>
+                      {opcoes.map((x) => <option key={x.chave} value={x.chave}>{x.rotulo}{x.chave.startsWith("item:") ? ` — ${resumo(x.valor, 50)}` : ""}</option>)}
+                    </select>
+                  </td>
+                  <td>{ct ? <><span className={`chip${ct.natureza === "documental" ? " acento" : ""}`}>{ROTULOS_NATUREZA[ct.natureza] ?? ct.natureza}</span> <span className="titulo-quebra">{resumo(ct.exibicao ?? ct.valor)}</span></>
+                    : escolha.startsWith("estado:") ? <span className="estado-celula">{ROTULOS_PREENCHIMENTO[escolha.slice(7)]}</span> : <span className="subtitulo">vazia</span>}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <div className="acoes">
+          <button className="botao" type="button" onClick={() => setPrevia(null)}>Voltar</button>
+          <button className="botao primario" type="button" onClick={async () => {
+            const mapeamento = Object.fromEntries(Object.entries(mapa).filter(([, v]) => v).map(([k, v]) =>
+              [k, v.startsWith("estado:") ? { origem: null, estado: v.slice(7) } : { origem: v }]));
+            try { aoAdicionar(await api.post<Matriz>(`/api/matrizes/${matriz.id}/de-fichamento`, { fichamento_id: previa.fichamento.id, mapeamento })); }
+            catch (e) { avisarErro(e); }
+          }}>Criar linha</button>
+        </div>
+      </Modal>
+    );
+  }
   return (
-    <Modal titulo="Adicionar linha" aoFechar={aoFechar}>
+    <Modal titulo="Adicionar linha" aoFechar={aoFechar} largo>
       <h3>A partir de um documento</h3>
-      <div className="grupo-botoes">
-        <SeletorDocumento valor={doc} aoMudar={setDoc} rotuloVazio="(linha vazia)" />
+      <div className="linha-campos">
+        <label className="campo">Documento<SeletorDocumento valor={doc} aoMudar={setDoc} rotuloVazio="(linha vazia)" /></label>
+      </div>
+      <div className="grupo-botoes" style={{ marginTop: 8 }}>
         <button className="botao primario" onClick={async () => { try { aoAdicionar(await api.post<Matriz>(`/api/matrizes/${matriz.id}/linhas`, { documento_id: doc || null })); } catch (e) { avisarErro(e); } }}>Adicionar</button>
       </div>
       <h3>A partir de um fichamento</h3>
-      <p className="subtitulo">Os campos do fichamento preenchem as colunas correspondentes, com as fontes copiadas. Nada é redigitado.</p>
+      <p className="subtitulo">Você verá uma prévia e escolherá o conteúdo de cada coluna. Autor e ano vêm dos metadados aprovados; as fontes são copiadas; nada é redigitado.</p>
       <ul className="lista-selecao">
         {fichs.length === 0 && <li className="subtitulo">Nenhum fichamento deste projeto ou da biblioteca central.</li>}
         {fichs.map((f) => (
-          <li key={f.id}><button className="botao discreto" onClick={async () => {
-            try { aoAdicionar(await api.post<Matriz>(`/api/matrizes/${matriz.id}/de-fichamento`, { fichamento_id: f.id })); } catch (e) { avisarErro(e); }
-          }}>{f.titulo}{f.projeto_id ? "" : " (biblioteca central)"}</button></li>
+          <li key={f.id}><button className="botao discreto" onClick={() => void abrirPrevia(f.id)}>
+            <span className="titulo-quebra">{f.titulo}</span><span className="subtitulo">{f.projeto_id ? "" : "biblioteca central"}</span>
+          </button></li>
         ))}
       </ul>
     </Modal>
@@ -347,14 +465,44 @@ function EditarColunas({ matriz, aoFechar, aoSalvar }: { matriz: Matriz; aoFecha
 }
 
 // ---------------- conceitos ----------------
-const ROTULOS_NAT_DEF: Record<string, string> = { citacao_direta: "Citação direta", parafrase: "Paráfrase", autoral: "Formulação do pesquisador" };
+// 006-A §9: conceitos, definições e relações são editáveis com histórico; corrigir a natureza de
+// uma definição (ex.: citação direta digitada errado) não exige excluí-la.
+const ROTULOS_NAT_DEF: Record<string, string> = {
+  citacao_direta: "Citação direta", parafrase: "Paráfrase", sintese: "Síntese", autoral: "Formulação do pesquisador",
+};
 const ROTULOS_REL: Record<string, string> = { convergencia: "Convergência", divergencia: "Divergência", complementaridade: "Complementaridade" };
+
+interface VersaoRegistro { versao: number; motivo: string | null; criado_em: string; dados: Record<string, unknown> }
+
+function ModalVersoes({ titulo, url, atual, render, aoFechar }: {
+  titulo: string; url: string; atual: number; render: (d: Record<string, unknown>) => React.ReactNode; aoFechar: () => void;
+}) {
+  const { avisarErro } = useEpisteme();
+  const [versoes, setVersoes] = useState<VersaoRegistro[] | null>(null);
+  useEffect(() => { api.get<{ versoes: VersaoRegistro[] }>(url).then((r) => setVersoes(r.versoes)).catch(avisarErro); }, [url, avisarErro]);
+  return (
+    <Modal titulo={titulo} aoFechar={aoFechar} largo>
+      <p className="subtitulo">Cada alteração guarda o estado anterior. Versão atual: {atual}.</p>
+      {versoes === null && <p>Carregando…</p>}
+      {versoes?.length === 0 && <p>Nenhuma versão anterior.</p>}
+      {versoes?.map((v) => (
+        <details key={v.versao} className="secao-compacta">
+          <summary>Versão {v.versao} · {formatarData(v.criado_em)}{v.motivo ? ` · ${v.motivo}` : ""}</summary>
+          {render(v.dados)}
+        </details>
+      ))}
+    </Modal>
+  );
+}
 
 function BancoConceitos({ projeto }: { projeto: Projeto }) {
   const { avisarErro, confirmar, projetos, avisar } = useEpisteme();
   const [lista, setLista] = useState<{ id: string; nome: string; num_definicoes: number; origem_conceito_id: string | null }[] | null>(null);
   const [atual, setAtual] = useState<Conceito | null>(null);
   const [nome, setNome] = useState("");
+  const [editandoNome, setEditandoNome] = useState<string | null>(null);
+  const [editandoDef, setEditandoDef] = useState<Definicao | null>(null);
+  const [verVersoes, setVerVersoes] = useState(false);
   const carregar = useCallback(() => api.get<typeof lista>(`/api/projetos/${projeto.id}/conceitos`).then(setLista).catch(avisarErro), [projeto.id, avisarErro]);
   useEffect(() => { void carregar(); }, [carregar]);
   const abrir = (cid: string) => api.get<Conceito>(`/api/conceitos/${cid}`).then(setAtual).catch(avisarErro);
@@ -369,13 +517,15 @@ function BancoConceitos({ projeto }: { projeto: Projeto }) {
           <input placeholder="Novo conceito" value={nome} onChange={(e) => setNome(e.target.value)} aria-label="Nome do novo conceito" />
           <button className="botao primario" type="submit">Criar</button>
         </form>
-        <div className="grupo-botoes pequeno" style={{ marginTop: 8 }}>
-          <a className="botao discreto" href={`/api/projetos/${projeto.id}/conceitos/exportar?formato=docx`}><FileDown aria-hidden size={13} /> DOCX</a>
-          <a className="botao discreto" href={`/api/projetos/${projeto.id}/conceitos/exportar?formato=md`}>Markdown</a>
+        <div className="grupo-botoes pequeno margem-topo">
+          <BotaoExportar url={`/api/projetos/${projeto.id}/conceitos/exportar?formato=docx`} rotulo="DOCX" discreto />
+          <BotaoExportar url={`/api/projetos/${projeto.id}/conceitos/exportar?formato=md`} rotulo="Markdown" icone={false} discreto />
         </div>
         <ul className="lista-selecao">
           {lista?.map((c) => (
-            <li key={c.id}><button className={`botao discreto${atual?.id === c.id ? " ativo" : ""}`} onClick={() => void abrir(c.id)}>{c.nome} <span className="contagem">{c.num_definicoes}</span></button></li>
+            <li key={c.id}><button className={`botao discreto${atual?.id === c.id ? " ativo" : ""}`} onClick={() => void abrir(c.id)}>
+              <span className="texto-truncado">{c.nome}</span> <span className="contagem">{c.num_definicoes}</span>
+            </button></li>
           ))}
           {lista?.length === 0 && <li className="subtitulo">Nenhum conceito.</li>}
         </ul>
@@ -384,8 +534,21 @@ function BancoConceitos({ projeto }: { projeto: Projeto }) {
         {!atual ? <p className="subtitulo">Escolha um conceito. Definições de autores diferentes ficam lado a lado; o sistema não as consolida.</p> : (
           <>
             <div className="grupo-botoes">
-              <h2 style={{ flex: 1 }}>{atual.nome} <span className="subtitulo">versão {atual.versao}</span></h2>
-              <select className="entrada" aria-label="Reutilizar em outro projeto" value="" onChange={async (e) => {
+              {editandoNome === null ? (
+                <h2 className="cresce">{atual.nome} <span className="subtitulo">versão {atual.versao}</span></h2>
+              ) : (
+                <form className="grupo-botoes cresce" onSubmit={async (e) => {
+                  e.preventDefault(); if (!editandoNome.trim()) return;
+                  try { atualizar(await api.put<Conceito>(`/api/conceitos/${atual.id}`, { nome: editandoNome.trim(), observacoes: atual.observacoes })); setEditandoNome(null); } catch (err) { avisarErro(err); }
+                }}>
+                  <input className="cresce" value={editandoNome} onChange={(e) => setEditandoNome(e.target.value)} aria-label="Nome do conceito" autoFocus />
+                  <button className="botao primario" type="submit">Salvar</button>
+                  <button className="botao" type="button" onClick={() => setEditandoNome(null)}>Cancelar</button>
+                </form>
+              )}
+              {editandoNome === null && <button className="botao-icone" aria-label="Renomear conceito" title="Renomear" onClick={() => setEditandoNome(atual.nome)}><Pencil aria-hidden size={14} /></button>}
+              <button className="botao-icone" aria-label="Histórico do conceito" title="Histórico" onClick={() => setVerVersoes(true)}><History aria-hidden size={14} /></button>
+              <select aria-label="Reutilizar em outro projeto" value="" onChange={async (e) => {
                 if (!e.target.value) return;
                 try { await api.post(`/api/conceitos/${atual.id}/reutilizar`, { projeto_id: e.target.value }); avisar("Cópia criada no outro projeto."); } catch (err) { avisarErro(err); }
               }}>
@@ -402,31 +565,166 @@ function BancoConceitos({ projeto }: { projeto: Projeto }) {
                 <li key={d.id} className={`item-trecho${d.natureza === "citacao_direta" ? " citacao" : " autoral"}`}>
                   <div className="linha-chips">
                     <span className="chip">{ROTULOS_NAT_DEF[d.natureza] ?? d.natureza}</span>
+                    {d.natureza === "citacao_direta" && <SeloIntegridade integ={d.integridade} />}
                     {(d.autor || d.ano) && <span className="chip">{[d.autor, d.ano].filter(Boolean).join(", ")}</span>}
                     {d.referencial && <span className="chip">{d.referencial}</span>}
-                    <span style={{ flex: 1 }} />
-                    <button className="botao-icone" aria-label="Excluir definição" onClick={async () => { try { atualizar(await api.del<Conceito>(`/api/definicoes/${d.id}`)); } catch (e) { avisarErro(e); } }}><Trash2 aria-hidden size={13} /></button>
+                    <span className="cresce" />
+                    <button className="botao-icone" aria-label="Editar definição" title="Editar" onClick={() => setEditandoDef(d)}><Pencil aria-hidden size={13} /></button>
+                    <button className="botao-icone" aria-label="Excluir definição" onClick={async () => {
+                      if (!(await confirmar({ titulo: "Excluir definição", mensagem: "A definição será removida do conceito. O estado anterior fica no histórico.", rotuloConfirmar: "Excluir", perigo: true }))) return;
+                      try { atualizar(await api.del<Conceito>(`/api/definicoes/${d.id}`)); } catch (e) { avisarErro(e); }
+                    }}><Trash2 aria-hidden size={13} /></button>
                   </div>
-                  {d.natureza === "citacao_direta" ? <blockquote className="citacao-previa">{d.fonte?.trecho ?? d.texto}</blockquote> : <p className="texto-autoral">{d.texto}</p>}
+                  {d.natureza === "citacao_direta"
+                    ? <blockquote className="citacao-previa texto-documental">{d.fonte?.trecho ?? d.texto}</blockquote>
+                    : <p className="texto-pesquisador"><span className="rotulo-natureza">{d.natureza === "autoral" ? "Texto do pesquisador" : `${ROTULOS_NAT_DEF[d.natureza] ?? d.natureza} (redação do pesquisador)`}</span><br />{d.texto}</p>}
                   {d.observacoes && <p className="subtitulo">{d.observacoes}</p>}
-                  {d.fonte ? <FonteInfo f={d.fonte} aoMudar={() => void abrir(atual.id)} /> : d.natureza !== "autoral" && <span className="chip atencao">sem fonte documental</span>}
+                  {d.natureza === "citacao_direta" && <AvisoIntegridade integ={d.integridade} />}
+                  {d.fonte
+                    ? <FonteInfo f={d.fonte} integridade={d.integridade} tipo={d.natureza === "citacao_direta" ? "citacao_direta" : "indireta"} aoMudar={() => void abrir(atual.id)} />
+                    : d.natureza !== "autoral" && <span className="chip atencao">sem fonte documental</span>}
                 </li>
               ))}
             </ol>
             <NovaDefinicao conceito={atual} aoCriar={atualizar} />
             <h3>Relações entre definições</h3>
             <ul className="lista-compacta">
-              {atual.relacoes.map((r) => {
-                const rot = (did: string) => { const d = atual.definicoes.find((x) => x.id === did); return d ? [d.autor, d.ano].filter(Boolean).join(", ") || d.texto.slice(0, 40) : "?"; };
-                return <li key={r.id}>{rot(r.origem_id)} ↔ {rot(r.destino_id)}: {ROTULOS_REL[r.tipo]}{r.nota ? ` · ${r.nota}` : ""}{" "}
-                  <button className="botao discreto" onClick={async () => { try { atualizar(await api.del<Conceito>(`/api/relacoes-definicao/${r.id}`)); } catch (e) { avisarErro(e); } }}>remover</button></li>;
-              })}
+              {atual.relacoes.map((r) => <ItemRelacao key={r.id} conceito={atual} r={r} aoMudar={atualizar} />)}
+              {atual.relacoes.length === 0 && <li className="subtitulo">Nenhuma relação registrada.</li>}
             </ul>
             {atual.definicoes.length >= 2 && <NovaRelacao conceito={atual} aoCriar={atualizar} />}
+            {editandoDef && <EditarDefinicao d={editandoDef} aoFechar={() => setEditandoDef(null)} aoSalvar={(c) => { atualizar(c); setEditandoDef(null); }} />}
+            {verVersoes && (
+              <ModalVersoes titulo={`Histórico de “${atual.nome}”`} url={`/api/conceitos/${atual.id}/versoes`} atual={atual.versao} aoFechar={() => setVerVersoes(false)}
+                render={(dados) => {
+                  const defs = (dados.definicoes as Definicao[] | undefined) ?? [];
+                  return (
+                    <>
+                      <p><strong>{String(dados.nome ?? "")}</strong></p>
+                      <ol className="lista-compacta">
+                        {defs.map((d) => (
+                          <li key={d.id} className={d.natureza === "citacao_direta" ? "texto-documental" : "texto-pesquisador"}>
+                            <span className="rotulo-natureza">{ROTULOS_NAT_DEF[d.natureza] ?? d.natureza}{d.autor || d.ano ? ` · ${[d.autor, d.ano].filter(Boolean).join(", ")}` : ""}{d.referencial ? ` · ${d.referencial}` : ""}</span><br />
+                            {d.natureza === "citacao_direta" ? d.fonte?.trecho ?? d.texto : d.texto}
+                          </li>
+                        ))}
+                      </ol>
+                    </>
+                  );
+                }} />
+            )}
           </>
         )}
       </section>
     </div>
+  );
+}
+
+function rotuloDefinicao(d: Definicao) {
+  return [d.autor, d.ano].filter(Boolean).join(", ") || d.texto.slice(0, 50) || "definição";
+}
+
+function ItemRelacao({ conceito, r, aoMudar }: { conceito: Conceito; r: Conceito["relacoes"][number]; aoMudar: (c: Conceito) => void }) {
+  const { avisarErro } = useEpisteme();
+  const [editando, setEditando] = useState(false);
+  const [tipo, setTipo] = useState(r.tipo);
+  const [nota, setNota] = useState(r.nota ?? "");
+  const rot = (did: string) => { const d = conceito.definicoes.find((x) => x.id === did); return d ? rotuloDefinicao(d) : "?"; };
+  if (!editando) {
+    return (
+      <li>{rot(r.origem_id)} ↔ {rot(r.destino_id)}: <strong>{ROTULOS_REL[r.tipo] ?? r.tipo}</strong>{r.nota ? ` · ${r.nota}` : ""}{" "}
+        <button className="botao discreto" onClick={() => setEditando(true)}>editar</button>
+        <button className="botao discreto" onClick={async () => { try { aoMudar(await api.del<Conceito>(`/api/relacoes-definicao/${r.id}`)); } catch (e) { avisarErro(e); } }}>remover</button>
+      </li>
+    );
+  }
+  return (
+    <li>
+      <div className="linha-campos">
+        <label className="campo"><span>Relação</span>
+          <select value={tipo} onChange={(e) => setTipo(e.target.value)}>{Object.entries(ROTULOS_REL).map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
+        </label>
+        <label className="campo"><span>Nota do pesquisador</span><input value={nota} onChange={(e) => setNota(e.target.value)} /></label>
+      </div>
+      <div className="grupo-botoes pequeno">
+        <button className="botao primario" onClick={async () => {
+          try { aoMudar(await api.put<Conceito>(`/api/relacoes-definicao/${r.id}`, { tipo, nota })); setEditando(false); } catch (e) { avisarErro(e); }
+        }}>Salvar</button>
+        <button className="botao" onClick={() => setEditando(false)}>Cancelar</button>
+      </div>
+    </li>
+  );
+}
+
+function CamposAutoria({ autor, ano, referencial, setAutor, setAno, setReferencial }: {
+  autor: string; ano: string; referencial: string; setAutor: (v: string) => void; setAno: (v: string) => void; setReferencial: (v: string) => void;
+}) {
+  return (
+    <div className="linha-campos">
+      <label className="campo"><span>Autor (como citado)</span><input value={autor} onChange={(e) => setAutor(e.target.value)} /></label>
+      <label className="campo estreito"><span>Ano</span><input value={ano} onChange={(e) => setAno(e.target.value)} /></label>
+      <label className="campo"><span>Referencial teórico</span><input value={referencial} onChange={(e) => setReferencial(e.target.value)} /></label>
+    </div>
+  );
+}
+
+function EditarDefinicao({ d, aoFechar, aoSalvar }: { d: Definicao; aoFechar: () => void; aoSalvar: (c: Conceito) => void }) {
+  const { avisarErro } = useEpisteme();
+  const [natureza, setNatureza] = useState(d.natureza);
+  const [texto, setTexto] = useState(d.natureza === "citacao_direta" ? "" : d.texto);
+  const [autor, setAutor] = useState(d.autor ?? "");
+  const [ano, setAno] = useState(d.ano ?? "");
+  const [referencial, setReferencial] = useState(d.referencial ?? "");
+  const [observacoes, setObservacoes] = useState(d.observacoes ?? "");
+  const [trocarFonte, setTrocarFonte] = useState(false);
+  const eraDireta = d.natureza === "citacao_direta";
+  const salvar = async (fonte?: Record<string, unknown>) => {
+    const corpo: Record<string, unknown> = {
+      natureza, autor: autor || null, ano: ano || null, referencial: referencial || null, observacoes: observacoes || null,
+      motivo: natureza !== d.natureza ? `natureza corrigida (${d.natureza} → ${natureza})` : "definição editada",
+    };
+    if (natureza !== "citacao_direta") corpo.texto = texto;
+    if (fonte) corpo.fonte = fonte;
+    try { aoSalvar(await api.put<Conceito>(`/api/definicoes/${d.id}`, corpo)); } catch (e) { avisarErro(e); }
+  };
+  const precisaRedacao = natureza !== "citacao_direta" && !texto.trim();
+  const precisaFonte = natureza === "citacao_direta" && !d.fonte;
+  return (
+    <Modal titulo="Editar definição" aoFechar={aoFechar} largo>
+      <div className="grade-form">
+        <label className="campo"><span>Natureza</span>
+          <select value={natureza} onChange={(e) => setNatureza(e.target.value)}>
+            {Object.entries(ROTULOS_NAT_DEF).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
+          </select>
+        </label>
+        {natureza !== d.natureza && (
+          <div className="aviso informacao">
+            {natureza === "citacao_direta"
+              ? "Como citação direta, o texto passa a ser o trecho da fonte, verificado contra o documento. A versão anterior fica no histórico."
+              : eraDireta
+                ? "Deixando de ser citação direta, escreva abaixo a sua redação (paráfrase, síntese ou formulação própria). O trecho da fonte é mantido como apoio."
+                : "A mudança de natureza fica registrada no histórico."}
+          </div>
+        )}
+        {natureza === "citacao_direta"
+          ? <div className="texto-documental"><span className="rotulo-natureza">Trecho da fonte</span><br />{d.fonte?.trecho ?? <em>sem fonte: escolha uma abaixo</em>}</div>
+          : <label className="campo"><span>{natureza === "autoral" ? "Texto do pesquisador" : "Sua redação"}</span>
+              <textarea rows={5} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={eraDireta ? "Escreva com suas palavras; não copie o trecho." : undefined} /></label>}
+        <CamposAutoria autor={autor} ano={ano} referencial={referencial} setAutor={setAutor} setAno={setAno} setReferencial={setReferencial} />
+        <label className="campo"><span>Observações</span><textarea rows={2} value={observacoes} onChange={(e) => setObservacoes(e.target.value)} /></label>
+        {(trocarFonte || precisaFonte) && natureza !== "autoral" ? (
+          <div className="secao-compacta">
+            <p className="subtitulo">A nova fonte substitui a atual; a anterior fica no histórico.</p>
+            <SeletorFonte exigirTrecho={natureza === "citacao_direta"} rotulo="Salvar com esta fonte" aoEnviar={(f) => salvar({ ...f })} />
+          </div>
+        ) : null}
+      </div>
+      <div className="acoes">
+        {natureza !== "autoral" && !trocarFonte && d.fonte && <button className="botao" onClick={() => setTrocarFonte(true)}>Trocar fonte</button>}
+        <button className="botao" onClick={aoFechar}>Cancelar</button>
+        <button className="botao primario" disabled={precisaRedacao || precisaFonte} onClick={() => void salvar()}>Salvar</button>
+      </div>
+    </Modal>
   );
 }
 
@@ -448,18 +746,24 @@ function NovaDefinicao({ conceito, aoCriar }: { conceito: Conceito; aoCriar: (c:
   return (
     <details className="secao-compacta">
       <summary>Adicionar definição</summary>
-      <div className="grupo-botoes">
-        <select className="entrada" value={natureza} onChange={(e) => setNatureza(e.target.value)} aria-label="Natureza da definição">
-          {Object.entries(ROTULOS_NAT_DEF).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
-        </select>
-        <input placeholder="Autor (como citado)" value={autor} onChange={(e) => setAutor(e.target.value)} style={{ width: 160 }} />
-        <input placeholder="Ano" value={ano} onChange={(e) => setAno(e.target.value)} style={{ width: 70 }} />
-        <input placeholder="Referencial teórico" value={referencial} onChange={(e) => setReferencial(e.target.value)} style={{ width: 170 }} />
+      <div className="grade-form">
+        <label className="campo"><span>Natureza</span>
+          <select value={natureza} onChange={(e) => setNatureza(e.target.value)}>
+            {Object.entries(ROTULOS_NAT_DEF).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
+          </select>
+        </label>
+        <CamposAutoria autor={autor} ano={ano} referencial={referencial} setAutor={setAutor} setAno={setAno} setReferencial={setReferencial} />
+        {natureza !== "citacao_direta" && (
+          <label className="campo"><span>{natureza === "autoral" ? "Texto do pesquisador" : "Sua redação"}</span>
+            <textarea rows={3} value={texto} onChange={(e) => setTexto(e.target.value)} /></label>
+        )}
+        {natureza === "autoral"
+          ? <div className="acoes"><button className="botao primario" disabled={!texto.trim()} onClick={() => void enviar(null)}>Adicionar</button></div>
+          : <SeletorFonte exigirTrecho={natureza === "citacao_direta"} rotulo="Adicionar com fonte" aoEnviar={(f) => {
+              if (natureza !== "citacao_direta" && !texto.trim()) { avisarErro(new Error("Escreva a sua redação antes de adicionar.")); return; }
+              void enviar({ ...f });
+            }} />}
       </div>
-      {natureza !== "citacao_direta" && <textarea rows={3} placeholder="Texto da definição" value={texto} onChange={(e) => setTexto(e.target.value)} aria-label="Texto da definição" />}
-      {natureza === "autoral"
-        ? <button className="botao" disabled={!texto.trim()} onClick={() => void enviar(null)}>Adicionar</button>
-        : <SeletorFonte exigirTrecho={natureza === "citacao_direta"} rotulo="Adicionar com fonte" aoEnviar={(f) => enviar({ ...f })} />}
     </details>
   );
 }
@@ -470,54 +774,69 @@ function NovaRelacao({ conceito, aoCriar }: { conceito: Conceito; aoCriar: (c: C
   const [b, setB] = useState(conceito.definicoes[1]?.id ?? "");
   const [tipo, setTipo] = useState("convergencia");
   const [nota, setNota] = useState("");
-  const rot = (d: Conceito["definicoes"][number]) => [d.autor, d.ano].filter(Boolean).join(", ") || d.texto.slice(0, 50) || "definição";
   return (
-    <div className="grupo-botoes pequeno">
-      <select className="entrada" value={a} onChange={(e) => setA(e.target.value)} aria-label="Primeira definição">{conceito.definicoes.map((d) => <option key={d.id} value={d.id}>{rot(d)}</option>)}</select>
-      <select className="entrada" value={tipo} onChange={(e) => setTipo(e.target.value)} aria-label="Tipo de relação">{Object.entries(ROTULOS_REL).map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select>
-      <select className="entrada" value={b} onChange={(e) => setB(e.target.value)} aria-label="Segunda definição">{conceito.definicoes.map((d) => <option key={d.id} value={d.id}>{rot(d)}</option>)}</select>
-      <input placeholder="Nota do pesquisador" value={nota} onChange={(e) => setNota(e.target.value)} />
-      <button className="botao" disabled={!a || !b || a === b} onClick={async () => {
-        try { aoCriar(await api.post<Conceito>(`/api/conceitos/${conceito.id}/relacoes`, { origem_id: a, destino_id: b, tipo, nota: nota || null })); setNota(""); } catch (e) { avisarErro(e); }
-      }}>Relacionar</button>
-    </div>
+    <details className="secao-compacta">
+      <summary>Relacionar definições</summary>
+      <div className="linha-campos">
+        <label className="campo"><span>Definição</span><select value={a} onChange={(e) => setA(e.target.value)}>{conceito.definicoes.map((d) => <option key={d.id} value={d.id}>{rotuloDefinicao(d)}</option>)}</select></label>
+        <label className="campo"><span>Relação</span><select value={tipo} onChange={(e) => setTipo(e.target.value)}>{Object.entries(ROTULOS_REL).map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select></label>
+        <label className="campo"><span>Com a definição</span><select value={b} onChange={(e) => setB(e.target.value)}>{conceito.definicoes.map((d) => <option key={d.id} value={d.id}>{rotuloDefinicao(d)}</option>)}</select></label>
+      </div>
+      <label className="campo"><span>Nota do pesquisador</span><input value={nota} onChange={(e) => setNota(e.target.value)} /></label>
+      <div className="acoes">
+        <button className="botao primario" disabled={!a || !b || a === b} onClick={async () => {
+          try { aoCriar(await api.post<Conceito>(`/api/conceitos/${conceito.id}/relacoes`, { origem_id: a, destino_id: b, tipo, nota: nota || null })); setNota(""); } catch (e) { avisarErro(e); }
+        }}>Relacionar</button>
+      </div>
+    </details>
   );
 }
 
 // ---------------- argumentos ----------------
-const ROTULOS_RELACAO: Record<string, string> = { favoravel: "Favoráveis", contraria: "Contrárias", contextual: "Contextuais", limitadora: "Limitadoras" };
+// 006-A §10: rótulos no singular e no plural são mapas próprios (antes, "Favoráveis" sem o "s"
+// virava "Favorávei"). Contagens não são indicadores de verdade.
+const RELACOES = ["favoravel", "contraria", "contextual", "limitadora"] as const;
+const REL_PLURAL: Record<string, string> = { favoravel: "Favoráveis", contraria: "Contrárias", contextual: "Contextuais", limitadora: "Limitadoras" };
+const REL_SINGULAR: Record<string, string> = { favoravel: "Favorável", contraria: "Contrária", contextual: "Contextual", limitadora: "Limitadora" };
 const ROTULOS_NOTA: Record<string, string> = { observacao: "Observação", interpretacao: "Interpretação", hipotese: "Hipótese", lacuna: "Lacuna" };
+type Evidencia = Argumento["evidencias"][string][number];
 
 function BancoArgumentos({ projeto }: { projeto: Projeto }) {
   const { avisarErro, confirmar, projetos, avisar } = useEpisteme();
   const [lista, setLista] = useState<{ id: string; enunciado: string; contagens: Record<string, number> }[] | null>(null);
   const [atual, setAtual] = useState<Argumento | null>(null);
   const [enunciado, setEnunciado] = useState("");
+  const [editEnunciado, setEditEnunciado] = useState<string | null>(null);
   const [relacao, setRelacao] = useState("favoravel");
+  const [justificativa, setJustificativa] = useState("");
   const [tipoNota, setTipoNota] = useState("observacao");
   const [nota, setNota] = useState("");
+  const [verVersoes, setVerVersoes] = useState(false);
   const carregar = useCallback(() => api.get<typeof lista>(`/api/projetos/${projeto.id}/argumentos`).then(setLista).catch(avisarErro), [projeto.id, avisarErro]);
   useEffect(() => { void carregar(); }, [carregar]);
   const atualizar = (a: Argumento) => { setAtual(a); void carregar(); };
   return (
     <div className="duas-colunas banco">
       <section className="cartao">
-        <form onSubmit={async (e) => {
+        <form className="grade-form" onSubmit={async (e) => {
           e.preventDefault(); if (!enunciado.trim()) return;
           try { atualizar(await api.post<Argumento>(`/api/projetos/${projeto.id}/argumentos`, { enunciado: enunciado.trim() })); setEnunciado(""); } catch (err) { avisarErro(err); }
         }}>
-          <textarea rows={2} placeholder="Enunciado do argumento" value={enunciado} onChange={(e) => setEnunciado(e.target.value)} aria-label="Enunciado do novo argumento" />
-          <button className="botao primario" type="submit">Criar argumento</button>
+          <label className="campo"><span>Enunciado do novo argumento</span>
+            <textarea rows={2} value={enunciado} onChange={(e) => setEnunciado(e.target.value)} /></label>
+          <div className="acoes"><button className="botao primario" type="submit">Criar argumento</button></div>
         </form>
-        <div className="grupo-botoes pequeno" style={{ marginTop: 8 }}>
-          <a className="botao discreto" href={`/api/projetos/${projeto.id}/argumentos/exportar?formato=docx`}><FileDown aria-hidden size={13} /> DOCX</a>
-          <a className="botao discreto" href={`/api/projetos/${projeto.id}/argumentos/exportar?formato=md`}>Markdown</a>
+        <div className="grupo-botoes pequeno margem-topo">
+          <BotaoExportar url={`/api/projetos/${projeto.id}/argumentos/exportar?formato=docx`} rotulo="DOCX" discreto />
+          <BotaoExportar url={`/api/projetos/${projeto.id}/argumentos/exportar?formato=md`} rotulo="Markdown" icone={false} discreto />
         </div>
         <ul className="lista-selecao">
           {lista?.map((a) => (
             <li key={a.id}><button className={`botao discreto${atual?.id === a.id ? " ativo" : ""}`} onClick={() => api.get<Argumento>(`/api/argumentos/${a.id}`).then(setAtual).catch(avisarErro)}>
               <span className="texto-truncado">{a.enunciado}</span>
-              <span className="contagem" title="Favoráveis / contrárias / contextuais / limitadoras">{a.contagens.favoravel}/{a.contagens.contraria}/{a.contagens.contextual}/{a.contagens.limitadora}</span>
+              <span className="contagem" title="Evidências vinculadas: favoráveis / contrárias / contextuais / limitadoras (não indicam veracidade)">
+                {a.contagens.favoravel}/{a.contagens.contraria}/{a.contagens.contextual}/{a.contagens.limitadora}
+              </span>
             </button></li>
           ))}
           {lista?.length === 0 && <li className="subtitulo">Nenhum argumento.</li>}
@@ -527,8 +846,23 @@ function BancoArgumentos({ projeto }: { projeto: Projeto }) {
         {!atual ? <p className="subtitulo">Escolha um argumento para ver as evidências agrupadas por relação.</p> : (
           <>
             <div className="grupo-botoes">
-              <h2 style={{ flex: 1 }}>{atual.enunciado}</h2>
-              <select className="entrada" aria-label="Reutilizar em outro projeto" value="" onChange={async (e) => {
+              {editEnunciado === null ? (
+                <h2 className="cresce">{atual.enunciado} <span className="subtitulo">versão {atual.versao}</span></h2>
+              ) : (
+                <form className="grade-form cresce" onSubmit={async (e) => {
+                  e.preventDefault(); if (!editEnunciado.trim()) return;
+                  try { atualizar(await api.put<Argumento>(`/api/argumentos/${atual.id}`, { enunciado: editEnunciado.trim(), observacoes: atual.observacoes })); setEditEnunciado(null); } catch (err) { avisarErro(err); }
+                }}>
+                  <label className="campo"><span>Enunciado</span><textarea rows={2} value={editEnunciado} onChange={(e) => setEditEnunciado(e.target.value)} autoFocus /></label>
+                  <div className="acoes">
+                    <button className="botao" type="button" onClick={() => setEditEnunciado(null)}>Cancelar</button>
+                    <button className="botao primario" type="submit">Salvar</button>
+                  </div>
+                </form>
+              )}
+              {editEnunciado === null && <button className="botao-icone" aria-label="Editar enunciado" title="Editar enunciado" onClick={() => setEditEnunciado(atual.enunciado)}><Pencil aria-hidden size={14} /></button>}
+              <button className="botao-icone" aria-label="Histórico do argumento" title="Histórico" onClick={() => setVerVersoes(true)}><History aria-hidden size={14} /></button>
+              <select aria-label="Reutilizar em outro projeto" value="" onChange={async (e) => {
                 if (!e.target.value) return;
                 try { await api.post(`/api/argumentos/${atual.id}/reutilizar`, { projeto_id: e.target.value }); avisar("Cópia criada no outro projeto."); } catch (err) { avisarErro(err); }
               }}>
@@ -541,44 +875,135 @@ function BancoArgumentos({ projeto }: { projeto: Projeto }) {
               }}><Trash2 aria-hidden size={14} /></button>
             </div>
             <div className="aviso informacao">{atual.aviso_contagem}</div>
-            {Object.entries(ROTULOS_RELACAO).map(([rel, rot]) => (
+            {RELACOES.map((rel) => (
               <div key={rel} className="grupo-evidencias">
-                <h3>{rot} ({atual.contagens[rel] ?? 0})</h3>
-                {(atual.evidencias[rel] ?? []).map((ev) => (
-                  <div key={ev.id} className="fonte-celula">
-                    {ev.fonte?.trecho && <blockquote className="citacao-previa">{ev.fonte.trecho}</blockquote>}
-                    {ev.nota && <p className="subtitulo">{ev.nota}</p>}
-                    {ev.fonte && <FonteInfo f={ev.fonte} compacta />}
-                    <button className="botao discreto" onClick={async () => { try { atualizar(await api.del<Argumento>(`/api/argumentos/evidencias/${ev.id}`)); } catch (e) { avisarErro(e); } }}>Desvincular</button>
-                  </div>
-                ))}
+                <h3>{REL_PLURAL[rel]} ({atual.contagens[rel] ?? 0})</h3>
+                {(atual.evidencias[rel] ?? []).map((ev) => <ItemEvidencia key={ev.id} ev={ev} aoMudar={atualizar} aoRecarregar={() => api.get<Argumento>(`/api/argumentos/${atual.id}`).then(setAtual).catch(avisarErro)} />)}
               </div>
             ))}
             <details className="secao-compacta">
               <summary>Vincular evidência</summary>
-              <select className="entrada" value={relacao} onChange={(e) => setRelacao(e.target.value)} aria-label="Relação com o argumento">
-                {Object.entries(ROTULOS_RELACAO).map(([v, r]) => <option key={v} value={v}>{r.replace(/s$/, "")}</option>)}
-              </select>
-              <SeletorFonte rotulo="Vincular" aoEnviar={async (fonte) => {
-                try { atualizar(await api.post<Argumento>(`/api/argumentos/${atual.id}/evidencias`, { relacao, fonte })); } catch (e) { avisarErro(e); }
-              }} />
+              <div className="grade-form">
+                <div className="linha-campos">
+                  <label className="campo"><span>Relação com o argumento</span>
+                    <select value={relacao} onChange={(e) => setRelacao(e.target.value)}>
+                      {RELACOES.map((v) => <option key={v} value={v}>{REL_SINGULAR[v]}</option>)}
+                    </select>
+                  </label>
+                  <label className="campo"><span>Justificativa do pesquisador (opcional)</span>
+                    <input value={justificativa} onChange={(e) => setJustificativa(e.target.value)} /></label>
+                </div>
+                <SeletorFonte rotulo="Vincular" aoEnviar={async (fonte) => {
+                  try { atualizar(await api.post<Argumento>(`/api/argumentos/${atual.id}/evidencias`, { relacao, fonte, nota: justificativa || null })); setJustificativa(""); } catch (e) { avisarErro(e); }
+                }} />
+              </div>
             </details>
             <h3>Notas do pesquisador</h3>
             <p className="subtitulo">Interpretações, hipóteses e lacunas ficam separadas das evidências.</p>
             <ul className="lista-compacta">
-              {atual.notas.map((n) => <li key={n.id}><span className="chip">{ROTULOS_NOTA[n.tipo] ?? n.tipo}</span> {n.texto}{" "}
-                <button className="botao discreto" onClick={async () => { try { atualizar(await api.del<Argumento>(`/api/argumentos/notas/${n.id}`)); } catch (e) { avisarErro(e); } }}>remover</button></li>)}
+              {atual.notas.map((n) => <ItemNota key={n.id} n={n} aoMudar={atualizar} />)}
             </ul>
-            <div className="grupo-botoes">
-              <select className="entrada" value={tipoNota} onChange={(e) => setTipoNota(e.target.value)} aria-label="Tipo de nota">{Object.entries(ROTULOS_NOTA).map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select>
-              <input style={{ flex: 1 }} value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Nota" aria-label="Texto da nota" />
+            <div className="linha-campos">
+              <label className="campo estreito"><span>Tipo</span>
+                <select value={tipoNota} onChange={(e) => setTipoNota(e.target.value)}>{Object.entries(ROTULOS_NOTA).map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select>
+              </label>
+              <label className="campo"><span>Nota</span><input value={nota} onChange={(e) => setNota(e.target.value)} /></label>
+            </div>
+            <div className="acoes">
               <button className="botao" disabled={!nota.trim()} onClick={async () => {
                 try { atualizar(await api.post<Argumento>(`/api/argumentos/${atual.id}/notas`, { tipo: tipoNota, texto: nota.trim() })); setNota(""); } catch (e) { avisarErro(e); }
               }}>Adicionar nota</button>
             </div>
+            {verVersoes && (
+              <ModalVersoes titulo="Histórico do argumento" url={`/api/argumentos/${atual.id}/versoes`} atual={atual.versao} aoFechar={() => setVerVersoes(false)}
+                render={(dados) => {
+                  const evs = (dados.evidencias as Record<string, Evidencia[]> | undefined) ?? {};
+                  const notas = (dados.notas as Argumento["notas"] | undefined) ?? [];
+                  return (
+                    <>
+                      <p><strong>{String(dados.enunciado ?? "")}</strong></p>
+                      <ul className="lista-compacta">
+                        {RELACOES.flatMap((rel) => (evs[rel] ?? []).map((ev) => (
+                          <li key={ev.id}><span className="rotulo-natureza">{REL_SINGULAR[rel]}</span> {ev.fonte?.trecho ? `“${ev.fonte.trecho.slice(0, 160)}”` : "(sem trecho)"}{ev.nota ? ` · ${ev.nota}` : ""}</li>
+                        )))}
+                        {notas.map((n) => <li key={n.id} className="texto-pesquisador"><span className="rotulo-natureza">{ROTULOS_NOTA[n.tipo] ?? n.tipo}</span> {n.texto}</li>)}
+                      </ul>
+                    </>
+                  );
+                }} />
+            )}
           </>
         )}
       </section>
     </div>
+  );
+}
+
+function ItemEvidencia({ ev, aoMudar, aoRecarregar }: { ev: Evidencia; aoMudar: (a: Argumento) => void; aoRecarregar: () => void }) {
+  const { avisarErro } = useEpisteme();
+  const [editando, setEditando] = useState(false);
+  const [relacao, setRelacao] = useState(ev.relacao);
+  const [nota, setNota] = useState(ev.nota ?? "");
+  return (
+    <div className="fonte-celula">
+      {ev.fonte?.trecho && <blockquote className="citacao-previa texto-documental">{ev.fonte.trecho}</blockquote>}
+      {!editando && ev.nota && <p className="texto-pesquisador"><span className="rotulo-natureza">Justificativa do pesquisador</span><br />{ev.nota}</p>}
+      {editando ? (
+        <div className="grade-form">
+          <div className="linha-campos">
+            <label className="campo"><span>Relação com o argumento</span>
+              <select value={relacao} onChange={(e) => setRelacao(e.target.value)}>{RELACOES.map((v) => <option key={v} value={v}>{REL_SINGULAR[v]}</option>)}</select>
+            </label>
+          </div>
+          <label className="campo"><span>Justificativa do pesquisador{relacao !== ev.relacao ? " (recomendada ao reclassificar)" : ""}</span>
+            <textarea rows={3} value={nota} onChange={(e) => setNota(e.target.value)} /></label>
+          <div className="acoes">
+            <button className="botao" onClick={() => { setEditando(false); setRelacao(ev.relacao); setNota(ev.nota ?? ""); }}>Cancelar</button>
+            <button className="botao primario" onClick={async () => {
+              try { aoMudar(await api.put<Argumento>(`/api/argumentos/evidencias/${ev.id}`, { relacao, nota })); setEditando(false); } catch (e) { avisarErro(e); }
+            }}>Salvar</button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {ev.fonte && <FonteInfo f={ev.fonte} compacta integridade={ev.integridade} tipo="citacao_direta" aoMudar={aoRecarregar} />}
+          <div className="grupo-botoes pequeno">
+            <button className="botao discreto" onClick={() => setEditando(true)}><Pencil aria-hidden size={12} /> Reclassificar / justificar</button>
+            <button className="botao discreto" onClick={async () => { try { aoMudar(await api.del<Argumento>(`/api/argumentos/evidencias/${ev.id}`)); } catch (e) { avisarErro(e); } }}>Desvincular</button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function ItemNota({ n, aoMudar }: { n: Argumento["notas"][number]; aoMudar: (a: Argumento) => void }) {
+  const { avisarErro } = useEpisteme();
+  const [editando, setEditando] = useState(false);
+  const [tipo, setTipo] = useState(n.tipo);
+  const [texto, setTexto] = useState(n.texto);
+  if (!editando) {
+    return (
+      <li className="texto-pesquisador"><span className="chip">{ROTULOS_NOTA[n.tipo] ?? n.tipo}</span> {n.texto}{" "}
+        <button className="botao discreto" onClick={() => setEditando(true)}>editar</button>
+        <button className="botao discreto" onClick={async () => { try { aoMudar(await api.del<Argumento>(`/api/argumentos/notas/${n.id}`)); } catch (e) { avisarErro(e); } }}>remover</button>
+      </li>
+    );
+  }
+  return (
+    <li>
+      <div className="linha-campos">
+        <label className="campo estreito"><span>Tipo</span>
+          <select value={tipo} onChange={(e) => setTipo(e.target.value)}>{Object.entries(ROTULOS_NOTA).map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select>
+        </label>
+        <label className="campo"><span>Nota</span><textarea rows={2} value={texto} onChange={(e) => setTexto(e.target.value)} /></label>
+      </div>
+      <div className="acoes">
+        <button className="botao" onClick={() => setEditando(false)}>Cancelar</button>
+        <button className="botao primario" disabled={!texto.trim()} onClick={async () => {
+          try { aoMudar(await api.put<Argumento>(`/api/argumentos/notas/${n.id}`, { tipo, texto: texto.trim() })); setEditando(false); } catch (e) { avisarErro(e); }
+        }}>Salvar</button>
+      </div>
+    </li>
   );
 }

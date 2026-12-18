@@ -7,7 +7,7 @@ import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import urlTrabalhador from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import {
-  BookMarked, ChevronLeft, ChevronRight, ExternalLink, Maximize2, NotebookPen, PanelLeft, RectangleVertical, ZoomIn, ZoomOut,
+  BookMarked, ChevronLeft, ChevronRight, ExternalLink, Maximize2, NotebookPen, PanelLeft, RectangleVertical, RotateCcw, RotateCw, Undo2, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { api } from "../api";
 import { useEpisteme } from "../contexto";
@@ -26,6 +26,24 @@ type Zoom = number | "largura" | "pagina";
 
 interface Retangulo { x: number; y: number; w: number; h: number }
 interface Ocorrencia { rets: Retangulo[] }
+
+// 006-A §11: rotação só de visualização (o PDF não é alterado). Os destaques continuam gravados nas
+// coordenadas da página na orientação original (0..1); estas funções convertem entre a orientação
+// original e a exibida, no sentido horário, como o PDF.js.
+type Rot = 0 | 90 | 180 | 270;
+function paraExibicao([x, y, w, h]: number[], r: Rot): number[] {
+  if (r === 90) return [1 - (y + h), x, h, w];
+  if (r === 180) return [1 - (x + w), 1 - (y + h), w, h];
+  if (r === 270) return [y, 1 - (x + w), h, w];
+  return [x, y, w, h];
+}
+function paraOriginal([x, y, w, h]: number[], r: Rot): number[] {
+  if (r === 90) return [y, 1 - (x + w), h, w];
+  if (r === 180) return [1 - (x + w), 1 - (y + h), w, h];
+  if (r === 270) return [1 - (y + h), x, h, w];
+  return [x, y, w, h];
+}
+const normalizarRot = (v: number): Rot => ((((v % 360) + 360) % 360) as Rot);
 
 /** Dobra como o índice (sem acentos, sem maiúsculas, ligaduras decompostas), com mapa para o original. */
 function dobrarComMapa(s: string): { texto: string; mapa: number[] } {
@@ -139,6 +157,9 @@ export function VisualizadorPdf({
   const [pagina, setPagina] = useState(paginaInicial ?? 1);
   const [entradaPagina, setEntradaPagina] = useState(String(paginaInicial ?? 1));
   const [zoom, setZoom] = useState<Zoom>("largura");
+  const [rotacaoDoc, setRotacaoDoc] = useState<Rot>(0);
+  const [rotacoesPag, setRotacoesPag] = useState<Record<string, number>>({});
+  const [soEstaPagina, setSoEstaPagina] = useState(false);
   const [estadoCarregado, setEstadoCarregado] = useState(false);
   const [renderizando, setRenderizando] = useState(false);
   const [escalaEfetiva, setEscalaEfetiva] = useState(1);
@@ -226,14 +247,16 @@ export function VisualizadorPdf({
   // Última página e zoom (P1). Um link com página explícita (ex.: resultado de busca) tem prioridade.
   useEffect(() => {
     setEstadoCarregado(false);
-    api.get<{ pagina: number; zoom: string }>(`/api/documentos/${documentoId}/leitura`).then((e) => {
+    setRotacaoDoc(0); setRotacoesPag({});
+    api.get<{ pagina: number; zoom: string; rotacao?: number; rotacoes?: Record<string, number> }>(`/api/documentos/${documentoId}/leitura`).then((e) => {
       if (!paginaInicial) setPagina(e.pagina);
+      setRotacaoDoc(normalizarRot(e.rotacao ?? 0)); setRotacoesPag(e.rotacoes ?? {});
       setZoom(e.zoom === "largura" || e.zoom === "pagina" ? e.zoom : Number(e.zoom) || "largura");
     }).catch(() => undefined).finally(() => setEstadoCarregado(true));
   }, [documentoId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (paginaInicial) setPagina(paginaInicial); }, [paginaInicial]);
   // Grava com atraso (evita uma gravação por tecla) e garante a gravação pendente ao sair do documento.
-  const leituraPendente = useRef<{ pagina: number; zoom: string } | null>(null);
+  const leituraPendente = useRef<{ pagina: number; zoom: string; rotacao: number; rotacoes: Record<string, number> } | null>(null);
   const gravarLeitura = useCallback(() => {
     const dados = leituraPendente.current;
     if (!dados) return;
@@ -242,10 +265,20 @@ export function VisualizadorPdf({
   }, [documentoId]);
   useEffect(() => {
     if (!estadoCarregado) return;
-    leituraPendente.current = { pagina, zoom: String(zoom) };
+    leituraPendente.current = { pagina, zoom: String(zoom), rotacao: rotacaoDoc, rotacoes: rotacoesPag };
     const t = window.setTimeout(gravarLeitura, 800);
     return () => window.clearTimeout(t);
-  }, [pagina, zoom, estadoCarregado, gravarLeitura]);
+  }, [pagina, zoom, rotacaoDoc, rotacoesPag, estadoCarregado, gravarLeitura]);
+  const rot: Rot = normalizarRot(rotacoesPag[String(pagina)] ?? rotacaoDoc);
+  const girar = (delta: number) => {
+    const novo = normalizarRot(rot + delta);
+    if (soEstaPagina) setRotacoesPag((m) => ({ ...m, [String(pagina)]: novo }));
+    else { setRotacaoDoc(novo); setRotacoesPag((m) => { const n = { ...m }; delete n[String(pagina)]; return n; }); }
+  };
+  const restaurarRotacao = () => {
+    if (soEstaPagina) setRotacoesPag((m) => { const n = { ...m }; delete n[String(pagina)]; return n; });
+    else { setRotacaoDoc(0); setRotacoesPag({}); }
+  };
   useEffect(() => {
     window.addEventListener("pagehide", gravarLeitura);
     return () => { window.removeEventListener("pagehide", gravarLeitura); gravarLeitura(); };
@@ -270,13 +303,14 @@ export function VisualizadorPdf({
     setSelecao(null);
     try {
       const pag = await pdf.getPage(pagina);
-      const base = pag.getViewport({ scale: 1 });
+      const rotacaoTotal = (pag.rotate + rot) % 360;
+      const base = pag.getViewport({ scale: 1, rotation: rotacaoTotal });
       const larg = Math.max(dimArea.w, 300) - 48;
       const alt = Math.max(dimArea.h, 300) - 48;
       const escala = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX,
         zoom === "largura" ? larg / base.width : zoom === "pagina" ? Math.min(larg / base.width, alt / base.height) : zoom));
       setEscalaEfetiva(escala);
-      const vp = pag.getViewport({ scale: escala });
+      const vp = pag.getViewport({ scale: escala, rotation: rotacaoTotal });
       const dpr = window.devicePixelRatio || 1;
       const c = canvas.current;
       c.width = Math.floor(vp.width * dpr);
@@ -301,7 +335,7 @@ export function VisualizadorPdf({
     } finally {
       setRenderizando(false);
     }
-  }, [pdf, pagina, zoom, dimArea]);
+  }, [pdf, pagina, zoom, dimArea, rot]);
 
   useEffect(() => { void renderizar(); }, [renderizar]);
   useEffect(() => setEntradaPagina(String(pagina)), [pagina]);
@@ -366,7 +400,10 @@ export function VisualizadorPdf({
       const b = pg.getBoundingClientRect();
       const px = (e.clientX - b.left) / b.width;
       const py = (e.clientY - b.top) / b.height;
-      const alvo = destaques.find((h) => h.pagina === pagina && h.retangulos.some(([x, y, w, hh]) => px >= x && px <= x + w && py >= y && py <= y + hh));
+      const alvo = destaques.find((h) => h.pagina === pagina && h.retangulos.some((r0) => {
+        const [x, y, w, hh] = paraExibicao(r0, rot);
+        return px >= x && px <= x + w && py >= y && py <= y + hh;
+      }));
       if (alvo) { setDestaqueSelecionado(alvo.id); setPainelAberto(true); setAba("destaques"); }
       setSelecao(null);
       return;
@@ -386,7 +423,7 @@ export function VisualizadorPdf({
     try {
       const h = await api.post<Destaque>(`/api/documentos/${documentoId}/destaques`, {
         projeto_id: projetoId, pagina, cor, trecho: selecao.texto,
-        retangulos: selecao.rets.map((r) => [r.x, r.y, r.w, r.h].map((v) => Math.min(1, Math.max(0, v)))),
+        retangulos: selecao.rets.map((r) => paraOriginal([r.x, r.y, r.w, r.h], rot).map((v) => Math.min(1, Math.max(0, v)))),
       });
       window.getSelection()?.removeAllRanges();
       setSelecao(null);
@@ -457,11 +494,21 @@ export function VisualizadorPdf({
         </button>
         <span className="separador" />
         <button className="botao" onClick={() => mudarZoom(1 / 1.2)} aria-label="Diminuir zoom" title="Diminuir zoom (Ctrl −)"><ZoomOut aria-hidden /></button>
-        <span className="subtitulo" style={{ minWidth: 48, textAlign: "center" }} title={`${Math.round(escalaEfetiva * 100)}%`}>{rotuloZoom}</span>
+        <span className="subtitulo rotulo-zoom" title={`${Math.round(escalaEfetiva * 100)}%`}>{rotuloZoom}</span>
         <button className="botao" onClick={() => mudarZoom(1.2)} aria-label="Aumentar zoom" title="Aumentar zoom (Ctrl +)"><ZoomIn aria-hidden /></button>
         <button className="botao" onClick={() => setZoom("largura")} aria-pressed={zoom === "largura"} title="Ajustar à largura" aria-label="Ajustar à largura"><Maximize2 aria-hidden /><span className="rotulo-opcional">Largura</span></button>
         <button className="botao" onClick={() => setZoom("pagina")} aria-pressed={zoom === "pagina"} title="Página inteira" aria-label="Página inteira"><RectangleVertical aria-hidden /><span className="rotulo-opcional">Página</span></button>
         <button className="botao" onClick={() => setZoom(1)} aria-pressed={zoom === 1}>100%</button>
+        <span className="separador" />
+        <button className="botao" onClick={() => girar(-90)} aria-label="Girar 90° à esquerda" title="Girar 90° à esquerda (só a exibição; o PDF não é alterado)"><RotateCcw aria-hidden /></button>
+        <button className="botao" onClick={() => girar(90)} aria-label="Girar 90° à direita" title="Girar 90° à direita (só a exibição; o PDF não é alterado)"><RotateCw aria-hidden /></button>
+        {(rotacaoDoc !== 0 || Object.keys(rotacoesPag).length > 0) && (
+          <button className="botao discreto" onClick={restaurarRotacao} aria-label="Restaurar orientação original" title={soEstaPagina ? "Restaurar a orientação desta página" : "Restaurar a orientação original de todo o documento"}><Undo2 aria-hidden /></button>
+        )}
+        <label className="rotulo-opcional opcao-rotacao" title="Girar só a página atual (em vez do documento inteiro)">
+          <input type="checkbox" checked={soEstaPagina} onChange={(e) => setSoEstaPagina(e.target.checked)} /> só esta página
+        </label>
+        {rot !== 0 && <span className="chip" title="Rotação de visualização desta página">{rot}°</span>}
         <button className="botao" onClick={aoAbrirExterno} title="Abrir o original no aplicativo padrão do Windows" aria-label="Abrir externamente"><ExternalLink aria-hidden /><span className="rotulo-opcional">Externo</span></button>
       </div>
       {painelAberto && (
@@ -484,13 +531,13 @@ export function VisualizadorPdf({
           <canvas ref={canvas} aria-label={`Página ${pagina} de ${total}`} role="img" />
           <div className="camada-destaques" aria-hidden>
             {destaquesPagina.map((h) =>
-              h.retangulos.map(([x, y, w, hh], i) => (
+              h.retangulos.map((r0, i) => { const [x, y, w, hh] = paraExibicao(r0, rot); return (
                 <div
                   key={`${h.id}-${i}`}
                   className={`destaque cor-${h.cor}${destaqueSelecionado === h.id ? " selecionado" : ""}`}
                   style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${hh * 100}%` }}
                 />
-              )),
+              ); }),
             )}
             {ocorrencias.map((o, i) =>
               o.rets.map((r, j) => (

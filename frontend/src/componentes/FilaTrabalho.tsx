@@ -42,14 +42,18 @@ export function FilaTrabalho({ aoFechar }: { aoFechar: () => void }) {
             {r.erros > 0 && <span className="chip perigo">{r.erros} com falha</span>}
             {r.cancelados > 0 && <span className="chip atencao">{r.cancelados} interrompidos</span>}
             {!!r.variantes_pendentes && <span className="chip" title="Formas alternativas de hifenização indexadas para recuperação">{r.variantes_pendentes} páginas com variantes a completar</span>}
-            <span style={{ flex: 1 }} />
+            <span className="cresce" />
             {r.pausado
               ? <button className="botao primario" onClick={() => void comando(api.post("/api/indexacao/continuar"))}><Play aria-hidden size={14} /> Continuar indexação</button>
               : <button className="botao" onClick={() => void comando(api.post("/api/indexacao/pausar"))}><Pause aria-hidden size={14} /> Pausar indexação</button>}
           </div>
           {r.pausado && <div className="aviso atencao">Indexação pausada. Documentos aguardando não ficam pesquisáveis até continuar.</div>}
           {r.atual && (
-            <p>Agora: <a href={linkDocumento(r.atual.documento_id)}>{r.atual.titulo ?? r.atual.documento_id}</a> · página {r.atual.paginas_processadas} de {r.atual.total_paginas ?? "?"}</p>
+            <div className="progresso-atual">
+              <p>Agora: <a href={linkDocumento(r.atual.documento_id)} title={r.atual.titulo ?? undefined}>{r.atual.titulo ?? r.atual.documento_id}</a> · página {r.atual.paginas_processadas} de {r.atual.total_paginas ?? "?"}
+                {r.pendentes > 0 ? ` · depois dele, ${r.pendentes} documento(s) na fila` : ""}</p>
+              {r.atual.total_paginas ? <progress max={r.atual.total_paginas} value={r.atual.paginas_processadas} aria-label="Páginas processadas do documento atual" /> : null}
+            </div>
           )}
           {fila.length > 0 ? (
             <table className="tabela">
@@ -58,7 +62,8 @@ export function FilaTrabalho({ aoFechar }: { aoFechar: () => void }) {
                 <tr key={f.documento_id}>
                   <td><a href={linkDocumento(f.documento_id)}>{f.titulo ?? f.documento_id}</a></td>
                   <td>{ROTULOS_ESTADO[f.estado] ?? f.estado}</td>
-                  <td>{f.paginas_processadas}{f.total_paginas ? ` de ${f.total_paginas}` : ""}</td>
+                  <td>{f.paginas_processadas}{f.total_paginas ? ` de ${f.total_paginas}` : ""}
+                    {f.total_paginas && f.estado === "processando" ? <progress max={f.total_paginas} value={f.paginas_processadas} aria-hidden /> : null}</td>
                   <td>{f.mensagem ?? ""}</td>
                   <td>{(f.estado === "erro" || f.estado === "cancelado") && (
                     <button className="botao discreto" onClick={() => void comando(api.post(`/api/documentos/${f.documento_id}/reindexar`))}><RotateCcw aria-hidden size={13} /> Retomar</button>
@@ -77,7 +82,7 @@ export function FilaTrabalho({ aoFechar }: { aoFechar: () => void }) {
             <tr key={t.id}>
               <td><a href={linkDocumento(t.documento_id)}>{t.titulo ?? t.documento_id}</a> <span className="subtitulo">({String(t.parametros.idioma ?? "")})</span></td>
               <td>{ROTULOS_ESTADO[t.estado] ?? t.estado}{t.mensagem ? ` · ${t.mensagem}` : ""}</td>
-              <td>{t.processadas} de {t.total}</td>
+              <td>{t.processadas} de {t.total}{t.total > 0 && <progress max={t.total} value={t.processadas} aria-hidden />}</td>
               <td>{t.falhas}</td>
               <td>{formatarData(t.atualizado_em)}</td>
               <td className="grupo-botoes">

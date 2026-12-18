@@ -161,12 +161,14 @@ function DialogoConfirmacao({ pedido, fechar }: { pedido: PedidoConfirmacao; fec
     <div className="fundo-modal" onMouseDown={(e) => e.target === e.currentTarget && fechar(false)}>
       <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="titulo-confirmacao" aria-describedby="texto-confirmacao">
         <h2 id="titulo-confirmacao">{pedido.titulo}</h2>
-        <p id="texto-confirmacao">{pedido.mensagem}</p>
-        <div className="acoes">
-          <button ref={cancelarRef} className="botao" onClick={() => fechar(false)}>Cancelar</button>
-          <button className={`botao ${pedido.perigo ? "perigo" : "primario"}`} onClick={() => fechar(true)}>
-            {pedido.rotuloConfirmar ?? "Confirmar"}
-          </button>
+        <div className="modal-corpo">
+          <p id="texto-confirmacao">{pedido.mensagem}</p>
+          <div className="acoes">
+            <button ref={cancelarRef} className="botao" onClick={() => fechar(false)}>Cancelar</button>
+            <button className={`botao ${pedido.perigo ? "perigo" : "primario"}`} onClick={() => fechar(true)}>
+              {pedido.rotuloConfirmar ?? "Confirmar"}
+            </button>
+          </div>
         </div>
       </div>
     </div>

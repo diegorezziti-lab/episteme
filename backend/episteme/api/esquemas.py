@@ -317,7 +317,8 @@ class EstadoLeituraEntrada(BaseModel):
             return v
         if len(v) > 5000 or any(not k.isdigit() or x not in (0, 90, 180, 270) for k, x in v.items()):
             raise ValueError("Rotações por página inválidas.")
-        return {k: x for k, x in v.items() if x}
+        # 0 é mantido: uma página pode ficar na orientação original mesmo com o documento girado
+        return dict(v)
 
     @field_validator("zoom")
     @classmethod

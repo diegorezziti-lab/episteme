@@ -59,9 +59,10 @@ def test_fluxo_v030(tmp_path, capturas):  # noqa: F811
             p.locator("#entrada-pdf").set_input_files([str(f) for f in sorted(pdfs.iterdir())])
             dialogo = p.get_by_role("dialog")
             expect(dialogo.get_by_label("Somente a biblioteca central")).to_be_checked()
-            expect(dialogo).to_contain_text("sem vínculo com projeto")
+            # 006-A: o resumo do destino foi reescrito (texto alterado, mesma regra)
+            expect(dialogo).to_contain_text("Sem vínculo com projeto")
             dialogo.get_by_label("Biblioteca central e projeto ativo").check()
-            expect(dialogo).to_contain_text("serão vinculados ao projeto “Projeto sintético v0.3.0”")
+            expect(dialogo).to_contain_text("Vínculo com o projeto “Projeto sintético v0.3.0”")
             capturas(p, "30-destino-da-importacao")
             dialogo.get_by_role("button", name="Importar", exact=True).click()
             linhas = p.locator("table[aria-label=Documentos] tbody tr")
@@ -103,9 +104,11 @@ def test_fluxo_v030(tmp_path, capturas):  # noqa: F811
             expect(item).to_contain_text("Localizada no texto extraído")
             expect(item).to_contain_text("pág. física 1")
             expect(item).to_contain_text("não conferido")
-            item.get_by_label("Conferi no original").click()  # caixa controlada: o estado vem do servidor
+            # 006-A: a caixa "Conferi no original" virou a conferência humana com resultado explícito
+            item.get_by_role("button", name="Conferir no original").click()
+            item.get_by_role("button", name="Confere com o original").click()
             expect(item).to_contain_text("conferido no original")
-            expect(p.locator("a[href$='exportar?formato=docx']")).to_be_visible()
+            expect(p.get_by_role("button", name="DOCX").first).to_be_visible()  # exportação passou a ser botão (bloqueio/rascunho)
             capturas(p, "32-fichamento-com-citacao-conferida")
 
             # EVI-001/002/007: matriz com linha a partir do fichamento e fontes por célula
@@ -117,6 +120,8 @@ def test_fluxo_v030(tmp_path, capturas):  # noqa: F811
             expect(p.locator(".grade-matriz")).to_be_visible()
             p.get_by_role("button", name="Linha", exact=True).click()
             p.get_by_role("dialog").get_by_role("button", name="Fichamento de citações", exact=False).first.click()
+            # 006-A: prévia do mapeamento antes de criar a linha
+            p.get_by_role("dialog").get_by_role("button", name="Criar linha").click()
             expect(p.locator(".grade-matriz tbody tr")).to_have_count(1)
             capturas(p, "33-matriz-de-evidencias")
             p.locator(".grade-matriz tbody td.celula").nth(1).click()

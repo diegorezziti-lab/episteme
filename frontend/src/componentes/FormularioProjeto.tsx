@@ -74,7 +74,7 @@ export function Modal({ titulo, children, aoFechar, largo }: { titulo: string; c
     <div className="fundo-modal" onMouseDown={(e) => e.target === e.currentTarget && aoFechar()}>
       <div className={`modal${largo ? " largo" : ""}`} role="dialog" aria-modal="true" aria-labelledby="titulo-modal">
         <h2 id="titulo-modal">{titulo}</h2>
-        {children}
+        <div className="modal-corpo">{children}</div>
       </div>
     </div>
   );

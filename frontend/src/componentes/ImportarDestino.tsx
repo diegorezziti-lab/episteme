@@ -19,43 +19,59 @@ export function ImportarDestino({ arquivos, colecoes, etiquetas, aoConfirmar, ao
   const [etiqueta, setEtiqueta] = useState("");
   const projetoId = modo === "ativo" ? projetoAtivoId : modo === "outro" ? outro || null : null;
   const nomeProjeto = projetos.find((p) => p.id === projetoId)?.titulo;
+  const nomeColecao = colecoes.find((c) => c.id === colecao)?.nome;
+  const nomeEtiqueta = etiquetas.find((c) => c.id === etiqueta)?.nome;
+  const rotuloAtivo = ativo ? ativo.nome_curto ?? ativo.titulo : null;
   return (
     <Modal titulo={`Importar ${arquivos.length} arquivo(s)`} aoFechar={aoFechar}>
-      <ul className="lista-compacta">
-        {arquivos.slice(0, 6).map((a) => <li key={a.name}>{a.name}</li>)}
-        {arquivos.length > 6 && <li>… e mais {arquivos.length - 6}</li>}
-      </ul>
-      <fieldset className="grupo-radio vertical">
+      <details className="secao-compacta">
+        <summary>Arquivos selecionados ({arquivos.length})</summary>
+        <ul className="lista-compacta lista-arquivos">
+          {arquivos.slice(0, 30).map((a, i) => <li key={`${a.name}-${i}`} title={a.name}>{a.name}</li>)}
+          {arquivos.length > 30 && <li>… e mais {arquivos.length - 30}</li>}
+        </ul>
+      </details>
+      <fieldset className="grupo-radio vertical destino-importacao">
         <legend>Destino</legend>
-        <label><input type="radio" checked={modo === "central"} onChange={() => setModo("central")} /> Somente a biblioteca central</label>
-        <label><input type="radio" disabled={!ativo} checked={modo === "ativo"} onChange={() => setModo("ativo")} /> Biblioteca central e projeto ativo{ativo ? ` (${ativo.nome_curto ?? ativo.titulo})` : " (nenhum projeto ativo)"}</label>
-        <label><input type="radio" disabled={projetos.length === 0} checked={modo === "outro"} onChange={() => setModo("outro")} /> Biblioteca central e outro projeto</label>
+        <label><input type="radio" name="destino-imp" checked={modo === "central"} onChange={() => setModo("central")} /> <span>Somente a biblioteca central <em className="subtitulo">(padrão)</em></span></label>
+        <label><input type="radio" name="destino-imp" disabled={!ativo} checked={modo === "ativo"} onChange={() => setModo("ativo")} />
+          <span>Biblioteca central e projeto ativo{rotuloAtivo ? <>: <strong title={ativo?.titulo}>{rotuloAtivo}</strong></> : " (nenhum projeto ativo)"}</span></label>
+        <label><input type="radio" name="destino-imp" disabled={projetos.length === 0} checked={modo === "outro"} onChange={() => setModo("outro")} /> <span>Biblioteca central e outro projeto</span></label>
         {modo === "outro" && (
-          <select className="entrada" value={outro} onChange={(e) => setOutro(e.target.value)} aria-label="Projeto de destino">
-            <option value="">Escolha o projeto</option>
-            {projetos.map((p) => <option key={p.id} value={p.id}>{p.nome_curto ?? p.titulo}</option>)}
-          </select>
+          <label className="campo"><span>Projeto de destino</span>
+            <select value={outro} onChange={(e) => setOutro(e.target.value)}>
+              <option value="">Escolha o projeto</option>
+              {projetos.map((p) => <option key={p.id} value={p.id} title={p.titulo}>{p.nome_curto ?? p.titulo}</option>)}
+            </select>
+          </label>
         )}
       </fieldset>
-      <div className="grade-form">
-        <label htmlFor="imp-colecao">Coleção (opcional)</label>
-        <select id="imp-colecao" className="entrada" value={colecao} onChange={(e) => setColecao(e.target.value)}>
-          <option value="">Nenhuma</option>
-          {colecoes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-        </select>
-        <label htmlFor="imp-etiqueta">Etiqueta (opcional)</label>
-        <select id="imp-etiqueta" className="entrada" value={etiqueta} onChange={(e) => setEtiqueta(e.target.value)}>
-          <option value="">Nenhuma</option>
-          {etiquetas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-        </select>
+      <div className="linha-campos">
+        <label className="campo"><span>Coleção (opcional)</span>
+          <select id="imp-colecao" value={colecao} onChange={(e) => setColecao(e.target.value)}>
+            <option value="">Nenhuma</option>
+            {colecoes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+          </select>
+        </label>
+        <label className="campo"><span>Etiqueta (opcional)</span>
+          <select id="imp-etiqueta" value={etiqueta} onChange={(e) => setEtiqueta(e.target.value)}>
+            <option value="">Nenhuma</option>
+            {etiquetas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+          </select>
+        </label>
       </div>
-      <div className="aviso informacao">
-        Os arquivos irão para a biblioteca central{nomeProjeto ? ` e serão vinculados ao projeto “${nomeProjeto}”` : ", sem vínculo com projeto"}.
-        {colecao ? ` Coleção: ${colecoes.find((c) => c.id === colecao)?.nome}.` : ""}{etiqueta ? ` Etiqueta: ${etiquetas.find((c) => c.id === etiqueta)?.nome}.` : ""}
+      <div className="resumo-destino margem-topo" aria-live="polite">
+        <strong>Resumo do destino</strong>
+        <ul>
+          <li>{arquivos.length} arquivo(s) entram na biblioteca central.</li>
+          <li>{nomeProjeto ? <>Vínculo com o projeto <strong>“{nomeProjeto}”</strong>.</> : "Sem vínculo com projeto."}</li>
+          <li>Coleção: {nomeColecao ?? "nenhuma"} · Etiqueta: {nomeEtiqueta ?? "nenhuma"}.</li>
+          <li>A indexação roda em segundo plano; a biblioteca continua utilizável e o progresso aparece na fila de trabalho.</li>
+        </ul>
       </div>
       <div className="acoes">
-        <button className="botao primario" disabled={modo === "outro" && !outro} onClick={() => aoConfirmar({ projeto_id: projetoId, colecao_id: colecao || null, etiqueta_id: etiqueta || null })}>Importar</button>
         <button className="botao" onClick={aoFechar}>Cancelar</button>
+        <button className="botao primario" disabled={modo === "outro" && !outro} onClick={() => aoConfirmar({ projeto_id: projetoId, colecao_id: colecao || null, etiqueta_id: etiqueta || null })}>Importar</button>
       </div>
     </Modal>
   );
@@ -83,12 +99,12 @@ export function VincularProjetoLote({ documentos, acao, aoFechar, aoConcluir }: 
   };
   return (
     <Modal titulo={acao === "adicionar" ? "Vincular a um projeto" : "Desvincular de um projeto"} aoFechar={aoFechar}>
-      <select className="entrada" value={pid} onChange={(e) => setPid(e.target.value)} aria-label="Projeto">
+      <select value={pid} onChange={(e) => setPid(e.target.value)} aria-label="Projeto">
         <option value="">Escolha o projeto</option>
         {projetos.map((p) => <option key={p.id} value={p.id}>{p.nome_curto ?? p.titulo}</option>)}
       </select>
       {previa && (
-        <div className="aviso informacao" style={{ marginTop: 8 }}>
+        <div className="aviso informacao margem-topo">
           {acao === "adicionar"
             ? <>{previa.documentos} selecionado(s): {previa.novos_vinculos} serão vinculados; {previa.ja_vinculados} já estavam no projeto.</>
             : <>{previa.documentos} selecionado(s): {previa.vinculos_removidos} serão desvinculados; {previa.nao_vinculados} não estavam no projeto.

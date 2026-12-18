@@ -348,6 +348,12 @@ def test_rotacao_salva_por_documento_e_pagina_sem_alterar_o_pdf(cliente, cfg):
     assert cliente.put(f"/api/documentos/{did}/leitura", json={"pagina": 1, "zoom": "largura", "rotacao": 45}).status_code == 422
     r = cliente.put(f"/api/documentos/{did}/leitura", json={"pagina": 1, "zoom": "largura", "rotacao": 0, "rotacoes": {}}).json()
     assert r["rotacao"] == 0 and r["rotacoes"] == {}  # restaurar a orientação original
+    # página na orientação original com o documento girado: o 0 por página é preservado
+    r = cliente.put(f"/api/documentos/{did}/leitura", json={"pagina": 1, "zoom": "largura", "rotacao": 90, "rotacoes": {"3": 0}}).json()
+    assert r["rotacao"] == 90 and r["rotacoes"] == {"3": 0}
+    from episteme.servicos.ocr import rotacao_da_pagina
+    assert rotacao_da_pagina({"documento": 90, "paginas": {"3": 0}}, 3) == 0
+    assert rotacao_da_pagina({"documento": 90, "paginas": {"3": 0}}, 2) == 90
     pdf = cliente.get(f"/api/documentos/{did}/arquivo").content
     assert hashlib.sha256(pdf).hexdigest() == sha
 
@@ -412,3 +418,31 @@ def test_conferencia_da_v030_sem_justificativa_aparece_como_pendente(cliente):
     it = cliente.get(f"/api/fichamentos/{f['id']}").json()["trechos"][0]
     assert it["fonte"]["conferido_em"] and it["integridade"]["estado"] == "bloqueada"
     assert "falta a justificativa" in it["integridade"]["motivos"][0]
+
+
+# ------------------------------------------------------------------ backup e restauração isolada
+def test_backup_restaurado_em_pasta_isolada_preserva_campos_da_006a(cliente, cfg, tmp_path):
+    from episteme.servicos import backup
+
+    pid = _projeto(cliente)
+    did = _doc(cliente, "a.pdf", [PAG_A], META)
+    f = _fich(cliente, did, "Saude mental policial e um tema central e já resolvido.", pid)
+    fo = f["trechos"][0]["fonte"]
+    cliente.put(f"/api/fontes/{fo['id']}/conferencia", json={"conferida": True, "resultado": "diverge", "nota": "não confere"})
+    cliente.put(f"/api/fontes/{fo['id']}", json={"trecho": "Saude mental policial e um tema central.", "motivo": "corrigido"})
+    m = cliente.post(f"/api/projetos/{pid}/matrizes", json={"titulo": "M", "modelo": "livre"}).json()
+    m = cliente.post(f"/api/matrizes/{m['id']}/linhas", json={"documento_id": did}).json()
+    cliente.put(f"/api/documentos/{did}/leitura", json={"pagina": 1, "zoom": "largura", "rotacao": 90, "rotacoes": {"1": 0}})
+    antes = cliente.get("/api/fichamentos").json()
+    nome = cliente.post("/api/backups").json()["nome"]
+    rel = backup.restaurar_backup(cfg.pasta_backups / nome, tmp_path / "restaurada")
+    assert rel["contagens_conferem"] is True
+    con = sqlite3.connect(tmp_path / "restaurada" / "episteme.db")
+    try:
+        versao, verif = con.execute("SELECT versao, verificacao FROM fonte_documental WHERE id = ?", (fo["id"],)).fetchone()
+        rot = con.execute("SELECT rotacao, rotacoes FROM estado_leitura WHERE documento_id = ?", (did,)).fetchone()
+        rev = con.execute("SELECT version_num FROM alembic_version").fetchone()[0]
+    finally:
+        con.close()
+    assert versao == 2 and verif == "localizada" and rot[0] == 90 and '"1": 0' in rot[1] and rev == "0005"
+    assert cliente.get("/api/fichamentos").json() == antes  # a base em uso não é tocada
