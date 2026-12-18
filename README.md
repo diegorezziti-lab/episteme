@@ -5,6 +5,8 @@ Estação de trabalho científica pessoal e local, usada pelo navegador do Windo
 **Versão atual: 0.3.0 (biblioteca consolidada, OCR local sob demanda, fichamentos e matriz de evidências).** Inclui projetos com notas; biblioteca central de PDFs com originais preservados por SHA-256; extração e busca no texto com página física e editorial; coleções, etiquetas, destaques e anotações; OCR local opcional com o Tesseract instalado por você; fichamentos em seis modalidades com conferência das citações no texto do documento; matrizes de evidências com fonte por célula; bancos de conceitos e de argumentos; referências ABNT só com metadados aprovados; exportação para Word (DOCX), Excel (XLSX) e Markdown.
 Ela **não** inclui inteligência artificial, modelos de linguagem, importação de DOCX/TXT/RIS/BibTeX nem consultas automáticas a bases externas (a consulta ao Crossref só acontece quando você pede). Veja [BACKLOG.md](BACKLOG.md).
 
+**Em desenvolvimento: v0.4.0.** A etapa 006-A (integridade das citações, edição de conceitos e argumentos, revisão dos formulários, rotação de visualização) está no código-fonte, sem pacote de distribuição. A versão instalável continua sendo a 0.3.0. Progresso: [docs/PROGRESSO_v0.4.0.md](docs/PROGRESSO_v0.4.0.md).
+
 **Já usa a v0.2.1?** Siga [docs/ATUALIZACAO_v0.3.0.md](docs/ATUALIZACAO_v0.3.0.md): instale a 0.3.0 em outra pasta; o primeiro início faz backup e atualiza o banco sozinho. Versões anteriores à 0.2.1 devem passar primeiro pela 0.2.1.
 
 Os dados ficam no seu computador. Nenhum documento é enviado à internet: o serviço escuta somente em `127.0.0.1`.
@@ -98,6 +100,7 @@ Execute `scripts\testar.cmd`. O script instala as dependências de teste (pytest
 | [BACKLOG.md](BACKLOG.md) | o que falta, por incremento |
 | [DECISIONS.md](DECISIONS.md) | decisões do Product Owner e da engenharia |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | arquitetura técnica implementada |
+| [docs/PROGRESSO_v0.4.0.md](docs/PROGRESSO_v0.4.0.md) | progresso da v0.4.0 em desenvolvimento (etapas 006-A em diante) e como retomar |
 | [docs/RELATORIO_v0.3.0.md](docs/RELATORIO_v0.3.0.md) | relatório de entrega da v0.3.0: escopo, testes, medições, limitações |
 | [docs/ATUALIZACAO_v0.3.0.md](docs/ATUALIZACAO_v0.3.0.md) | atualização da v0.2.1 para a v0.3.0 e procedimento de volta |
 | [docs/HOMOLOGACAO_WINDOWS_v0.3.0.md](docs/HOMOLOGACAO_WINDOWS_v0.3.0.md) | roteiro de homologação manual no Windows |

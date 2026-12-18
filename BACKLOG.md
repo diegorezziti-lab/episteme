@@ -1,6 +1,18 @@
 # Backlog
 
-Atualizado em 18/12/2026, após a versão 0.3.0. A ordem e o escopo seguem o ROADMAP aprovado; nada aqui está autorizado sem aprovação do Product Owner.
+Atualizado em 18/12/2026, após a etapa 006-A da v0.4.0 (em desenvolvimento). A ordem e o escopo seguem o ROADMAP aprovado; nada aqui está autorizado sem aprovação do Product Owner.
+
+## v0.4.0 — etapa 006-A concluída no Linux; próximas etapas
+
+Progresso detalhado e como retomar: `docs/PROGRESSO_v0.4.0.md`.
+
+- [ ] Aguardar o PROMPT 006-B (não iniciar o módulo de investigação sem autorização).
+- [ ] Validar no Windows, quando houver entrega: formulários em telas reais, rotação do Bardin digitalizado, exportações abertas no Word/Excel com os novos estilos (alerta, citação longa, larguras do XLSX).
+- [ ] Editor de células: histórico de versões da célula na interface (a API `GET /api/matrizes/celulas/{id}/versoes` existe; a tela mostra só o estado atual).
+- [ ] Reordenar colunas da matriz por arrastar (hoje pelo editor de colunas).
+- [ ] Posição de rolagem da matriz preservada ao trocar de tela (preservada só enquanto a tela está aberta).
+- [ ] Equivalência de metadados além de autores (títulos com subtítulo, editoras abreviadas): hoje a comparação é textual sem distinção de maiúsculas.
+- [ ] Limite curta/longa da citação por linhas reais (hoje 240 caracteres, E48).
 
 ## Pendências da v0.3.0
 

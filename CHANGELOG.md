@@ -2,6 +2,37 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões seguem SemVer.
 
+## [0.4.0 — em desenvolvimento] — etapa 006-A — 18/12/2026 — Integridade das citações e estabilização
+
+Etapa sem pacote de distribuição, sem instalador e sem IA generativa. Revisão de esquema `0005` (migração testada a partir de bancos 0004 da v0.3.0). Testado só no Linux.
+
+### Corrigido
+- Citação direta "Não localizada" podia ser copiada como citação ABNT válida. Agora a cópia e a exportação definitivas são recusadas pelo servidor (409, com as pendências); só o rascunho marcado é permitido (E45).
+- Fichamento teórico importado na matriz caía em "Resultados" e Autor/ano ficava vazio. Agora há prévia com mapeamento escolhido pelo pesquisador; autor/ano vem dos metadados aprovados (E50).
+- "Favorávei" → "Favorável" (rótulos no singular e no plural passaram a ser mapas próprios).
+- Formulários e modais desalinhados (importação, fichamentos, matrizes, linha, célula, conceitos, argumentos): corrigidas as quatro causas estruturais nos componentes comuns (E49).
+- Em fichamentos de paráfrase/síntese/interpretação, o texto do documento era gravado como texto do pesquisador; agora a redação do pesquisador é campo próprio e o trecho fica como apoio.
+- Camada de texto do PDF.js desalinhada em páginas com rotação (agora há as regras de rotação do PDF.js).
+
+### Adicionado
+- Conferência humana com resultado (confere / não confere), justificativa obrigatória quando a conferência automática diverge, invalidação e versão ao alterar trecho, documento ou página (E46).
+- Seletor de fonte comum: nova fonte, fonte já registrada (reuso por cópia vinculada, E47) ou destaque/anotação; correção de fonte com histórico.
+- Conceitos: renomear, editar definição (texto, natureza com "síntese", autor, ano, referencial, observações, fonte), editar relações, histórico. Corrigir uma citação direta digitada errado não exige excluir.
+- Argumentos: editar enunciado, reclassificar evidência com justificativa, editar notas, histórico; contagens com aviso de que não indicam veracidade.
+- Matrizes: estados vazia / não informado / não se aplica; largura de coluna ajustável e salva; cabeçalho e primeira coluna fixos; expandir células; editor lateral grande; natureza "metadado".
+- Metadados: preenchimento direto dos campos ausentes na revisão, aprovação de várias sugestões de uma vez, origem da sugestão em destaque, organizadores e editores separados dos autores, alerta de divergência só quando os elementos são comparáveis.
+- Importação: resumo do destino antes de confirmar, nomes longos de projeto sem quebrar o layout; fila de trabalho com barras de progresso por contagens reais.
+- Visualizador: girar 90° nos dois sentidos, restaurar, por documento ou só a página; persistido; destaques preservados; PDF intocado (E51). OCR pode considerar a rotação.
+- Exportação: chamada ABNT NBR 10520:2023 (caixa mista, até 3 autores), citação curta/longa (E48), modo rascunho com pendências, XLSX com larguras, quebra, alturas, filtros e coluna de integridade (E52).
+
+### Testes alterados (mudança de requisito, não para "passar")
+- Revisão de esquema esperada `0004` → `0005` em `test_atualizacao`, `test_sistema`, `test_migracao` e `test_migracao_0003`.
+- `test_v030::test_14`: conferir uma citação não localizada sem justificativa agora é recusado (400); com justificativa, aceito.
+- `test_v030::test_18`: chamada em caixa mista conforme NBR 10520:2023.
+- `test_v030::test_evi007`: sem mapeamento, nada vai para "Resultados"; com mapeamento explícito, a célula é documental com fonte.
+- `test_organizacao::test_estado_de_leitura`: a resposta inclui `rotacao` e `rotacoes`.
+- `e2e/test_fluxo_v030`: novos rótulos do resumo de importação, conferência por botões, exportação por botão e prévia do mapeamento.
+
 ## [0.3.0] — 18/12/2026 — Biblioteca consolidada, OCR local, fichamentos e matriz de evidências (PROMPT 005)
 
 Revisão de esquema `0004` (migração automática com backup prévio; o índice de busca é reconstruído sem reextrair texto). Nenhum modelo de linguagem, embedding, banco vetorial ou agente de IA. Atualização direta apenas a partir da v0.2.1.

@@ -123,6 +123,18 @@ A migração 0003 marca para reprocessamento (`pendente`, mensagem própria) os 
 
 A migração 0004 recria a tabela FTS5 com as colunas `texto` e `variantes`, recria os gatilhos e reconstrói o índice a partir de `pagina` (nenhum texto é reextraído).
 
+### Revisão 0005 (v0.4.0, etapa 006-A: integridade e fontes)
+
+| Tabela / coluna | Finalidade | Regras |
+|---|---|---|
+| `fonte_documental.conferencia_resultado`, `conferencia_justificativa`, `conferencia_verificacao` | resultado da conferência humana, justificativa e a verificação automática no momento da conferência | conferências da v0.3.0 migram como `confere` (E46) |
+| `fonte_documental.versao`, `origem_fonte_id` | versão da fonte (histórico em `registro_versao`, entidade `fonte`) e origem quando reaproveitada | alterar trecho/documento/página invalida a conferência humana |
+| `matriz_celula.estado_preenchimento` | `preenchida`, `vazia`, `nao_informado`, `nao_aplicavel` | separado da natureza (E50) |
+| `metadado_documento.organizadores`, `editores` | responsáveis "(org.)" e "(ed.)" | separados dos autores |
+| `estado_leitura.rotacao`, `rotacoes` | rotação de visualização do documento e por página | o PDF não é alterado (E51) |
+
+A integridade de cada citação é calculada no servidor (`servicos/fontes.integridade`) e devolvida com itens, definições, evidências e células; as rotas de cópia (`GET /api/fontes/{id}/citacao`) e de exportação recusam o modo final com `IntegridadeBloqueada` (409 + `pendencias`) e aceitam `modo=rascunho`.
+
 ### Indexação sem travar a interface (SIS-002, v0.3.0)
 
 Causa medida: a extração e a normalização de um documento rodavam dentro de uma única transação de escrita longa, e a busca contava ocorrências em Python palavra a palavra. Correção: a extração grava em lotes curtos (`_gravar_lote`), sem transação aberta durante o PDFium; a normalização também grava em lotes; `Prioridade` + `MiddlewarePrioridade` fazem o trabalho de fundo ceder a vez sempre que há uma requisição da interface em andamento (folga de 20 ms, espera máxima de 0,5 s); a contagem de ocorrências usa expressões regulares compiladas. A pausa da indexação é persistente (`preferencia`), e a fila (`/api/indexacao/fila`) mostra o documento atual, páginas processadas, pendentes e erros, sem percentuais estimados. Medições em `docs/carga/`.
@@ -142,6 +154,10 @@ Causa medida: a extração e a normalização de um documento rodavam dentro de 
 ### Interface (v0.3.0)
 
 Novas telas: Fichamentos (`#/fichamentos[/id]`), Evidências (`#/evidencias/matrizes|conceitos|argumentos`), Revisão de metadados (`#/revisao`). Componentes: `FonteInfo` (página física e editorial com origem, origem do texto, conferência), `SeletorFonte`, `NovoFichamento` (a partir da seleção no visualizador ou de um destaque), `FilaTrabalho` (rodapé), `PainelOcr` (aba técnica), `ImportarDestino` e `VincularProjetoLote`. Menu recolhível em modo ícones; lateral da biblioteca redimensionável e com pesquisa.
+
+### Interface (v0.4.0, etapa 006-A)
+
+`componentes/Integridade.tsx`: `SeloIntegridade`, `AvisoIntegridade`, `ConferenciaHumana` e `BotaoExportar` (baixa por `fetch`; em 409 mostra as pendências e oferece o rascunho). `SeletorFonte` com abas (nova fonte, fonte registrada, destaque/anotação). Formulários seguem o padrão `.grade-form` (rótulo acima), `.linha-campos` (campos curtos lado a lado, com quebra) e `label.campo > span` (rótulo embutido); o `Modal` tem corpo rolável e ações fixas. Visualizador converte destaques entre a orientação original e a exibida (`paraExibicao`/`paraOriginal`).
 
 ### Busca (v0.2.1)
 
@@ -218,7 +234,7 @@ O encerramento acontece pela rota `/api/sistema/encerrar` (botão na interface o
 
 ## Regras para os próximos incrementos
 
-- Toda mudança de esquema passa por uma nova migração Alembic com teste. Nunca editar migrações publicadas (0001, 0002, 0003, 0004).
+- Toda mudança de esquema passa por uma nova migração Alembic com teste. Nunca editar migrações publicadas (0001, 0002, 0003, 0004, 0005).
 - Nenhuma chamada de rede de saída sem decisão aprovada e sem teste correspondente. A única existente é a consulta ao Crossref (E30), só por ação explícita.
 - Cores só pelos tokens de `tokens.css`, nunca valores soltos nos componentes.
 - Módulos ainda não implementados aparecem apenas como "Planejado", sem telas.
