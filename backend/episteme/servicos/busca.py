@@ -257,6 +257,7 @@ def buscar(
     deslocamento: int = 0,
     ordem_paginas: bool = False,
     agrupar: bool = False,
+    ordenar_grupos: str = "relevancia",
 ) -> dict:
     """Busca por página. Com ``agrupar``, a paginação (limite/deslocamento) conta documentos,
     ordenados pela melhor relevância de suas páginas; as páginas de cada documento vêm em ordem."""
@@ -304,6 +305,17 @@ def buscar(
             g = grupos.setdefault(ln.documento_id, {"documento_id": ln.documento_id, "relevancia": ln.relevancia, "linhas": []})
             g["linhas"].append(ln)
         ordem = list(grupos.values())
+        if ordenar_grupos != "relevancia":
+            ids_g = [g["documento_id"] for g in ordem]
+            tit = _titulos(s, ids_g)
+            if ordenar_grupos == "titulo":
+                ordem.sort(key=lambda g: (tit.get(g["documento_id"]) or "").casefold())
+            elif ordenar_grupos == "ocorrencias":
+                ordem.sort(key=lambda g: -sum(oc[ln.id]["total"] for ln in g["linhas"] if ln.id in oc))
+            elif ordenar_grupos == "ano":
+                anos = _anos(s, ids_g)
+                ordem.sort(key=lambda g: (not (anos.get(g["documento_id"]) or "").isdigit(),
+                                          -int(anos[g["documento_id"]]) if (anos.get(g["documento_id"]) or "").isdigit() else 0))
         visiveis = ordem[off : off + lim]
         exibidas = [ln for g in visiveis for ln in sorted(g["linhas"], key=lambda x: x.numero)[:100]]
     else:
@@ -325,10 +337,14 @@ def buscar(
             trechos[rid] = tr or ""
 
     titulos = _titulos(s, sorted({ln.documento_id for ln in exibidas}))
+    editoriais = _editoriais(s, [(ln.documento_id, ln.numero) for ln in exibidas])
 
     def _pagina(ln) -> dict:
         o = oc.get(ln.id)
         return {
+            "pagina_editorial": editoriais.get((ln.documento_id, ln.numero)) or _editorial_rotulo(ln.rotulo),
+            # INT-006: a página foi encontrada só pela forma alternativa de um hífen sem evidência
+            "somente_variante": bool(o is not None and o["total"] == 0),
             "documento_id": ln.documento_id,
             "titulo": titulos.get(ln.documento_id),
             "pagina": ln.numero,
@@ -371,6 +387,41 @@ def buscar(
     else:
         resposta["resultados"] = [_pagina(ln) for ln in exibidas]
     return resposta
+
+
+def _editorial_rotulo(rotulo: str | None) -> dict:
+    if rotulo:
+        return {"inicio": rotulo, "fim": None, "origem": "declarada_arquivo", "confirmada": False}
+    return {"inicio": None, "fim": None, "origem": "nao_identificada", "confirmada": False}
+
+
+def _editoriais(s: Session, pares: list[tuple[str, int]]) -> dict[tuple[str, int], dict]:
+    """INT-005: página editorial CADASTRADA pelo pesquisador para cada página física exibida."""
+    out: dict[tuple[str, int], dict] = {}
+    por_doc: dict[str, list[int]] = {}
+    for did, n in pares:
+        por_doc.setdefault(did, []).append(n)
+    for did, nums in por_doc.items():
+        for i in range(0, len(nums), 400):
+            lote = nums[i : i + 400]
+            ps = {"d": did} | {f"n{k}": v for k, v in enumerate(lote)}
+            for f, ini, fim, sem in s.execute(
+                text(f"SELECT pagina_fisica, inicio, fim, sem_numero FROM pagina_editorial WHERE documento_id = :d "
+                     f"AND pagina_fisica IN ({', '.join(':' + k for k in ps if k != 'd')})"), ps
+            ).all():
+                origem = "sem_numero" if sem else ("ambigua" if fim else "pesquisador")
+                out[(did, f)] = {"inicio": ini, "fim": fim, "origem": origem, "confirmada": not fim}
+    return out
+
+
+def _anos(s: Session, ids: list[str]) -> dict[str, str]:
+    if not ids:
+        return {}
+    params = {f"i{n}": v for n, v in enumerate(ids)}
+    lista = ", ".join(f":i{n}" for n in range(len(ids)))
+    return dict(s.execute(text(
+        "SELECT d.id, (SELECT m.ano FROM metadado_documento m WHERE m.documento_id = d.id ORDER BY m.versao DESC LIMIT 1) "
+        f"FROM documento d WHERE d.id IN ({lista})"), params).all())
 
 
 def _titulos(s: Session, ids: list[str]) -> dict[str, str]:
@@ -423,3 +474,23 @@ def cobertura(s: Session, projeto_id: str | None = None, documentos: list[str] |
         "paginas_sem_texto": sum((ln.paginas_sem_texto or 0) for ln in linhas),
         "paginas_com_problema": sum((ln.paginas_problema or 0) for ln in linhas),
     }
+
+
+def formatar_leitura(texto: str) -> str:
+    """Formatação SÓ para leitura (UX-017): junta quebras de linha internas a um parágrafo.
+    Mantém palavras e pontuação; parágrafos (linha em branco) e linhas terminadas em ponto
+    final, dois-pontos, interrogação ou exclamação seguidas de maiúscula continuam separados."""
+    linhas = texto.split("\n")
+    out: list[str] = []
+    for i, ln in enumerate(linhas):
+        if i == 0:
+            out.append(ln)
+            continue
+        ant = out[-1]
+        if not ln.strip() or not ant.strip():
+            out.append("\n" + ln)
+        elif ant.rstrip().endswith((".", ":", "?", "!")) and ln.lstrip()[:1].isupper():
+            out.append("\n" + ln)
+        else:
+            out.append(" " + ln.lstrip())
+    return "".join(out)

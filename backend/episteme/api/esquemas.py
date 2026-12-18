@@ -118,6 +118,7 @@ class MetadadosEntrada(BaseModel):
     issn: str | None = Field(default=None, max_length=40)
     data_disponibilizacao: str | None = Field(default=None, max_length=30)
     outros_identificadores: str | None = Field(default=None, max_length=2000)
+    numero_paginas: str | None = Field(default=None, max_length=20)  # BIB-016: total de páginas do livro
 
     @field_validator("*", mode="before")
     @classmethod
@@ -163,6 +164,11 @@ class DocumentoSaida(Saida):
     campos_faltantes: list[str] = []
     sugestoes_pendentes: int = 0
     possiveis_duplicatas: list[str] = []
+    # v0.3.0
+    pesquisabilidade: dict | None = None  # INT-007
+    nome_exibicao: str | None = None  # BIB-015: título aprovado ou, provisoriamente, o nome do arquivo
+    titulo_provisorio: bool = False
+    alertas: list[str] = []  # BIB-016 e outros pontos que pedem revisão humana
 
 
 class ResultadoImportacaoSaida(BaseModel):
@@ -315,3 +321,4 @@ class BuscaEntrada(BaseModel):
     limite: int = Field(default=50, ge=1, le=200)
     agrupar: bool = False  # agrupa por documento (a paginação passa a contar documentos)
     ordem: str = Field(default="relevancia", pattern="^(relevancia|pagina)$")
+    ordenar_grupos: str = Field(default="relevancia", pattern="^(relevancia|titulo|ano|ocorrencias)$")  # UX-016

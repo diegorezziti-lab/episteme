@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from episteme import __version__
 from episteme.api import esquemas as E
-from episteme.api import rotas_b, rotas_c
+from episteme.api import rotas_b, rotas_c, rotas_d, rotas_evidencias, rotas_fichamentos
 from episteme.api.listagem import documentos_saida, filtrar_ordenar
 from episteme.banco import criar_engine, fabrica_sessoes, fts5_disponivel, revisao_atual
 from episteme.config import Configuracao, parece_pasta_sincronizada
@@ -29,7 +29,9 @@ from episteme.modelos import (
     CAMPOS_METADADO,
     TIPOS_DOCUMENTO,
     TIPOS_PROJETO,
+    Colecao,
     Documento,
+    Etiqueta,
     ColecaoDocumento,
     EtiquetaDocumento,
     MetadadoDocumento,
@@ -40,6 +42,7 @@ from episteme.modelos import (
 from episteme.seguranca import COOKIE, MiddlewareSeguranca
 from episteme.servicos import armazenamento, auditoria, backup, sugestoes
 from episteme.servicos.indexador import Indexador, Prioridade
+from episteme.servicos.tarefas import ExecutorTarefas
 from episteme.servicos.erros import ConfirmacaoNecessaria, ErroEpisteme, NaoEncontrado
 
 log = logging.getLogger("episteme")
@@ -90,20 +93,24 @@ def criar_app(
     Sessoes = fabrica_sessoes(engine)
     prioridade = Prioridade()
     indexador = Indexador(cfg, engine, ao_concluir=lambda s, did: sugestoes.gerar(s, cfg, did), prioridade=prioridade)
+    executor = ExecutorTarefas(cfg, engine, prioridade, caminho_tesseract=lambda: cfg.extras.get("caminho_tesseract"))
 
     @asynccontextmanager
     async def ciclo(_app: FastAPI):
         if indexacao_automatica:
             indexador.iniciar()
+            executor.iniciar()
         try:
             yield
         finally:
+            executor.parar()
             indexador.parar()
 
     app = FastAPI(
         title="Episteme", version=__version__, docs_url=None, redoc_url=None, openapi_url=None, lifespan=ciclo
     )
     app.state.indexador = indexador
+    app.state.tarefas = executor
     app.state.cfg = cfg
     app.state.engine = engine
     app.state.encerrar = encerrar
@@ -358,6 +365,8 @@ def criar_app(
         tipo: str | None = None,
         incompletos: bool = False,
         ordem: str = "recentes",
+        somente_diretos: bool = False,
+        texto: str | None = None,
         s: Session = Depends(sessao),
     ):
         q = select(Documento).order_by(Documento.criado_em.desc())
@@ -367,20 +376,31 @@ def criar_app(
                 ProjetoDocumento.projeto_id == projeto_id
             )
         if colecao_id:
-            q = q.join(ColecaoDocumento, ColecaoDocumento.documento_id == Documento.id).where(
-                ColecaoDocumento.colecao_id == colecao_id
-            )
+            # BIB-010: por padrão, a coleção inclui os documentos das subcoleções (sem duplicar).
+            alvo = {colecao_id}
+            if not somente_diretos:
+                pais = dict(s.execute(select(Colecao.id, Colecao.pai_id)).all())
+                mudou = True
+                while mudou:
+                    novos = {c for c, p in pais.items() if p in alvo and c not in alvo}
+                    alvo |= novos
+                    mudou = bool(novos)
+            q = q.where(Documento.id.in_(
+                select(ColecaoDocumento.documento_id).where(ColecaoDocumento.colecao_id.in_(alvo))
+            ))
         if etiqueta_id:
             q = q.join(EtiquetaDocumento, EtiquetaDocumento.documento_id == Documento.id).where(
                 EtiquetaDocumento.etiqueta_id == etiqueta_id
             )
         itens = documentos_saida(s, list(s.execute(q).scalars()))
-        return filtrar_ordenar(itens, autor=autor, ano=ano, tipo=tipo, incompletos=incompletos, ordem=ordem)
+        return filtrar_ordenar(itens, autor=autor, ano=ano, tipo=tipo, incompletos=incompletos, ordem=ordem, texto=texto)
 
     @app.post("/api/documentos/importar")
     def importar(
         arquivos: list[UploadFile] = File(...),
         projeto_id: str | None = Form(default=None),
+        colecoes: str | None = Form(default=None),  # BIB-012: ids separados por vírgula (opcional)
+        etiquetas: str | None = Form(default=None),
         s: Session = Depends(sessao),
     ):
         if not arquivos:
@@ -389,6 +409,14 @@ def criar_app(
             raise ErroEpisteme("Importe no máximo 100 arquivos por vez.")
         if projeto_id:
             _projeto(s, projeto_id)
+        ids_col = [x for x in (colecoes or "").split(",") if x.strip()]
+        ids_etq = [x for x in (etiquetas or "").split(",") if x.strip()]
+        for cid in ids_col:
+            if s.get(Colecao, cid) is None:
+                raise NaoEncontrado("Coleção não encontrada.")
+        for eid in ids_etq:
+            if s.get(Etiqueta, eid) is None:
+                raise NaoEncontrado("Etiqueta não encontrada.")
         resultados = []
         for arq in arquivos:
             try:
@@ -402,6 +430,14 @@ def criar_app(
                     armazenamento.nome_seguro(arq.filename), "erro", mensagem="Falha inesperada; nada foi gravado."
                 )
             resultados.append(E.ResultadoImportacaoSaida(**r.__dict__))
+            if r.documento_id and r.status in ("importado", "duplicado") and (ids_col or ids_etq):
+                for cid in ids_col:
+                    if s.get(ColecaoDocumento, (cid, r.documento_id)) is None:
+                        s.add(ColecaoDocumento(colecao_id=cid, documento_id=r.documento_id))
+                for eid in ids_etq:
+                    if s.get(EtiquetaDocumento, (eid, r.documento_id)) is None:
+                        s.add(EtiquetaDocumento(etiqueta_id=eid, documento_id=r.documento_id))
+                s.commit()
         indexador.notificar()
         return {"resultados": resultados}
 
@@ -527,6 +563,9 @@ def criar_app(
 
     rotas_b.registrar(app, cfg, sessao, indexador)
     rotas_c.registrar(app, cfg, sessao)
+    rotas_d.registrar(app, cfg, sessao, indexador, executor)
+    rotas_fichamentos.registrar(app, cfg, sessao)
+    rotas_evidencias.registrar(app, cfg, sessao)
 
     # ---------- Interface ----------
     if PASTA_INTERFACE.exists():

@@ -19,6 +19,7 @@ from sqlalchemy import (
     JSON,
     Boolean,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     String,
@@ -148,6 +149,7 @@ CAMPOS_METADADO = (
     "issn",
     "data_disponibilizacao",
     "outros_identificadores",
+    "numero_paginas",
 )
 VERSOES_DOCUMENTAIS = ("versao_editorial", "manuscrito_aceito", "manuscrito_autor", "preprint", "outra")
 
@@ -187,6 +189,8 @@ class MetadadoDocumento(Base):
     issn: Mapped[str | None] = mapped_column(String(40), nullable=True)
     data_disponibilizacao: Mapped[str | None] = mapped_column(String(30), nullable=True)
     outros_identificadores: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # rev. 0004 (BIB-016): total de páginas de um LIVRO (≠ ``paginas``, intervalo de artigo/capítulo)
+    numero_paginas: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
     documento: Mapped[Documento] = relationship(back_populates="metadados")
 
@@ -239,6 +243,9 @@ class Pagina(Base):
     rotulo: Mapped[str | None] = mapped_column(String(40), nullable=True)
     texto: Mapped[str] = mapped_column(Text, default="")  # normalizado (busca e leitura)
     texto_extraido: Mapped[str | None] = mapped_column(Text, nullable=True)  # rev. 0003: como o PDFium entregou
+    # rev. 0004 (INT-006): formas alternativas de hífen sem evidência, uma por linha. Só para
+    # recuperação (indexadas no FTS); nunca exibidas como texto do documento. NULL = ainda não calculadas.
+    variantes: Mapped[str | None] = mapped_column(Text, nullable=True)
     normalizacao: Mapped[str | None] = mapped_column(String(20), nullable=True)  # rev. 0003: versão das regras
     ajustes: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # rev. 0003: contagem por regra
     origem: Mapped[str] = mapped_column(String(20), default="camada_texto")
@@ -398,3 +405,314 @@ class SignificadoCor(Base):
 
     cor: Mapped[str] = mapped_column(String(20), primary_key=True)
     significado: Mapped[str] = mapped_column(String(120))
+
+
+# ======================================================================
+# Revisão 0004 — v0.3.0 (OCR, fila, fichamentos, matriz de evidências)
+# ======================================================================
+
+
+class Preferencia(Base):
+    """Preferências e estados persistentes do programa (ex.: fila de indexação pausada)."""
+
+    __tablename__ = "preferencia"
+
+    chave: Mapped[str] = mapped_column(String(60), primary_key=True)
+    valor: Mapped[dict | list | str | int | bool | None] = mapped_column(JSON, nullable=True)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+ESTADOS_OCR_PAGINA = ("ok", "sem_texto", "falha")
+
+
+class PaginaOcr(Base):
+    """Texto RECONHECIDO por OCR, guardado à parte do texto extraído da camada do PDF (BIB-009).
+
+    Registra ferramenta, versão, idioma e parâmetros. ``confianca_media`` é a média das
+    confianças por palavra informadas pela ferramenta (0–100): indicador, não garantia.
+    """
+
+    __tablename__ = "pagina_ocr"
+    __table_args__ = (UniqueConstraint("documento_id", "numero"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    documento_id: Mapped[str] = mapped_column(ForeignKey("documento.id", ondelete="CASCADE"), index=True)
+    numero: Mapped[int] = mapped_column(Integer)
+    arquivo_sha256: Mapped[str] = mapped_column(String(64))
+    texto: Mapped[str] = mapped_column(Text, default="")
+    confianca_media: Mapped[float | None] = mapped_column(Float, nullable=True)
+    palavras: Mapped[int] = mapped_column(Integer, default=0)
+    ferramenta: Mapped[str] = mapped_column(String(40))
+    versao_ferramenta: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    idioma: Mapped[str] = mapped_column(String(40))
+    parametros: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    estado: Mapped[str] = mapped_column(String(20), default="ok")
+    mensagem: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    processado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+ESTADOS_TAREFA = ("pendente", "processando", "pausada", "concluida", "cancelada", "erro")
+
+
+class Tarefa(Base):
+    """Fila persistente de tarefas longas sob demanda (OCR). Sobrevive ao reinício."""
+
+    __tablename__ = "tarefa"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    tipo: Mapped[str] = mapped_column(String(20))
+    documento_id: Mapped[str] = mapped_column(ForeignKey("documento.id", ondelete="CASCADE"), index=True)
+    parametros: Mapped[dict] = mapped_column(JSON)
+    estado: Mapped[str] = mapped_column(String(20), default="pendente", index=True)
+    total: Mapped[int] = mapped_column(Integer, default=0)
+    processadas: Mapped[int] = mapped_column(Integer, default=0)
+    falhas: Mapped[int] = mapped_column(Integer, default=0)
+    mensagem: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class MarcadorDocumento(Base):
+    """Ajuste LOCAL do sumário (UX-015): renomear/ocultar um marcador do PDF ou criar um manual.
+    O PDF não é alterado; ``chave`` identifica o marcador original (posição na árvore)."""
+
+    __tablename__ = "marcador_documento"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    documento_id: Mapped[str] = mapped_column(ForeignKey("documento.id", ondelete="CASCADE"), index=True)
+    chave: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    titulo: Mapped[str] = mapped_column(String(300))
+    pagina: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    oculto: Mapped[bool] = mapped_column(Boolean, default=False)
+    manual: Mapped[bool] = mapped_column(Boolean, default=False)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+ORIGENS_TEXTO_FONTE = ("camada_texto", "normalizado", "ocr", "manual")
+ESTADOS_VERIFICACAO = (
+    "nao_verificada", "localizada", "localizada_normalizada", "ambigua", "ocr", "nao_localizada",
+)
+
+
+class FonteDocumental(Base):
+    """Vínculo rastreável entre um conteúdo do pesquisador e um ponto do documento (FIC-003, EVI-002).
+
+    Guarda o SHA-256 do arquivo, a página física, a página editorial com a ORIGEM da
+    informação, o trecho e a origem do texto. ``verificacao`` é o resultado da conferência
+    textual automática (sem IA); ``conferido_em`` registra a conferência HUMANA do original.
+    """
+
+    __tablename__ = "fonte_documental"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    documento_id: Mapped[str | None] = mapped_column(ForeignKey("documento.id", ondelete="SET NULL"), nullable=True, index=True)
+    arquivo_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    pagina: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    pagina_editorial: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    pagina_editorial_origem: Mapped[str] = mapped_column(String(30), default="nao_identificada")
+    trecho: Mapped[str] = mapped_column(Text, default="")
+    origem_texto: Mapped[str] = mapped_column(String(20), default="camada_texto")
+    destaque_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    verificacao: Mapped[str] = mapped_column(String(30), default="nao_verificada")
+    verificacao_detalhe: Mapped[str | None] = mapped_column(Text, nullable=True)
+    verificado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    conferido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    conferencia_nota: Mapped[str | None] = mapped_column(Text, nullable=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class ModeloRegistro(Base):
+    """Modelo (template) de fichamento ou de matriz. ``sistema`` = modelo fornecido pelo programa."""
+
+    __tablename__ = "modelo_registro"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    tipo: Mapped[str] = mapped_column(String(20))  # fichamento | matriz
+    chave: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    nome: Mapped[str] = mapped_column(String(200))
+    descricao: Mapped[str | None] = mapped_column(Text, nullable=True)
+    definicao: Mapped[dict] = mapped_column(JSON)
+    sistema: Mapped[bool] = mapped_column(Boolean, default=False)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+MODALIDADES_FICHAMENTO = ("bibliografico", "conteudo", "citacoes", "critico", "metodologico", "tematico")
+TIPOS_TRECHO = ("citacao_direta", "parafrase", "sintese", "interpretacao", "comentario_critico", "hipotese", "questao")
+ESTADOS_REVISAO = ("rascunho", "em_revisao", "revisado")
+
+
+class Fichamento(Base):
+    __tablename__ = "fichamento"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    projeto_id: Mapped[str | None] = mapped_column(ForeignKey("projeto.id", ondelete="CASCADE"), nullable=True, index=True)
+    documento_id: Mapped[str | None] = mapped_column(ForeignKey("documento.id", ondelete="SET NULL"), nullable=True, index=True)
+    modalidade: Mapped[str] = mapped_column(String(30))
+    modelo_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    titulo: Mapped[str] = mapped_column(String(300))
+    campos: Mapped[dict] = mapped_column(JSON, default=dict)
+    temas: Mapped[list] = mapped_column(JSON, default=list)
+    estado_revisao: Mapped[str] = mapped_column(String(20), default="rascunho")
+    versao: Mapped[int] = mapped_column(Integer, default=1)
+    origem_fichamento_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class FichamentoTrecho(Base):
+    """Item do fichamento com natureza epistemológica explícita (FIC-002)."""
+
+    __tablename__ = "fichamento_trecho"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    fichamento_id: Mapped[str] = mapped_column(ForeignKey("fichamento.id", ondelete="CASCADE"), index=True)
+    ordem: Mapped[int] = mapped_column(Integer, default=0)
+    tipo: Mapped[str] = mapped_column(String(30))
+    texto: Mapped[str] = mapped_column(Text, default="")
+    fonte_id: Mapped[str | None] = mapped_column(ForeignKey("fonte_documental.id", ondelete="SET NULL"), nullable=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class RegistroVersao(Base):
+    """Instantâneo de uma versão anterior de fichamento, matriz, conceito ou argumento."""
+
+    __tablename__ = "registro_versao"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    entidade: Mapped[str] = mapped_column(String(30))
+    entidade_id: Mapped[str] = mapped_column(String(36), index=True)
+    versao: Mapped[int] = mapped_column(Integer)
+    dados: Mapped[dict] = mapped_column(JSON)
+    motivo: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+TIPOS_COLUNA = ("texto", "numero", "data", "selecao", "documento", "trecho", "conceito", "estado_revisao")
+NATUREZAS_CELULA = ("documental", "autoral", "nao_informada")
+
+
+class Matriz(Base):
+    __tablename__ = "matriz"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    projeto_id: Mapped[str] = mapped_column(ForeignKey("projeto.id", ondelete="CASCADE"), index=True)
+    titulo: Mapped[str] = mapped_column(String(300))
+    modelo: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    descricao: Mapped[str | None] = mapped_column(Text, nullable=True)
+    colunas: Mapped[list] = mapped_column(JSON, default=list)
+    versao: Mapped[int] = mapped_column(Integer, default=1)
+    origem_matriz_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class MatrizLinha(Base):
+    __tablename__ = "matriz_linha"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    matriz_id: Mapped[str] = mapped_column(ForeignKey("matriz.id", ondelete="CASCADE"), index=True)
+    ordem: Mapped[int] = mapped_column(Integer, default=0)
+    documento_id: Mapped[str | None] = mapped_column(ForeignKey("documento.id", ondelete="SET NULL"), nullable=True)
+    fichamento_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class MatrizCelula(Base):
+    __tablename__ = "matriz_celula"
+    __table_args__ = (UniqueConstraint("linha_id", "coluna_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    linha_id: Mapped[str] = mapped_column(ForeignKey("matriz_linha.id", ondelete="CASCADE"), index=True)
+    coluna_id: Mapped[str] = mapped_column(String(40))
+    valor: Mapped[dict | list | str | int | float | None] = mapped_column(JSON, nullable=True)
+    natureza: Mapped[str] = mapped_column(String(20), default="nao_informada")
+    observacao: Mapped[str | None] = mapped_column(Text, nullable=True)
+    versao: Mapped[int] = mapped_column(Integer, default=1)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class CelulaFonte(Base):
+    __tablename__ = "celula_fonte"
+
+    celula_id: Mapped[str] = mapped_column(ForeignKey("matriz_celula.id", ondelete="CASCADE"), primary_key=True)
+    fonte_id: Mapped[str] = mapped_column(ForeignKey("fonte_documental.id", ondelete="CASCADE"), primary_key=True)
+    nota: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class Conceito(Base):
+    __tablename__ = "conceito"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    projeto_id: Mapped[str] = mapped_column(ForeignKey("projeto.id", ondelete="CASCADE"), index=True)
+    nome: Mapped[str] = mapped_column(String(200))
+    observacoes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    versao: Mapped[int] = mapped_column(Integer, default=1)
+    origem_conceito_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class DefinicaoConceito(Base):
+    """Uma definição de um conceito, por um autor. Várias convivem; nada é consolidado automaticamente."""
+
+    __tablename__ = "definicao_conceito"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    conceito_id: Mapped[str] = mapped_column(ForeignKey("conceito.id", ondelete="CASCADE"), index=True)
+    texto: Mapped[str] = mapped_column(Text)
+    natureza: Mapped[str] = mapped_column(String(30), default="citacao_direta")
+    autor: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    ano: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    referencial: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    observacoes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    fonte_id: Mapped[str | None] = mapped_column(ForeignKey("fonte_documental.id", ondelete="SET NULL"), nullable=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class RelacaoDefinicao(Base):
+    __tablename__ = "relacao_definicao"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    conceito_id: Mapped[str] = mapped_column(ForeignKey("conceito.id", ondelete="CASCADE"), index=True)
+    origem_id: Mapped[str] = mapped_column(ForeignKey("definicao_conceito.id", ondelete="CASCADE"))
+    destino_id: Mapped[str] = mapped_column(ForeignKey("definicao_conceito.id", ondelete="CASCADE"))
+    tipo: Mapped[str] = mapped_column(String(30))  # convergencia | divergencia | complementaridade
+    nota: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+RELACOES_EVIDENCIA = ("favoravel", "contraria", "contextual", "limitadora")
+TIPOS_NOTA_ARGUMENTO = ("observacao", "interpretacao", "hipotese", "lacuna")
+
+
+class Argumento(Base):
+    __tablename__ = "argumento"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    projeto_id: Mapped[str] = mapped_column(ForeignKey("projeto.id", ondelete="CASCADE"), index=True)
+    enunciado: Mapped[str] = mapped_column(Text)
+    observacoes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    versao: Mapped[int] = mapped_column(Integer, default=1)
+    origem_argumento_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class ArgumentoEvidencia(Base):
+    __tablename__ = "argumento_evidencia"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    argumento_id: Mapped[str] = mapped_column(ForeignKey("argumento.id", ondelete="CASCADE"), index=True)
+    relacao: Mapped[str] = mapped_column(String(20))
+    fonte_id: Mapped[str | None] = mapped_column(ForeignKey("fonte_documental.id", ondelete="SET NULL"), nullable=True)
+    nota: Mapped[str | None] = mapped_column(Text, nullable=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class ArgumentoNota(Base):
+    __tablename__ = "argumento_nota"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    argumento_id: Mapped[str] = mapped_column(ForeignKey("argumento.id", ondelete="CASCADE"), index=True)
+    tipo: Mapped[str] = mapped_column(String(20))
+    texto: Mapped[str] = mapped_column(Text)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)

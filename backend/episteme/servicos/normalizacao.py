@@ -31,8 +31,12 @@ R6. Hífen de fim de linha. O PDFium junta as duas linhas e marca o ponto com U+
     d) a primeira parte é prefixo que exige hífen, com acento (pós, pré, vice, recém, além,
        aquém, bem; self, well, cross) → manter;
     e) as duas partes, com ao menos 4 letras, aparecem como palavras isoladas no documento
-       (saúde-doença) → manter;
+       (saúde-doença) → manter, como **presunção**;
     f) caso contrário → unir, contando como **presumida**.
+    Nos casos sem evidência do documento (a com as duas formas, e, f), a forma NÃO escolhida
+    é guardada em ``pagina.variantes`` (v0.3.0, INT-006) e indexada só para recuperação: a
+    busca encontra a página pelas duas formas, e a interface avisa quando o resultado veio
+    só da forma alternativa. O texto normalizado exibido não muda.
     Nada é completado ou corrigido além disso; nenhuma IA é usada.
 
 Problemas de ordem de leitura (colunas, páginas duplas) não são reordenados aqui: o texto
@@ -85,6 +89,10 @@ class Resultado:
     texto: str
     ajustes: Ajustes
     mapa: list[int] | None = field(default=None)
+    # INT-006: forma alternativa de cada decisão de hífen sem evidência suficiente
+    # (unida presumida → forma hifenizada; ambígua/mantida por presunção → forma unida).
+    # Só alimenta a RECUPERAÇÃO (índice); nunca é exibida como transcrição do documento.
+    variantes: list[str] = field(default_factory=list)
 
 
 def dobrar(palavra: str) -> str:
@@ -163,7 +171,7 @@ def vocabulario(textos_extraidos: Iterable[str]) -> dict[str, int]:
 
 
 def _decidir_hifen(antes: str, depois: str, voc: dict[str, int]) -> str:
-    """Devolve 'unir', 'unir_presumido', 'manter' ou 'ambiguo'."""
+    """Devolve 'unir', 'unir_presumido', 'manter', 'manter_presumido' ou 'ambiguo'."""
     a, d = dobrar(antes), dobrar(depois)
     unida, hifenizada = a + d, f"{a}-{d}"
     tem_unida, tem_hif = voc.get(unida, 0) > 0, voc.get(hifenizada, 0) > 0
@@ -180,7 +188,7 @@ def _decidir_hifen(antes: str, depois: str, voc: dict[str, int]) -> str:
     if antes.casefold() in PREFIXOS_COM_HIFEN:
         return "manter"
     if len(a) >= 4 and len(d) >= 4 and voc.get(a, 0) > 0 and voc.get(d, 0) > 0:
-        return "manter"
+        return "manter_presumido"
     return "unir_presumido"
 
 
@@ -193,6 +201,7 @@ def normalizar(bruto: str, voc: dict[str, int] | None = None, com_mapa: bool = F
     padrao = re.compile(r"([^\W_]+)(\ufffe|[\-\u2010]\ufffe|[\-\u2010] *\n *)([^\W_]+)")
     partes_c: list[str] = []
     partes_o: list[int] = []
+    variantes: list[str] = []
     pos = 0
     for m in padrao.finditer(texto):
         antes, depois = m.group(1), m.group(3)
@@ -204,10 +213,13 @@ def normalizar(bruto: str, voc: dict[str, int] | None = None, com_mapa: bool = F
             aj.hifens_unidos += 1
             if decisao == "unir_presumido":
                 aj.hifens_unidos_presumidos += 1
+                variantes.append(f"{antes}-{depois}")
         else:
             aj.hifens_mantidos += 1
             if decisao == "ambiguo":
                 aj.hifens_ambiguos += 1
+            if decisao in ("ambiguo", "manter_presumido"):
+                variantes.append(antes + depois)
             partes_c.append("-")
             partes_o.append(origem[ini_sep])
         pos = fim_sep
@@ -235,7 +247,7 @@ def normalizar(bruto: str, voc: dict[str, int] | None = None, com_mapa: bool = F
     aj.suspeitos = sum(
         1 for c in final if c == "\ufffd" or unicodedata.category(c) in ("Co", "Cs", "Cn")
     )
-    return Resultado(final, aj, out_o if com_mapa else None)
+    return Resultado(final, aj, out_o if com_mapa else None, variantes)
 
 
 def normalizar_documento(textos_extraidos: list[str]) -> list[Resultado]:

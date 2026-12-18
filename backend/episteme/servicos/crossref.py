@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from episteme import __version__
 from episteme.modelos import MetadadoSugerido
-from episteme.servicos import auditoria
+from episteme.servicos import auditoria, autores
 from episteme.servicos.erros import ErroEpisteme
 from episteme.servicos.normalizacao import dobrar
 from episteme.servicos.sugestoes import metadados_atuais
@@ -141,8 +141,12 @@ def gerar_sugestoes(s: Session, documento_id: str, doi: str, msg: dict) -> dict:
             divergencias.append({"campo": campo, "arquivo_ou_aprovado": referencia, "crossref": valor})
         elif campo == "ano" and str(referencia).strip() != str(valor):
             divergencias.append({"campo": campo, "arquivo_ou_aprovado": referencia, "crossref": valor})
-        elif campo == "autores" and isinstance(referencia, list) and len(referencia) != len(valor):
-            divergencias.append({"campo": campo, "arquivo_ou_aprovado": referencia, "crossref": valor})
+        elif campo == "autores" and isinstance(referencia, list):
+            # BIB-013: "John M. Violanti" × "Violanti, John M." é só diferença de apresentação
+            cmp = autores.comparar_listas(referencia, valor)
+            if cmp["classe"] not in ("identica", "apresentacao"):
+                divergencias.append({"campo": campo, "arquivo_ou_aprovado": referencia, "crossref": valor,
+                                     "classe": cmp["classe"], "descricao": cmp["descricao"]})
     existentes = {
         (m.campo, m.valor) for m in s.execute(select(MetadadoSugerido).where(MetadadoSugerido.documento_id == documento_id)).scalars()
     }

@@ -148,12 +148,13 @@ def registrar(
         return busca.buscar(
             s, dados.consulta, projeto_id=projeto_id, documentos=documentos,
             limite=dados.limite, deslocamento=dados.deslocamento,
-            ordem_paginas=dados.ordem == "pagina", agrupar=dados.agrupar,
+            ordem_paginas=dados.ordem == "pagina", agrupar=dados.agrupar, ordenar_grupos=dados.ordenar_grupos,
         )
 
     @app.get("/api/busca/contexto")
     def contexto_busca(
-        documento_id: str, pagina: int, q: str = Query(min_length=1, max_length=500), s: Session = Depends(sessao)
+        documento_id: str, pagina: int, q: str = Query(min_length=1, max_length=500), leitura: bool = False,
+        s: Session = Depends(sessao),
     ):
         _documento(s, documento_id)
         pg = s.execute(
@@ -162,7 +163,12 @@ def registrar(
         if pg is None:
             raise NaoEncontrado("Página ainda não indexada.")
         c = busca.traduzir(q)
-        return {"pagina": pagina, "trechos": busca.contexto(pg.texto or "", c.itens)}
+        trechos = busca.contexto(pg.texto or "", c.itens)
+        if leitura:  # UX-017: só apresentação; palavras e pontuação são mantidas
+            trechos = [[{**sg, "texto": busca.formatar_leitura(sg["texto"])} for sg in t] for t in trechos]
+        return {"pagina": pagina, "trechos": trechos, "leitura": leitura, "origem_texto": pg.origem,
+                "aviso": "Formatação para leitura: quebras de linha internas foram unidas. Não é transcrição literal."
+                if leitura else None}
 
     @app.get("/api/documentos/{did}/busca")
     def buscar_no_documento(did: str, q: str = Query(min_length=1, max_length=500), s: Session = Depends(sessao)):

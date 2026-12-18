@@ -68,6 +68,21 @@ def _contagens(conn: sqlite3.Connection) -> dict[str, int]:
         "etiquetas": "etiqueta",
         "destaques": "destaque",
         "anotacoes": "anotacao",
+        # revisão 0003
+        "paginacoes_editoriais": "pagina_editorial",
+        # revisão 0004 (v0.3.0)
+        "paginas_ocr": "pagina_ocr",
+        "fontes_documentais": "fonte_documental",
+        "fichamentos": "fichamento",
+        "trechos_de_fichamento": "fichamento_trecho",
+        "versoes_registradas": "registro_versao",
+        "matrizes": "matriz",
+        "linhas_de_matriz": "matriz_linha",
+        "celulas_de_matriz": "matriz_celula",
+        "conceitos": "conceito",
+        "definicoes": "definicao_conceito",
+        "argumentos": "argumento",
+        "evidencias_de_argumento": "argumento_evidencia",
     }
     existentes = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     return {

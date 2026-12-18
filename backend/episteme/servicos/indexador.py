@@ -23,7 +23,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from episteme.config import Configuracao
-from episteme.modelos import Documento, Indexacao, Pagina, agora
+from episteme.modelos import Documento, Indexacao, Pagina, Preferencia, agora
 from episteme.servicos import extracao, normalizacao
 
 log = logging.getLogger("episteme.indexador")
@@ -31,6 +31,7 @@ log = logging.getLogger("episteme.indexador")
 TAMANHO_LOTE = 20
 TEMPO_MAX_LOTE = 0.5  # segundos: um lote é gravado ao atingir 20 páginas ou este tempo
 LOTE_NORMALIZACAO = 50
+CHAVE_PAUSA = "indexacao_pausada"
 
 
 class Prioridade:
@@ -119,6 +120,7 @@ class Indexador:
 
     def iniciar(self) -> None:
         self.recuperar_interrompidos()
+        self.pausado = self._ler_pausa()
         if self._thread is None or not self._thread.is_alive():
             self._parar.clear()
             self._thread = threading.Thread(target=self._laco, name="episteme-indexador", daemon=True)
@@ -135,19 +137,41 @@ class Indexador:
         self._sinal.set()
 
     def pausar(self) -> None:
-        """Pausa a fila após a página atual, sem cancelar nada (os documentos ficam pendentes)."""
+        """Pausa a fila após a página atual, sem cancelar nada (os documentos ficam pendentes).
+        A pausa é persistente: continua valendo depois de reiniciar o programa."""
         self.pausado = True
+        self._gravar_pausa(True)
 
     def continuar(self) -> None:
         self.pausado = False
+        self._gravar_pausa(False)
         self._sinal.set()
+
+    def _gravar_pausa(self, valor: bool) -> None:
+        with Session(self.engine) as s:
+            p = s.get(Preferencia, CHAVE_PAUSA)
+            if p is None:
+                s.add(Preferencia(chave=CHAVE_PAUSA, valor=valor))
+            else:
+                p.valor = valor
+            s.commit()
+
+    def _ler_pausa(self) -> bool:
+        try:
+            with Session(self.engine) as s:
+                p = s.get(Preferencia, CHAVE_PAUSA)
+                return bool(p and p.valor)
+        except Exception:  # noqa: BLE001 - banco antigo sem a tabela: sem pausa
+            return False
 
     def _laco(self) -> None:
         while not self._parar.is_set():
             self._sinal.wait(timeout=30)
             self._sinal.clear()
             try:
-                while not self._parar.is_set() and not self.pausado and self.processar_proximo():
+                while not self._parar.is_set() and not self.pausado and (
+                    self.processar_proximo() or self.completar_variantes()
+                ):
                     pass
             except Exception:  # noqa: BLE001 - a thread nunca pode morrer silenciosamente
                 log.exception("falha inesperada no indexador")
@@ -244,6 +268,40 @@ class Indexador:
             with self._trava:
                 self.atual = None
                 self._cancelar.discard(did)
+        return True
+
+    def completar_variantes(self) -> bool:
+        """Calcula as variantes de hífen (INT-006) de um documento já indexado que ainda não as
+        tem (bases vindas da v0.2.1). Usa só o texto extraído gravado; o texto exibido não muda.
+        Devolve True se processou um documento."""
+        with Session(self.engine) as s:
+            did = s.execute(
+                select(Pagina.documento_id)
+                .join(Indexacao, Indexacao.documento_id == Pagina.documento_id)
+                .where(
+                    Indexacao.estado == "concluido",
+                    Pagina.variantes.is_(None),
+                    Pagina.texto_extraido.is_not(None),
+                    Pagina.origem == "camada_texto",
+                )
+                .limit(1)
+            ).scalar_one_or_none()
+            if did is None:
+                return False
+            with self._trava:
+                self.atual = did
+            try:
+                self._normalizar_em_lotes(s, did)
+                # páginas que não podem ter variantes (sem texto extraído) ficam marcadas como vazias
+                s.execute(
+                    update(Pagina)
+                    .where(Pagina.documento_id == did, Pagina.variantes.is_(None))
+                    .values(variantes="")
+                )
+                s.commit()
+            finally:
+                with self._trava:
+                    self.atual = None
         return True
 
     def _cancelado(self, did: str) -> bool:
@@ -352,6 +410,9 @@ class Indexador:
                 s.commit()
                 return
             self._normalizar_em_lotes(s, did)
+            from episteme.servicos.tarefas import reaplicar_ocr  # noqa: PLC0415
+
+            reaplicar_ocr(s, did)  # OCR já feito deste arquivo volta às páginas sem texto
             self._atualizar_contagens(s, reg)
             reg.estado = "concluido"
             reg.mensagem = None
@@ -410,6 +471,7 @@ class Indexador:
             if pg is None or pg.origem == "ocr":
                 continue
             pg.texto = r.texto
+            pg.variantes = "\n".join(r.variantes)
             pg.ajustes = r.ajustes.como_dict() or None
             pg.estado = extracao.avaliar(r.texto)
             pg.num_caracteres = len(r.texto)
@@ -430,6 +492,7 @@ class Indexador:
             if pg is None or pg.texto_extraido is None:
                 continue
             pg.texto = r.texto
+            pg.variantes = "\n".join(r.variantes)
             pg.ajustes = r.ajustes.como_dict() or None
             pg.estado = extracao.avaliar(r.texto)
             pg.num_caracteres = len(r.texto)
@@ -462,7 +525,25 @@ class Indexador:
                         "paginas_processadas": reg.paginas_processadas,
                         "total_paginas": reg.total_paginas,
                     }
+            fila = [
+                {"documento_id": did, "estado": est, "paginas_processadas": pp, "total_paginas": tp, "mensagem": msg}
+                for did, est, pp, tp, msg in s.execute(
+                    select(Indexacao.documento_id, Indexacao.estado, Indexacao.paginas_processadas,
+                           Indexacao.total_paginas, Indexacao.mensagem)
+                    .where(Indexacao.estado.in_(("pendente", "processando", "erro", "cancelado")))
+                    .order_by(Indexacao.atualizado_em)
+                    .limit(200)
+                ).all()
+            ]
+            variantes_pendentes = s.scalar(
+                select(func.count(func.distinct(Pagina.documento_id))).where(
+                    Pagina.variantes.is_(None), Pagina.texto_extraido.is_not(None)
+                )
+            ) or 0
         return {
+            "pausado": self.pausado,
+            "fila": fila,
+            "variantes_pendentes": variantes_pendentes,
             "pendentes": por_estado.get("pendente", 0),
             "processando": por_estado.get("processando", 0),
             "concluidos": por_estado.get("concluido", 0),

@@ -339,8 +339,12 @@ def test_biblioteca_com_500_registros_30_colecoes_100_etiquetas(cliente):
     assert len(docs) == 500
     t = time.perf_counter()
     assert len(cliente.get("/api/colecoes").json()) == 30 and len(cliente.get("/api/etiquetas").json()) == 100
-    filtrado = cliente.get(f"/api/documentos?colecao_id={col3}").json()
+    # v0.3.0 (BIB-010): o filtro por coleção passou a incluir as subcoleções por padrão; a contagem
+    # só de vínculos diretos continua verificada com somente_diretos=true.
+    filtrado = cliente.get(f"/api/documentos?colecao_id={col3}&somente_diretos=true").json()
     assert len(filtrado) == 500 // 30 + (1 if 3 < 500 % 30 else 0)
+    hierarquico = cliente.get(f"/api/documentos?colecao_id={col3}").json()  # col3 + subcoleções 13 e 23
+    assert len(hierarquico) == len({d["id"] for d in hierarquico}) == 17 + 17 + 16
     ids = [d["id"] for d in docs[:300]]
     r = cliente.post("/api/lote/classificacao", json={"documentos": ids, "acao": "adicionar", "etiquetas": etq_ids}).json()
     t_ops = time.perf_counter() - t
