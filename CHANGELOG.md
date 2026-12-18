@@ -2,6 +2,38 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões seguem SemVer.
 
+## [0.3.0] — 18/12/2026 — Biblioteca consolidada, OCR local, fichamentos e matriz de evidências (PROMPT 005)
+
+Revisão de esquema `0004` (migração automática com backup prévio; o índice de busca é reconstruído sem reextrair texto). Nenhum modelo de linguagem, embedding, banco vetorial ou agente de IA. Atualização direta apenas a partir da v0.2.1.
+
+### Corrigido
+- SIS-002: a interface travava durante a indexação de muitos PDFs. Causa reproduzida e medida no Linux: extração e normalização dentro de uma transação de escrita longa (gravar estado de leitura chegava a 5 s) e contagem de ocorrências da busca em Python (busca de 3,2 s de mediana durante a indexação). Agora a indexação grava em lotes curtos, cede a vez às ações da interface e a contagem usa expressões regulares: com 5.571 páginas, as ações interativas ficaram entre 3 e 25 ms de mediana e a busca em 0,6 s durante a indexação.
+- INT-007: livros sem nenhum texto apareciam como "Pesquisável". Agora há sete estados (Aguardando indexação, Indexando, Pesquisável, Parcialmente pesquisável, Não pesquisável — requer OCR, Indexação interrompida, Falha de indexação), com páginas totais, pesquisáveis e sem texto; estados sem texto não usam a cor de sucesso.
+- BIB-013: o Crossref acusava divergência em "John M. Violanti" × "Violanti, John M."; a comparação de autoria agora é por classes e só acusa divergência real.
+- BIB-012: importar com um projeto ativo vinculava tudo ao projeto sem aviso; o destino agora é escolhido e mostrado antes de confirmar (padrão: só a biblioteca central).
+- BIB-011: unificação de etiquetas com falha intermitente (não reproduzida). Corrigidas as causas possíveis encontradas: filtro apontando para etiqueta incorporada (agora avisa e limpa o filtro), prévia que continuava valendo depois de mudar a seleção (agora é descartada) e bloqueios de escrita durante a indexação (eliminados pelo SIS-002).
+- O backup feito pela v0.3.0 antes da migração agora é restaurável pela v0.2.1 sem acusar divergência falsa de contagem (achado do teste cruzado).
+
+### Adicionado
+- INT-005: página física e página editorial nos resultados de busca, com a origem (confirmada pelo pesquisador, página dupla não confirmada, sem numeração, rótulo do PDF não conferido, não identificada); confirmação da página editorial por trecho.
+- INT-006: formas alternativas de hifenização indexadas só para recuperação (o texto exibido não muda); a busca avisa quando a página foi encontrada só pela forma alternativa.
+- BIB-009: OCR local opcional com o Tesseract instalado pelo pesquisador (português e inglês), sob demanda: só páginas sem texto, páginas escolhidas ou documento inteiro; pausa, retomada, cancelamento e falha por página; texto de OCR guardado à parte com ferramenta, versão, idioma, parâmetros e confiança média; PDF e SHA-256 preservados. Nada é baixado.
+- SIS-002: fila de trabalho no rodapé (documento atual, páginas, pendentes, erros, tarefas de OCR), pausa da indexação persistente entre reinícios.
+- BIB-010: coleção inclui subcoleções por padrão, contando documentos distintos; opção "somente vinculados diretamente".
+- BIB-012: vínculo e desvínculo de documentos a projetos em lote, com prévia; desvincular não exclui nada.
+- BIB-014: tela de revisão de metadados (incompletos, sugestões lado a lado com a origem, alertas, duplicatas, navegação entre documentos, abrir o original).
+- BIB-015: nome do arquivo como nome provisório de exibição, nunca como título.
+- BIB-016: campo "Total de páginas (livro)" separado do intervalo de páginas; valores existentes preservados e sinalizados para revisão.
+- UX-013 a UX-018: menu recolhível em modo ícones; lateral da biblioteca redimensionável, com pesquisa de coleções e alvos maiores; paginação editorial acessível pela barra do visualizador; marcadores técnicos do PDF sinalizados, com renomear, ocultar e marcadores manuais (PDF intocado); grupos de resultados recolhíveis e ordenáveis (relevância, título, ano, ocorrências); contexto em formato de leitura com o texto bruto disponível; distinção entre filtrar a lista e buscar no conteúdo.
+- Fichamentos (FIC-001 a FIC-006): seis modalidades (bibliográfico, de conteúdo, de citações, crítico, metodológico, temático) e modelos próprios pela API; itens tipados (citação direta, paráfrase, síntese, interpretação, comentário crítico, hipótese, questão); criação a partir de trecho selecionado, destaque ou anotação; fonte rastreável com conferência automática em níveis e conferência humana; versões; reutilização em outro projeto com origem; filtros por projeto, modalidade, estado, tema, autor e texto.
+- Evidências (EVI-001 a EVI-007): matrizes com modelos (caracterização de estudos, revisão de literatura, conceitual, argumentos, documental, livre), colunas tipadas, natureza de cada célula, várias fontes por célula, sinalização de célula sem fonte, versões, linha criada a partir de fichamento; banco de conceitos (definições lado a lado, relações declaradas, sem consolidação); banco de argumentos (evidências favoráveis, contrárias, contextuais e limitadoras, notas separadas, contagens com aviso).
+- Exportação: fichamentos e bancos em DOCX e Markdown; matrizes em XLSX (com abas de rastreabilidade e referências) e Markdown; cópia de citação com referência ABNT. Referências e chamadas ABNT usam só metadados aprovados; o que falta é listado como pendência.
+- Testes: 32 testes de backend novos (`test_v030.py`, testes 1 a 22 do PROMPT 005 e complementos), um fluxo de ponta a ponta novo, corpus sintético (livros, duas colunas, páginas só com imagem, PDFs sem texto) e teste de carga com 24 PDFs e 5.571 páginas.
+
+### Alterado
+- Os testes que conferem a revisão do banco passaram de `0003` para `0004` (7 asserções); o teste da biblioteca grande da v0.2.1 passou a pedir `somente_diretos=true` na contagem direta e ganhou a verificação hierárquica (BIB-010 mudou o comportamento padrão); os testes de navegador anteriores confirmam o destino no diálogo de importação e usam os rótulos novos ("pág. física", "Parcialmente pesquisável"). Nenhum teste foi removido ou desativado.
+- Menu "Evidências" deixou de ser "Planejado".
+
 ## [0.2.1] — 18/12/2026 — Consolidação da Biblioteca Científica (PROMPT 004)
 
 Revisão de esquema `0003` (migração automática com backup prévio; o texto é reprocessado em segundo plano, com o texto anterior pesquisável até ser substituído). Nenhum recurso de IA. Incremento C não iniciado.

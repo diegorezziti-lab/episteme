@@ -532,6 +532,12 @@ def test_19_migracao_da_v021_preserva_dados_e_reconstroi_indice(cfg, tmp_path):
     """)
     con.commit()
     antes = {t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in ("documento", "pagina", "pagina_editorial", "destaque")}
+    # O backup automático pré-migração (banco 0003) registra só as chaves que a v0.2.1 confere na
+    # restauração; uma chave a mais faria a v0.2.1 acusar divergência falsa (achado do teste cruzado).
+    from episteme.servicos.backup import _contagens
+    assert set(_contagens(con)) == {"projetos", "notas", "documentos", "arquivos_originais", "vinculos_projeto_documento",
+                                    "versoes_de_metadados", "paginas_indexadas", "sugestoes_de_metadados", "colecoes",
+                                    "etiquetas", "destaques", "anotacoes"}
     con.close()
     migrar(banco)
     con = sqlite3.connect(banco)
@@ -540,6 +546,7 @@ def test_19_migracao_da_v021_preserva_dados_e_reconstroi_indice(cfg, tmp_path):
     assert con.execute("SELECT texto FROM pagina WHERE numero = 1").fetchone()[0] == "avaliacao psicologica do grupo"
     assert con.execute("SELECT count(*) FROM pagina_fts WHERE pagina_fts MATCH 'psicologica'").fetchone()[0] == 1
     assert con.execute("SELECT count(*) FROM pagina WHERE variantes IS NULL").fetchone()[0] == 2
+    assert _contagens(con)["paginacoes_editoriais"] == 1 and _contagens(con)["fichamentos"] == 0
     con.close()
     from episteme.banco import criar_engine
     eng = criar_engine(banco)

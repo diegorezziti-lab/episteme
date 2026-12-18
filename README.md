@@ -2,10 +2,10 @@
 
 Estação de trabalho científica pessoal e local, usada pelo navegador do Windows e escrita em português brasileiro.
 
-**Versão atual: 0.2.1 (Incremento B, Biblioteca científica, com correção do ciclo de reinício nos testes).** Inclui projetos com notas; biblioteca central de PDFs com originais preservados por SHA-256; extração de texto por página e busca no conteúdo (frases, E/OU/NÃO, sem distinção de acentos); sugestões de metadados com origem, sempre sujeitas à sua aprovação; coleções e etiquetas; visualizador com seleção de texto, busca no documento, destaques e anotações por projeto; backup e restauração verificados.
-Ela **não** inclui inteligência artificial, OCR, importação de DOCX/TXT/RIS/BibTeX nem consultas a bases externas (veja [BACKLOG.md](BACKLOG.md)).
+**Versão atual: 0.3.0 (biblioteca consolidada, OCR local sob demanda, fichamentos e matriz de evidências).** Inclui projetos com notas; biblioteca central de PDFs com originais preservados por SHA-256; extração e busca no texto com página física e editorial; coleções, etiquetas, destaques e anotações; OCR local opcional com o Tesseract instalado por você; fichamentos em seis modalidades com conferência das citações no texto do documento; matrizes de evidências com fonte por célula; bancos de conceitos e de argumentos; referências ABNT só com metadados aprovados; exportação para Word (DOCX), Excel (XLSX) e Markdown.
+Ela **não** inclui inteligência artificial, modelos de linguagem, importação de DOCX/TXT/RIS/BibTeX nem consultas automáticas a bases externas (a consulta ao Crossref só acontece quando você pede). Veja [BACKLOG.md](BACKLOG.md).
 
-**Já usa a v0.1.0?** Siga [docs/ATUALIZACAO_v0.2.0.md](docs/ATUALIZACAO_v0.2.0.md) com o pacote da 0.2.1: instale em outra pasta; o primeiro início faz backup e atualiza o banco sozinho. **Já usa a v0.2.0?** Siga [docs/ATUALIZACAO_v0.2.1.md](docs/ATUALIZACAO_v0.2.1.md) (sem mudança no banco).
+**Já usa a v0.2.1?** Siga [docs/ATUALIZACAO_v0.3.0.md](docs/ATUALIZACAO_v0.3.0.md): instale a 0.3.0 em outra pasta; o primeiro início faz backup e atualiza o banco sozinho. Versões anteriores à 0.2.1 devem passar primeiro pela 0.2.1.
 
 Os dados ficam no seu computador. Nenhum documento é enviado à internet: o serviço escuta somente em `127.0.0.1`.
 
@@ -24,7 +24,7 @@ Requisitos: Windows 10 ou 11 de 64 bits e cerca de 500 MB livres. Não é precis
    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
    ```
    Depois, feche e abra o PowerShell de novo.
-2. **Desbloqueie e extraia o pacote.** Clique com o botão direito em `Episteme-v0.2.1.zip`, vá em **Propriedades**, marque **Desbloquear** e clique em **OK**. Sem isso, o Controle de Aplicativo Inteligente do Windows 11 bloqueia os scripts. Depois, extraia em uma pasta local, como `C:\Programas\Episteme`. Não use uma pasta do OneDrive.
+2. **Desbloqueie e extraia o pacote.** Clique com o botão direito em `Episteme-v0.3.0.zip`, vá em **Propriedades**, marque **Desbloquear** e clique em **OK**. Sem isso, o Controle de Aplicativo Inteligente do Windows 11 bloqueia os scripts. Depois, extraia em uma pasta local, como `C:\Programas\Episteme`. Não use uma pasta do OneDrive.
 3. **Execute** `scripts\instalar.cmd` com um duplo clique. O script:
    - baixa o Python 3.14 e as bibliotecas com as versões fixadas em `backend/uv.lock`;
    - registra as versões instaladas em `versoes-instaladas.txt`;
@@ -59,7 +59,7 @@ A pasta pode ser alterada em **Configurações → Pasta de dados**. A mudança 
 - Ao importar, o texto de cada PDF é extraído em segundo plano, página por página. O rodapé mostra o progresso, e a biblioteca permite interromper e retomar. O PDF nunca é alterado.
 - Busque pela caixa no topo da tela ou pelo menu **Busca no texto**. Use aspas para frases exatas, `OU`, `NÃO` (ou `-palavra`) e `palavra*` para prefixo. Acentos e maiúsculas são ignorados. Um clique no resultado abre o documento na página certa.
 - No visualizador, selecione um trecho para destacar (quatro cores) ou copiar. **Ctrl+F** busca no documento e **F3** vai à próxima ocorrência. Destaques e anotações pertencem ao projeto ativo; sem projeto ativo, ficam na biblioteca central.
-- Páginas sem camada de texto (por exemplo, digitalizadas, em branco ou só com imagem) não são pesquisáveis nesta versão (não há OCR). A aba **Detalhes técnicos** do documento lista essas páginas, com link para abri-las.
+- Páginas sem camada de texto (por exemplo, digitalizadas, em branco ou só com imagem) só ficam pesquisáveis depois de OCR. O OCR é opcional, local e pedido por documento na aba **Detalhes técnicos**; exige o Tesseract instalado por você (o Episteme não baixa programas nem idiomas). A aba **Detalhes técnicos** do documento lista essas páginas, com link para abri-las.
 - Entre aspas, a busca encontra só a frase exata, mesmo quando ela quebra de uma linha para outra. O resultado mostra quantos documentos, páginas e ocorrências foram encontrados e pode ser agrupado por documento.
 
 ### Organização da biblioteca (v0.2.1)
@@ -69,9 +69,18 @@ A pasta pode ser alterada em **Configurações → Pasta de dados**. A mudança 
 - O painel de propriedades tem as abas **Metadados** (inclui sugestões, consulta opcional ao Crossref pelo DOI e paginação editorial), **Organização**, **Anotações** e **Detalhes técnicos**.
 - A página editorial (impressa) só é usada quando o pesquisador a registra: por intervalo em **Metadados → Paginação editorial** ou em cada destaque. O Episteme não deduz a página editorial.
 
+### Fichamentos e evidências (v0.3.0)
+
+- **Fichar:** selecione um trecho no visualizador e clique em **Fichar**, ou use **Fichar** em um destaque. O trecho entra como citação direta, com documento, página física e (se você confirmar) página editorial. O Episteme confere o trecho com o texto do documento e mostra o resultado (localizada, após normalização, ambígua, texto de OCR ou não localizada); a conferência no original é sua e fica registrada à parte.
+- **Fichamentos** (menu): lista com filtros, editor com os campos da modalidade, itens tipados (citação, paráfrase, síntese, interpretação, comentário, hipótese, questão), versões, reutilização em outro projeto (cópia com origem) e exportação DOCX ou Markdown.
+- **Evidências** (menu, por projeto): matrizes com colunas tipadas e fontes por célula (células sem fonte ficam sinalizadas), linhas criadas a partir de fichamentos, exportação XLSX; banco de conceitos (definições lado a lado e relações declaradas por você); banco de argumentos (evidências favoráveis, contrárias, contextuais e limitadoras, com notas separadas). Contagens não expressam verdade nem qualidade.
+- **Revisão de metadados** (menu): documentos incompletos, sugestões lado a lado com o valor aprovado, alertas e possíveis duplicatas. Sem título aprovado, o nome do arquivo aparece só como nome provisório.
+- **Importação:** antes de importar, você escolhe o destino (padrão: só a biblioteca central).
+- **Rodapé:** clique no estado da indexação para ver a fila, pausar ou continuar.
+
 ### Atualizar para uma nova versão
 
-A partir da v0.2.1, execute `scriptstualizar.cmd` da pasta da versão instalada e escolha o ZIP da nova versão. Detalhes e a atualização da v0.2.0 para a v0.2.1 em [docs/ATUALIZACAO_v0.2.1.md](docs/ATUALIZACAO_v0.2.1.md).
+A partir da v0.2.1, execute `scripts\atualizar.cmd` da pasta da versão instalada e escolha o ZIP da nova versão. Detalhes e a atualização da v0.2.0 para a v0.2.1 em [docs/ATUALIZACAO_v0.2.1.md](docs/ATUALIZACAO_v0.2.1.md).
 
 ### Backup
 
@@ -89,6 +98,10 @@ Execute `scripts\testar.cmd`. O script instala as dependências de teste (pytest
 | [BACKLOG.md](BACKLOG.md) | o que falta, por incremento |
 | [DECISIONS.md](DECISIONS.md) | decisões do Product Owner e da engenharia |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | arquitetura técnica implementada |
+| [docs/RELATORIO_v0.3.0.md](docs/RELATORIO_v0.3.0.md) | relatório de entrega da v0.3.0: escopo, testes, medições, limitações |
+| [docs/ATUALIZACAO_v0.3.0.md](docs/ATUALIZACAO_v0.3.0.md) | atualização da v0.2.1 para a v0.3.0 e procedimento de volta |
+| [docs/HOMOLOGACAO_WINDOWS_v0.3.0.md](docs/HOMOLOGACAO_WINDOWS_v0.3.0.md) | roteiro de homologação manual no Windows |
+| [docs/ACEITE_v0.3.0.md](docs/ACEITE_v0.3.0.md) | checklist de aceite da v0.3.0 |
 | [docs/RELATORIO_v0.2.0.md](docs/RELATORIO_v0.2.0.md) | relatório de entrega da v0.2.0: testes, critérios, limitações |
 | [docs/RELATORIO_v0.2.1.md](docs/RELATORIO_v0.2.1.md) | v0.2.1: causa da falha do teste e2e no Windows e correção |
 | [docs/ATUALIZACAO_v0.2.1.md](docs/ATUALIZACAO_v0.2.1.md) | atualização da v0.2.0 para a v0.2.1 |
@@ -116,6 +129,6 @@ npm ci
 npm run build                  # gera backend/episteme/static/interface
 ```
 
-Para gerar o pacote de distribuição, execute `scripts/empacotar.sh`, que produz `dist/Episteme-v0.2.1.zip`.
+Para gerar o pacote de distribuição, execute `scripts/empacotar.sh`, que produz `dist/Episteme-v0.3.0.zip`.
 
 Somente dados públicos ou sintéticos devem ser usados nesta fase. Não coloque documentos institucionais restritos, dados de participantes ou credenciais no repositório.

@@ -1,4 +1,4 @@
-# Arquitetura técnica — Episteme v0.2.1
+# Arquitetura técnica — Episteme v0.3.0
 
 O documento conceitual original está em [docs/especificacao/ARCHITECTURE.md](docs/especificacao/ARCHITECTURE.md). Este arquivo descreve **o que está implementado** e as regras para os próximos incrementos.
 
@@ -9,13 +9,15 @@ O Episteme é um monólito modular local. Um único processo Python atende a API
 ```
 Navegador (React + PDF.js)  ⇄  FastAPI/Uvicorn (127.0.0.1)  ⇄  SQLite (WAL)
                                         │
-                                        ├─ indexador (thread única: PDFium → páginas → FTS5)
+                                        ├─ indexador (thread única: PDFium → páginas → FTS5, gravação em lotes curtos)
+                                        ├─ executor de tarefas (thread única: OCR local por página, sob demanda)
+                                        ├─ Tesseract (opcional, instalado pelo pesquisador; chamado como subprocesso)
                                         ├─ originais/ (PDFs somente leitura, nomeados por SHA-256)
                                         ├─ backups/   (.zip com manifesto)
                                         └─ logs/      (sem conteúdo de documentos)
 ```
 
-Não há contêiner, microsserviço, servidor externo, telemetria nem chamada de rede de saída.
+Não há contêiner, microsserviço, servidor externo, telemetria nem chamada de rede de saída (exceto a consulta ao Crossref por ação explícita, E30). O OCR roda no próprio computador, com o Tesseract que o pesquisador instalar; o Episteme não baixa programas nem idiomas (E33).
 
 ## Estrutura do repositório
 
@@ -26,6 +28,11 @@ backend/
     principal.py                 linha de comando: iniciar, encerrar, abrir, backup, restaurar, diagnostico
     aplicacao.py                 FastAPI: rotas do Incremento A e entrega da interface
     api/rotas_b.py               rotas do Incremento B (indexação, busca, sugestões, coleções, destaques…)
+    api/rotas_c.py               rotas da v0.2.1 (paginação editorial, indexação detalhada, coleções, etiquetas, Crossref)
+    api/rotas_d.py               v0.3.0 Frente A: OCR, tarefas, fila de indexação, contagens hierárquicas, vínculo em lote,
+                                 autorias, revisão de metadados, marcadores
+    api/rotas_fichamentos.py     v0.3.0 Frente B: modelos, fichamentos, itens, fontes, versões, reutilização, exportação
+    api/rotas_evidencias.py      v0.3.0 Frente C: matrizes, células e fontes, conceitos, argumentos, exportação
     api/listagem.py              listagem de documentos em lote, filtros e possíveis duplicatas
     seguranca.py                 Host, token de sessão, anti-CSRF, CSP
     config.py                    pastas e configuracao.json
@@ -96,6 +103,46 @@ A migração 0002 também enfileira, como `pendente`, todos os documentos já ex
 
 A migração 0003 marca para reprocessamento (`pendente`, mensagem própria) os documentos cujas páginas ainda não têm normalização. O indexador reextrai essas páginas **no lugar** (atualiza a linha existente), de modo que o texto antigo continua pesquisável até ser substituído; a normalização final roda sobre o documento inteiro ao fim da extração, porque a decisão sobre hífens usa o vocabulário do documento.
 
+### Revisão 0004 (v0.3.0, fichamentos e evidências)
+
+| Tabela / coluna | Finalidade | Regras |
+|---|---|---|
+| `pagina.variantes` | formas alternativas de palavras hifenizadas no fim da linha (ex.: `psico-logica` quando a união foi presumida) | só para **recuperação** (FTS indexa `texto` e `variantes`); nunca exibidas como texto literal (E34). Bases antigas são completadas quando a fila fica ociosa |
+| `metadado_documento.numero_paginas` | total de páginas de livro/tese/relatório | distinto de `paginas` (intervalo de artigo/capítulo); valores existentes não são convertidos, apenas sinalizados (BIB-016) |
+| `pagina_ocr` | texto de OCR por página, **separado** do texto do PDF | ferramenta, versão, idioma, parâmetros, confiança média, SHA-256 do arquivo; substitui o texto de busca só em página sem camada de texto (E35) |
+| `tarefa` | fila persistente de trabalho (OCR) | estados pendente/processando/pausada/concluída/erro/cancelada; retomada após reinício |
+| `preferencia` | preferências persistentes (ex.: indexação pausada) | chave/valor |
+| `marcador_documento` | ajustes locais do sumário do PDF e marcadores manuais | o PDF não é alterado |
+| `fonte_documental` | localização rastreável de um trecho (documento, SHA-256, página física, página editorial e sua origem, trecho, origem do texto, conferência automática e humana) | criada por item de fichamento, célula, definição ou evidência; cópia em reutilização |
+| `modelo_registro` | modelos próprios de fichamento e de matriz | os modelos do sistema ficam em `servicos/modelos_padrao.py` |
+| `fichamento`, `fichamento_trecho` | fichamentos (6 modalidades + modelos próprios) e seus itens tipados | `projeto_id` nulo = biblioteca central; `origem_fichamento_id` registra reutilização |
+| `registro_versao` | versões anteriores de fichamentos, matrizes, células, conceitos e argumentos | gravado antes de cada alteração |
+| `matriz`, `matriz_linha`, `matriz_celula`, `celula_fonte` | matrizes de evidências com colunas tipadas e várias fontes por célula | natureza da célula: documental, autoral ou não informada; célula sem suporte é sinalizada |
+| `conceito`, `definicao_conceito`, `relacao_definicao` | banco de conceitos | definições lado a lado; relações declaradas pelo pesquisador; nada é consolidado |
+| `argumento`, `argumento_evidencia`, `argumento_nota` | banco de argumentos | evidências favoráveis, contrárias, contextuais e limitadoras; notas separadas; contagens não expressam verdade |
+
+A migração 0004 recria a tabela FTS5 com as colunas `texto` e `variantes`, recria os gatilhos e reconstrói o índice a partir de `pagina` (nenhum texto é reextraído).
+
+### Indexação sem travar a interface (SIS-002, v0.3.0)
+
+Causa medida: a extração e a normalização de um documento rodavam dentro de uma única transação de escrita longa, e a busca contava ocorrências em Python palavra a palavra. Correção: a extração grava em lotes curtos (`_gravar_lote`), sem transação aberta durante o PDFium; a normalização também grava em lotes; `Prioridade` + `MiddlewarePrioridade` fazem o trabalho de fundo ceder a vez sempre que há uma requisição da interface em andamento (folga de 20 ms, espera máxima de 0,5 s); a contagem de ocorrências usa expressões regulares compiladas. A pausa da indexação é persistente (`preferencia`), e a fila (`/api/indexacao/fila`) mostra o documento atual, páginas processadas, pendentes e erros, sem percentuais estimados. Medições em `docs/carga/`.
+
+### OCR local (BIB-009, v0.3.0)
+
+`servicos/ocr.py` localiza o Tesseract (caminho configurado, PATH, pastas padrão do Windows), confere versão e idiomas (`por`, `eng`), renderiza a página com o PDFium (300 dpi, tons de cinza) e chama `tesseract … tsv` como subprocesso (sem shell, sem janela, tempo-limite de 180 s, 2 threads). `servicos/tarefas.py` executa a tarefa página a página em transações curtas, com pausa, retomada, cancelamento e falha isolada por página. O texto fica em `pagina_ocr`; só nas páginas sem camada de texto ele passa a ser o texto pesquisável (`pagina.origem = ocr`). Nada é executado na inicialização nem automaticamente sobre a biblioteca.
+
+### Fontes, conferência de citações e ABNT (v0.3.0)
+
+`servicos/fontes.py` confere o trecho com o texto do documento, em níveis: literal no texto bruto → `localizada`; no texto normalizado → `localizada_normalizada`; só com tolerância (espaços, hifenização, acentos), atravessando páginas ou em outra página → `ambigua`; página de OCR → `ocr`; senão `nao_localizada`. A conferência humana é registrada à parte e é desfeita se o texto mudar. `servicos/abnt.py` monta referência e chamada só com metadados aprovados; elementos ausentes são omitidos e listados como pendências; a página editorial só entra na chamada quando confirmada (paginação do pesquisador ou confirmação no trecho). `servicos/autores.py` estrutura nomes (sobrenome, prenomes, partículas, institucionais) e compara listas em classes (idêntica, apresentação, ordem, faltam, extras, diferente, informação insuficiente).
+
+### Exportação (v0.3.0)
+
+`servicos/exportacao.py` gera DOCX e XLSX escrevendo o OOXML diretamente (sem dependência nova) e Markdown. Fichamentos e bancos → DOCX/Markdown (citações longas com recuo ABNT); matrizes → XLSX com abas da matriz, rastreabilidade (fonte de cada célula) e referências. Referências incompletas saem marcadas.
+
+### Interface (v0.3.0)
+
+Novas telas: Fichamentos (`#/fichamentos[/id]`), Evidências (`#/evidencias/matrizes|conceitos|argumentos`), Revisão de metadados (`#/revisao`). Componentes: `FonteInfo` (página física e editorial com origem, origem do texto, conferência), `SeletorFonte`, `NovoFichamento` (a partir da seleção no visualizador ou de um destaque), `FilaTrabalho` (rodapé), `PainelOcr` (aba técnica), `ImportarDestino` e `VincularProjetoLote`. Menu recolhível em modo ícones; lateral da biblioteca redimensionável e com pesquisa.
+
 ### Busca (v0.2.1)
 
 `servicos/busca.py` traduz a consulta em itens (`expressao` entre aspas ou `palavra`), monta a expressão FTS5 sempre com termos entre aspas (E17) e conta ocorrências e intervalos de realce com as mesmas regras de palavra do tokenizador (E25). A resposta traz modo, totais de documentos, páginas e ocorrências, ocorrências por página e, opcionalmente, grupos por documento. O visualizador aplica a mesma regra à camada de texto do PDF.js da página inteira, juntando trechos e hifenizações de fim de linha.
@@ -111,7 +158,10 @@ A migração 0003 marca para reprocessamento (`pendente`, mensagem própria) os 
 | Texto original | o PDF em `originais/` | imutável, SHA-256 |
 | Texto extraído (bruto) | `pagina.texto_extraido` | `origem = camada_texto`, extrator e data |
 | Texto normalizado | `pagina.texto` | `normalizacao = n1`; ajustes contados em `pagina.ajustes` |
-| Texto de OCR | `pagina.texto` | `origem = ocr` (previsto; OCR não implementado nesta versão) |
+| Texto de OCR | `pagina_ocr.texto` (e `pagina.texto` só em página sem camada de texto) | `origem = ocr`, ferramenta, versão, idioma, confiança média; v0.3.0 |
+| Forma alternativa de hifenização | `pagina.variantes` | só para recuperação; a busca avisa "encontrada por forma alternativa" |
+| Citação direta em fichamento | `fonte_documental.trecho` | conferência automática (níveis) e conferência humana separadas |
+| Redação do pesquisador | `fichamento_trecho.texto` (paráfrase, síntese, interpretação, comentário, hipótese, questão) | tipada; nunca tratada como texto do documento |
 | Trecho destacado | `destaque.trecho` | cópia do que a camada de texto forneceu na seleção, com página e posição |
 | Anotação do pesquisador | `anotacao.texto` | sempre autoral; rotulada "Anotação" na interface |
 | Metadado sugerido | `metadado_sugerido` | origem e detalhe (ex.: "Texto extraído da página 1") |
@@ -163,11 +213,12 @@ O encerramento acontece pela rota `/api/sistema/encerrar` (botão na interface o
 
 - `backend/tests/` (pytest): segurança, projetos, notas, biblioteca, backup, sistema, estabilização (TEC), indexação, busca, organização (sugestões, coleções, destaques, anotações), migração entre versões, normalização, busca exata, paginação editorial, biblioteca v0.2.1 (inclusive 500 registros, 30 coleções e 100 etiquetas), atualização por ZIP e ciclos de reinício do serviço. Usam pastas temporárias e PDFs sintéticos gerados por `tests/pdf_sintetico.py` (que também gera rótulos de página, propriedades e sumário). Nos testes, a fila de indexação é processada de forma síncrona; um teste cobre a thread real.
 - `backend/tests/e2e/` (marcador `e2e`): inicia o Episteme como processo real e percorre o fluxo no navegador (Chrome no Linux, Edge no Windows).
+- `backend/tests/test_v030.py`: testes 1–22 do PROMPT 005 (OCR real quando o Tesseract com `por` está instalado; senão os dois testes de OCR real são pulados e o restante roda). `backend/tests/corpus_sintetico.py` gera livros, artigos em duas colunas, páginas só com imagem e PDFs sem texto. `backend/tests/carga/medir_carga.py` é o teste de carga (≈25 PDFs, > 5.500 páginas).
 - `scripts/verificar_contraste.py`: verifica o contraste WCAG dos tokens visuais.
 
 ## Regras para os próximos incrementos
 
-- Toda mudança de esquema passa por uma nova migração Alembic com teste. Nunca editar migrações publicadas (0001, 0002, 0003).
+- Toda mudança de esquema passa por uma nova migração Alembic com teste. Nunca editar migrações publicadas (0001, 0002, 0003, 0004).
 - Nenhuma chamada de rede de saída sem decisão aprovada e sem teste correspondente. A única existente é a consulta ao Crossref (E30), só por ação explícita.
 - Cores só pelos tokens de `tokens.css`, nunca valores soltos nos componentes.
 - Módulos ainda não implementados aparecem apenas como "Planejado", sem telas.

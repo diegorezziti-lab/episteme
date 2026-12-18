@@ -42,7 +42,6 @@ def test_fluxo_v030(tmp_path, capturas):  # noqa: F811
         with sync_playwright() as pw:
             nav = _abrir_navegador(pw)
             ctx = nav.new_context(viewport={"width": 1600, "height": 900}, locale="pt-BR", color_scheme="light")
-            ctx.grant_permissions(["clipboard-read", "clipboard-write"])
             p = ctx.new_page()
             erros_console = []
             p.on("console", lambda m: erros_console.append(m.text) if m.type == "error" else None)

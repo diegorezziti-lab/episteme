@@ -1,31 +1,41 @@
 # Backlog
 
-Atualizado em 18/12/2026, após a versão 0.2.1. A ordem e o escopo seguem o ROADMAP aprovado; nada aqui está autorizado sem aprovação do Product Owner.
+Atualizado em 18/12/2026, após a versão 0.3.0. A ordem e o escopo seguem o ROADMAP aprovado; nada aqui está autorizado sem aprovação do Product Owner.
 
-## Pendências da v0.2.1
+## Pendências da v0.3.0
 
-- [ ] Executar `scripts\testar.cmd` no Windows do pesquisador com a v0.2.1 (esperado: 188 + 4).
-- [ ] Atualizar a instalação real da v0.2.0 seguindo `docs/ATUALIZACAO_v0.2.1.md`; conferir dados, reprocessamento do texto e busca.
-- [ ] Executar no Windows o fluxo completo de `scripts\atualizar.cmd` (só a sintaxe do PowerShell e as etapas em Python foram testadas no Linux).
-- [ ] Avaliar a normalização com PDFs reais do pesquisador (português, duas colunas, notas de rodapé). Na avaliação com um PDF público em inglês e duas colunas, 124 hífens de fim de linha foram unidos com evidência e 25 por presunção, dos quais cerca de 5 eram compostos que deveriam manter o hífen (ex.: "mixed-mode", "non-negligible").
-- [ ] Conferir manualmente no Windows: seleção de texto, realce de frase em PDFs reais, tempo de reprocessamento de uma biblioteca grande.
+- [ ] Homologar no Windows do pesquisador: `scripts\testar.cmd` (esperado: 220 de backend, sendo 2 de OCR real pulados se o Tesseract não estiver instalado, + 5 de navegador) e o roteiro `docs/HOMOLOGACAO_WINDOWS_v0.3.0.md`.
+- [ ] Atualizar a instalação real da v0.2.1 seguindo `docs/ATUALIZACAO_v0.3.0.md`; conferir dados, contagens e busca.
+- [ ] Confirmar no Windows que a interface responde durante a indexação de uma biblioteca grande (SIS-002). No Linux a causa foi medida e corrigida; o efeito do GIL e do antivírus no Windows não foi medido.
+- [ ] OCR no Windows: só depois de o pesquisador decidir instalar o Tesseract (com Portuguese e English). Medir tempo por página no Ryzen 7 5800H.
+- [ ] Abrir no Word e no Excel do Windows os arquivos exportados (DOCX/XLSX gerados sem biblioteca externa; conferidos no Linux só pela estrutura do arquivo).
+- [ ] Unificação de etiquetas (BIB-011): a falha original não foi reproduzida; observar se volta a ocorrer com a v0.3.0.
+- [ ] Executar no Windows o fluxo completo de `scripts\atualizar.cmd` (continua sem validação no Windows).
 
-## Adiados da v0.2.1 (com justificativa)
+## Pendências herdadas da v0.2.1
 
-- Variantes de busca para hifenização presumida (indexar também a forma com hífen quando a união foi presumida): evita perder "mixed-mode" quando a união presumida erra; exige coluna auxiliar no índice e testes próprios.
+- [ ] Avaliar a normalização com PDFs reais do pesquisador (português, duas colunas, notas de rodapé).
+
+## Adiados (com justificativa)
+
 - Reordenação de colunas por geometria: o texto segue a ordem do fluxo de conteúdo do PDF; reordenar por posição seria inferência e precisa de teste comparativo com PDFs reais.
 - Cor de etiqueta livre (seletor hex): substituída por paleta curada de 10 cores com contraste verificado (E28).
 - Subcoleções com o mesmo nome em lugares diferentes: nomes continuam únicos na biblioteca (E27).
-- Atualizador por ZIP para a passagem 0.2.0 → 0.2.1: a 0.2.0 não tem o atualizador; esta passagem é manual (E31).
+- Editor de modelos próprios de fichamento e de matriz pela interface: a API cria e exclui modelos (`/api/fichamentos/modelos`, `/api/matrizes/modelos`); na interface, as colunas de cada matriz podem ser editadas, mas ainda não há tela para salvar um modelo reutilizável. Adiado por prioridade (P1).
+- Copiar para o Word com formatação rica (área de transferência HTML): hoje "Copiar citação (ABNT)" copia texto simples; a exportação DOCX cobre a formatação.
+- Restaurar a versão anterior de um fichamento ou célula pela interface: as versões são gravadas e listadas; a restauração ainda é manual.
 
-## Backlog P2 (PROMPT 004)
+## Backlog P2
 
 - Arrastar documentos para coleções; coleções inteligentes; favoritos.
 - Importação de DOCX, TXT, RIS e BibTeX.
-- OCR local opcional (Tesseract), com texto marcado como OCR.
 - Miniaturas das páginas e rolagem contínua no visualizador.
-- Sugestão de etiquetas por IA local (depende do Incremento C).
-- Conversão de destaques em evidências; exportação ABNT; integração com o Word.
+- Sugestão de etiquetas por IA local (depende do Incremento de investigação com IA local).
+- Integração direta com o Word (suplemento).
+
+## Concluído na v0.3.0
+
+- SIS-002 (causa medida e corrigida, fila persistente com pausa), INT-005 a INT-007, BIB-009 (OCR local sob demanda), BIB-010 a BIB-016, UX-013 a UX-018; fichamentos (FIC-001 a FIC-006, seis modalidades); matriz de evidências, banco de conceitos e de argumentos (EVI-001 a EVI-007); exportação DOCX, XLSX e Markdown; referência e chamada ABNT só com metadados aprovados; migração 0003 → 0004 com backup; teste cruzado real com o código da v0.2.1 (ida e volta); teste de carga com 5.571 páginas.
 
 ## Concluído na v0.2.1
 
@@ -35,18 +45,17 @@ Atualizado em 18/12/2026, após a versão 0.2.1. A ordem e o escopo seguem o ROA
 
 - Extração por página, indexação em lotes com progresso, cancelamento e retomada; busca FTS5; sugestões de metadados com origem; coleções e etiquetas; filtros e ordenação; destaques e anotações; sumário do PDF; última página e zoom; possíveis duplicatas por DOI/ISBN; estabilização TEC-001 a TEC-004; migração 0001 → 0002 testada.
 
-## Incremento C — Investigação (0.3.0), aguardando autorização
+## Investigação com IA local (antigo Incremento C), aguardando autorização
 
 - Corpus de teste sintético/público e gabarito, para revisão científica antes da validação (D19).
 - Teste de bancada dos modelos compactos no hardware alvo (RAM, VRAM, latência), via Ollama, sem nuvem.
 - Adaptador de IA local (somente loopback), corpus selecionado, recuperação de trechos, verificação determinística de citações e separação de hipóteses e afirmações sem suporte.
 - Fila de tarefas pesadas com cancelamento real.
 
-## Incremento D — Uso científico (0.4.0 → 1.0.0)
+## Uso científico (antigo Incremento D)
 
-- Aprovação de evidência por versão; fichamento básico; matriz com vínculo por célula.
-- Citação e referência ABNT (confirmar as versões vigentes da NBR 6023 e da NBR 10520 com o pesquisador).
-- Exportação para Word e Excel; demonstração do fluxo ponta a ponta.
+- Fichamento, matriz com vínculo por célula, ABNT e exportação para Word/Excel foram antecipados para a v0.3.0 (PROMPT 005).
+- Pendente: confirmar com o pesquisador as versões vigentes da NBR 6023 e da NBR 10520 aplicadas; aprovação de evidência por versão; demonstração do fluxo ponta a ponta com a dissertação.
 
 ## Melhorias técnicas registradas
 
@@ -55,5 +64,5 @@ Atualizado em 18/12/2026, após a versão 0.2.1. A ordem e o escopo seguem o ROA
 - Avaliar a substituição do `httpx` no cliente de testes, que o Starlette já marca como obsoleto (aviso nos testes; sem efeito na execução).
 - Usabilidade (observada no Windows em 16/12/2026): ao selecionar um documento com o painel direito recolhido, nada aparece. Avaliar abrir o painel automaticamente. O PO decidiu manter como está por ora (D24).
 - Busca: avaliar radicalização (stemming) em português; hoje a busca é por palavra exata ou prefixo (`psicol*`).
-- Tamanho do pacote JavaScript da interface (735 kB): avaliar divisão em partes se o carregamento ficar lento.
+- Tamanho do pacote JavaScript da interface (881 kB na v0.3.0): avaliar divisão em partes se o carregamento ficar lento.
 - Tela de diagnóstico com os logs recentes (sem conteúdo sensível).

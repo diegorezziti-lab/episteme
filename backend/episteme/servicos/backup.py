@@ -68,9 +68,11 @@ def _contagens(conn: sqlite3.Connection) -> dict[str, int]:
         "etiquetas": "etiqueta",
         "destaques": "destaque",
         "anotacoes": "anotacao",
-        # revisão 0003
+        # Chaves acrescentadas pela v0.3.0 (revisão 0004). "paginacoes_editoriais" conta uma tabela
+        # da 0003, mas só é registrada em bancos já na 0004: assim o backup automático feito ANTES
+        # da migração (banco 0003) tem exatamente as chaves que a v0.2.1 confere ao restaurar, e a
+        # volta para a v0.2.1 não acusa divergência falsa de contagens.
         "paginacoes_editoriais": "pagina_editorial",
-        # revisão 0004 (v0.3.0)
         "paginas_ocr": "pagina_ocr",
         "fontes_documentais": "fonte_documental",
         "fichamentos": "fichamento",
@@ -85,6 +87,8 @@ def _contagens(conn: sqlite3.Connection) -> dict[str, int]:
         "evidencias_de_argumento": "argumento_evidencia",
     }
     existentes = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    if "fichamento" not in existentes:  # banco anterior à 0004
+        tabelas.pop("paginacoes_editoriais")
     return {
         k: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for k, t in tabelas.items() if t in existentes
     }
