@@ -1,4 +1,4 @@
-# Arquitetura técnica — Episteme v0.2.0
+# Arquitetura técnica — Episteme v0.2.1
 
 O documento conceitual original está em [docs/especificacao/ARCHITECTURE.md](docs/especificacao/ARCHITECTURE.md). Este arquivo descreve **o que está implementado** e as regras para os próximos incrementos.
 
@@ -80,12 +80,37 @@ docs/                            relatório, backup, licenças, contraste, espec
 
 A migração 0002 também enfileira, como `pendente`, todos os documentos já existentes. Tabelas de incrementos futuros (consultas, evidências, verificações, matrizes) só serão criadas por migrações próprias quando forem usadas.
 
+### Revisão 0003 (v0.2.1, consolidação da biblioteca)
+
+| Tabela / coluna | Finalidade | Regras |
+|---|---|---|
+| `pagina.texto_extraido` | texto **bruto** como o PDFium entrega (inclui a marca U+FFFE de hífen de fim de linha) | nunca alterado depois de gravado; base para refazer a normalização |
+| `pagina.texto` | texto **normalizado** usado pelo índice FTS5 | gerado de `texto_extraido` pela normalização `n1` (`servicos/normalizacao.py`, DECISIONS E24) |
+| `pagina.normalizacao`, `pagina.ajustes` | versão da normalização (`n1` ou `provisoria` durante a extração) e contagem de ajustes por página | uniões de hífen presumidas ficam contadas e aparecem em Detalhes técnicos |
+| `pagina_editorial` | paginação editorial cadastrada pelo pesquisador | uma linha por página física: início, fim (página dupla), sem número; rótulos do PDF continuam em `pagina.rotulo`, como "declarados" |
+| `destaque.pagina_editorial_inicio/fim` | página editorial registrada no destaque | só por ação do pesquisador; não é preenchida retroativamente |
+| `destaque.origem_destaque_id`, `anotacao.origem_anotacao_id` | reutilização no projeto de marcação da biblioteca central | cópia com vínculo à original (E32) |
+| `colecao.pai_id` | hierarquia de coleções | sem ciclos; excluir promove as filhas (E27) |
+| `significado_cor` | significado das cores de destaque | global; vazio remove |
+| `metadado_documento`: `versao_documental`, `issn`, `data_disponibilizacao`, `outros_identificadores` | novos campos bibliográficos | versionados como os demais (E29) |
+
+A migração 0003 marca para reprocessamento (`pendente`, mensagem própria) os documentos cujas páginas ainda não têm normalização. O indexador reextrai essas páginas **no lugar** (atualiza a linha existente), de modo que o texto antigo continua pesquisável até ser substituído; a normalização final roda sobre o documento inteiro ao fim da extração, porque a decisão sobre hífens usa o vocabulário do documento.
+
+### Busca (v0.2.1)
+
+`servicos/busca.py` traduz a consulta em itens (`expressao` entre aspas ou `palavra`), monta a expressão FTS5 sempre com termos entre aspas (E17) e conta ocorrências e intervalos de realce com as mesmas regras de palavra do tokenizador (E25). A resposta traz modo, totais de documentos, páginas e ocorrências, ocorrências por página e, opcionalmente, grupos por documento. O visualizador aplica a mesma regra à camada de texto do PDF.js da página inteira, juntando trechos e hifenizações de fim de linha.
+
+### Atualização por ZIP (SIS-001)
+
+`servicos/atualizacao.py` + `episteme atualizacao verificar|extrair|conferir` + `scripts/atualizar.ps1`. O pacote gerado por `scripts/empacotar.sh` contém `MANIFESTO.json` com o SHA-256 de cada arquivo. Ver DECISIONS E31 e `docs/ATUALIZACAO_v0.2.1.md`.
+
 ### Tipos de texto distinguidos (PROMPT 003, item 7)
 
 | Tipo | Onde fica | Como é identificado |
 |---|---|---|
 | Texto original | o PDF em `originais/` | imutável, SHA-256 |
-| Texto extraído | `pagina.texto` | `origem = camada_texto`, extrator e data |
+| Texto extraído (bruto) | `pagina.texto_extraido` | `origem = camada_texto`, extrator e data |
+| Texto normalizado | `pagina.texto` | `normalizacao = n1`; ajustes contados em `pagina.ajustes` |
 | Texto de OCR | `pagina.texto` | `origem = ocr` (previsto; OCR não implementado nesta versão) |
 | Trecho destacado | `destaque.trecho` | cópia do que a camada de texto forneceu na seleção, com página e posição |
 | Anotação do pesquisador | `anotacao.texto` | sempre autoral; rotulada "Anotação" na interface |
@@ -136,14 +161,14 @@ O encerramento acontece pela rota `/api/sistema/encerrar` (botão na interface o
 
 ## Testes
 
-- `backend/tests/` (pytest): segurança, projetos, notas, biblioteca, backup, sistema, estabilização (TEC), indexação, busca, organização (sugestões, coleções, destaques, anotações) e migração entre versões. Usam pastas temporárias e PDFs sintéticos gerados por `tests/pdf_sintetico.py` (que também gera rótulos de página, propriedades e sumário). Nos testes, a fila de indexação é processada de forma síncrona; um teste cobre a thread real.
+- `backend/tests/` (pytest): segurança, projetos, notas, biblioteca, backup, sistema, estabilização (TEC), indexação, busca, organização (sugestões, coleções, destaques, anotações), migração entre versões, normalização, busca exata, paginação editorial, biblioteca v0.2.1 (inclusive 500 registros, 30 coleções e 100 etiquetas), atualização por ZIP e ciclos de reinício do serviço. Usam pastas temporárias e PDFs sintéticos gerados por `tests/pdf_sintetico.py` (que também gera rótulos de página, propriedades e sumário). Nos testes, a fila de indexação é processada de forma síncrona; um teste cobre a thread real.
 - `backend/tests/e2e/` (marcador `e2e`): inicia o Episteme como processo real e percorre o fluxo no navegador (Chrome no Linux, Edge no Windows).
 - `scripts/verificar_contraste.py`: verifica o contraste WCAG dos tokens visuais.
 
 ## Regras para os próximos incrementos
 
-- Toda mudança de esquema passa por uma nova migração Alembic com teste. Nunca editar migrações publicadas (0001, 0002).
-- Nenhuma chamada de rede de saída sem decisão aprovada e sem teste correspondente.
+- Toda mudança de esquema passa por uma nova migração Alembic com teste. Nunca editar migrações publicadas (0001, 0002, 0003).
+- Nenhuma chamada de rede de saída sem decisão aprovada e sem teste correspondente. A única existente é a consulta ao Crossref (E30), só por ação explícita.
 - Cores só pelos tokens de `tokens.css`, nunca valores soltos nos componentes.
 - Módulos ainda não implementados aparecem apenas como "Planejado", sem telas.
 - Toda chamada ao PDFium passa por `extracao.TRAVA_PDFIUM`.

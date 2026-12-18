@@ -2,103 +2,96 @@
 
 | Item | Valor |
 |---|---|
-| Versão | 0.2.1 (correção; sem mudança de escopo) |
-| Data | 17/12/2026 |
-| Banco | revisão `0002` (sem migração nova) |
-| Motivo | falha de 1 de 3 testes de ponta a ponta no Windows na v0.2.0 (`test_fluxo_completo_incremento_a`, `net::ERR_CONNECTION_REFUSED` na porta 8799, linha 227) |
+| Versão | 0.2.1 — Consolidação da Biblioteca Científica (PROMPT 004) |
+| Data | 18/12/2026 |
+| Banco | revisão `0003` (migração automática com backup prévio) |
+| Substitui | o pacote preliminar da v0.2.1 de 17/12/2026 (só TEC-005) |
+| IA | nenhuma |
 | Incremento C | não iniciado |
 
-## 1. Conclusão
+## 1. Resumo
 
-**Falha do mecanismo de testes, não regressão da aplicação.** O defeito estava na forma como o teste parava e reiniciava o servidor, e se manifesta no Windows. Junto, foi encontrado e corrigido um ponto fraco real, mas pequeno, no início do serviço (item 4).
+Todos os itens P0 (TEC-005, INT-001, INT-002, INT-003) e todos os itens P1 foram implementados e testados no Linux. Um P0 ficou parcialmente atendido: o tratamento de **colunas** em INT-002 (o texto segue a ordem do arquivo; não há reordenação por posição, ver seção 6). Nada foi testado no Windows nesta versão.
 
-Os 112 testes de backend aprovados no Windows já cobriam as funções da aplicação. Os outros dois testes de ponta a ponta, que não reiniciam o servidor no meio do fluxo, também passaram lá.
+Achado central: o PDFium (motor de extração) troca **todo** hífen de fim de linha pelo caractere U+FFFE e junta as duas linhas. Era a origem dos "caracteres corrompidos" e de palavras que a busca não encontrava ("prevenção" escrita "pre-/venção"). Confirmado com o código real da v0.2.0: a busca por "prevenção" devolvia 0 páginas e "pre venção" devolvia 1; na v0.2.1, "prevenção" devolve 1 e "pre venção" 0.
 
-## 2. Causa raiz
+## 2. Causa raiz e correções
 
-A linha 227 é o `p.goto(.../entrar?t=<token>)` logo após `srv.parar()` e `srv.iniciar()`. O mecanismo da v0.2.0 tinha três fragilidades que, juntas, explicam o erro:
+| Problema relatado | Causa | Correção |
+|---|---|---|
+| Reinício do serviço falhava nos testes do Windows (TEC-005) | Mecanismo de testes: encerramento sem limpeza (`TerminateProcess`) e prontidão que aceitava o estado anterior. Não é regressão da aplicação | Encerramento pela rota real e prontidão só com token novo aceito; `iniciar`/`abrir` conferem o token. Detalhes: `docs/TEC-005_CAUSA_RAIZ.md` |
+| Caracteres estranhos e palavras partidas | PDFium: U+FFFE no lugar do hífen de fim de linha, linhas juntadas | Normalização `n1` (DECISIONS E24): decide unir ou manter cada hífen, guarda o texto bruto e conta os ajustes por página |
+| Busca entre aspas trazia páginas sem a frase; realce de palavras soltas | Contagem e realce por termo isolado; frase não atravessava quebra de linha | Contagem e realce por sequência de palavras, iguais no servidor e no visualizador (E25) |
+| Página impressa diferente da página do PDF | Só havia o rótulo declarado no arquivo | Paginação editorial cadastrada pelo pesquisador (E26) |
 
-1. **Encerramento sem limpeza no Windows.** `parar()` usava `Popen.terminate()`. No Linux isso envia SIGTERM: o Uvicorn encerra de forma ordenada e o bloco `finally` apaga `execucao/instancia.json`. No Windows, `terminate()` é `TerminateProcess`, que mata o processo sem executar `finally`. Resultado: `instancia.json`, com o **token antigo**, permanece no disco.
-2. **Processo filho que sobrevive por instantes.** No Windows, o `python.exe` do ambiente virtual (`.venv\Scripts\python.exe`) é um lançador que inicia o interpretador real como processo filho. `terminate()` atinge o lançador; o filho, que é quem escuta na porta, é encerrado pelo sistema em seguida, de forma assíncrona. Assim, `wait()` pode retornar enquanto a porta ainda aceita conexões por um breve intervalo.
-3. **Critério de prontidão insuficiente.** `iniciar()` considerava o serviço pronto quando "`instancia.json` existe e a porta aceita conexão". Logo após o reinício, as duas condições já eram verdadeiras por causa do estado antigo. O teste recebia o token velho na primeira verificação, antes de o serviço novo sequer abrir a porta, e o navegador encontrava a porta fechada: `ERR_CONNECTION_REFUSED`.
+## 3. Checklist de aceitação
 
-**Por que passa no Linux:** o SIGTERM limpa `instancia.json`, então o teste espera o arquivo novo. Além disso, `python` do ambiente virtual no Linux é um link simbólico, sem processo filho.
+Legenda: ✓ sim · ◐ parcial · — não · "Validado pelo PO" fica para Diego.
 
-**Por que é intermitente:** depende de o processo antigo ainda aceitar conexões no instante da primeira verificação. O início da v0.2.0 faz mais trabalho que o da v0.1.0 (preparação do banco e verificação de FTS5), o que aumenta a janela. A v0.1.0 passou no Windows com o mesmo mecanismo; isso é compatível com uma condição de corrida, mas não a prova.
+| Requisito | Planejado | Implementado | Testado no Linux | Testado no Windows | Validado pelo PO |
+|---|---|---|---|---|---|
+| TEC-005 verificação do serviço, ciclos de reinício | ✓ | ✓ | ✓ (6 testes + e2e, várias rodadas) | — | — |
+| INT-001 paginação física × editorial, intervalos, página dupla, sem número, origem, sem inferência, sem retroatividade | ✓ | ✓ | ✓ (7 testes + e2e) | — | — |
+| INT-002 três representações, normalização documentada, hífens, invisíveis, ligaduras | ✓ | ✓ | ✓ (22 testes + PDF público) | — | — |
+| INT-002 colunas | ✓ | ◐ ordem do arquivo, sem reordenação | ◐ (1 PDF público em duas colunas) | — | — |
+| INT-002 páginas duplas | ✓ | ✓ na paginação editorial | ✓ | — | — |
+| INT-003 frase exata, realce da frase inteira, exata × palavras, entre linhas, contagens coerentes, acentos, booleanos, hífen | ✓ | ✓ | ✓ (11 testes + e2e + PDF público) | — | — |
+| INT-004 transparência da indexação, páginas sem texto com link, motivos | ✓ | ✓ | ✓ | — | — |
+| BIB-001/002 árvore de coleções, mover sem ciclo, excluir sem excluir documentos | ✓ | ✓ | ✓ | — | — |
+| BIB-003 classificação em lote com resumo | ✓ | ✓ | ✓ | — | — |
+| BIB-004/005 etiquetas: busca, autocompletar, criação, cores, renomear, unificar com prévia, contagem | ✓ | ✓ (cores: paleta de 10, E28) | ✓ | — | — |
+| BIB-006/007 metadados novos, versões documentais, datas distintas, aceitação conjunta com conflitos | ✓ | ✓ | ✓ | — | — |
+| BIB-008 Crossref por DOI, explícito, divergências | ✓ | ✓ | ✓ (consulta simulada; nenhuma chamada real ao Crossref nos testes) | — | — |
+| UX-009 painel em abas | ✓ | ✓ | ✓ (e2e) | — | — |
+| UX-010 busca agrupada, ordenação, contexto, contagens separadas, estado preservado | ✓ | ✓ | ✓ (e2e) | — | — |
+| UX-011 significado das cores e filtro | ✓ | ✓ | ✓ (e2e) | — | — |
+| UX-012 reutilizar marcação da biblioteca no projeto | ✓ | ✓ | ✓ (API); interface sem e2e | — | — |
+| SIS-001 atualização por ZIP local | ✓ | ✓ | ◐ etapas em Python testadas (12 testes); `atualizar.ps1` só com verificação de sintaxe | — | — |
+| Preservação de dados 0.2.0 → 0.2.1 com backup | ✓ | ✓ | ✓ (teste automatizado + teste cruzado com o código real da v0.2.0, ida e volta) | — | — |
+| Biblioteca sintética de 500 registros, 30 coleções, 100 etiquetas | ✓ | ✓ | ✓ (< 5 s) | — | — |
 
-**O que está confirmado e o que é inferência:**
-- Confirmado por leitura do código: os itens 1 e 3.
-- Confirmado no Linux: o mecanismo, reproduzido (seção 3).
-- Item 2: comportamento documentado do lançador do `venv` no Windows. Não pude observá-lo, porque não tenho um Windows. Ele não é necessário para a falha (os itens 1 e 3 bastam se a porta antiga demorar milissegundos a fechar), mas torna a janela maior.
+## 4. Testes efetivamente executados (Linux, contêiner de desenvolvimento)
 
-## 3. Reprodução no Linux
-
-Simulei o lançador do Windows com um processo intermediário (`lancador.py`) que, ao receber `terminate()`, sai imediatamente e só encerra o filho (com SIGKILL, sem limpeza) 0,2 s depois.
-
-| Cenário | Resultado |
+| Comando ou procedimento | Resultado |
 |---|---|
-| Lógica antiga de `parar`/`iniciar`, script isolado (3 execuções) | token velho reaproveitado nas 3; com 0,3 s até a navegação (tempo de criar contexto e página), `Connection refused` nas 3, o mesmo erro do Windows |
-| Teste e2e antigo (v0.2.0) com o lançador simulado (2 execuções) | falhou nas 2, na mesma etapa de reinício. O sintoma visível foi "sessão inválida" (token velho) e não conexão recusada, porque no Linux o navegador chega quando o serviço novo já escuta |
-| Teste e2e antigo sem o lançador simulado | passou (como no Linux original) |
-| Teste e2e novo (v0.2.1) com o lançador simulado (2 execuções) | passou nas 2 |
-| Mecanismo novo, script isolado com lançador, incluindo encerramento **forçado** (3 execuções) | token novo sempre; navegação 200; após encerramento forçado, reinício correto |
+| `uv run pytest` (backend) | **188 aprovados** (112 da v0.2.0 + 76 novos) |
+| `uv run pytest -m e2e` (Chrome) | **4 aprovados**, em 3 rodadas seguidas depois da última alteração de interface (e em 4 rodadas anteriores) |
+| `npx tsc --noEmit` e `npm run build` | sem erros |
+| `scripts/verificar_contraste.py` e cálculo das 4 cores novas de etiqueta | aprovado; cores novas ≥ 3,3:1 nos dois temas |
+| `pwsh` (análise de sintaxe de `atualizar.ps1`) | sem erros |
+| Teste cruzado real: dados criados pelo **código da v0.2.0** (commit `78bdb7e`) via API, abertos pela v0.2.1 | backup automático criado (revisão `0002` dentro dele); migração para `0003`; metadados, coleção, etiqueta, projeto, destaque, anotação, última página e zoom preservados; originais com SHA-256 conferido; texto reprocessado (`n1`), bruto preservado com U+FFFE |
+| Volta para a v0.2.0: `episteme restaurar` (código da v0.2.0) com o backup automático | contagens conferem; a v0.2.0 abre os dados (revisão `0002`) com metadados, coleção, etiqueta e destaque |
+| PDF público em duas colunas (artigo "Trace-based Just-in-Time Type Specialization", corpus de testes do PDF.js; não incluído no repositório) | 14 páginas pesquisáveis; 124 hífens unidos com evidência, 25 por presunção (cerca de 5 erradas: "mixed-mode", "non-negligible", "bitwise-and", "φ-nodes"), 11 mantidos; `"trace tree"`: 5 páginas e 22 ocorrências, iguais à contagem independente feita sobre o texto normalizado |
 
-## 4. Correções
+Testes novos por arquivo: `test_normalizacao.py` (22), `test_busca_exata.py` (11), `test_paginacao_editorial.py` (7), `test_biblioteca_v021.py` (16), `test_atualizacao.py` (12), `test_ciclo_servidor.py` (6), `test_migracao_0003.py` (2), `e2e/test_fluxo_v021.py` (1). Ajustados: `test_sistema.py` e `test_migracao.py` (revisão `0003`), `e2e/test_fluxo_navegador.py` (coleções e etiquetas pela lateral nova; rótulos novos).
 
-### Mecanismo de testes (não altera a aplicação)
+**Não executado:** nenhum teste no Windows; fluxo completo de `atualizar.cmd`; consulta real ao Crossref (os testes substituem a chamada de rede); PDFs reais do pesquisador; PDFs públicos em português.
 
-O novo `backend/tests/servidor_teste.py` é usado pelos testes de ponta a ponta e pelos testes novos.
+## 5. Decisões técnicas
 
-- **Encerramento pelo caminho real.** `parar()` chama `POST /api/sistema/encerrar`, como o botão Encerrar e `episteme encerrar`, e aguarda o processo terminar. `terminate()`/`kill()` ficam só como recurso se o serviço não terminar; um contador registra quantas vezes isso ocorreu.
-- **Porta.** Depois de parar, exige que a porta esteja fechada e, se não estiver, falha com mensagem explicativa. Antes de iniciar, exige a porta livre.
-- **Prontidão verificada.** O serviço só é considerado pronto quando `instancia.json` traz um token **diferente** do anterior e uma requisição autenticada com esse token (`/api/sistema/estado`) é aceita. Isso elimina o token velho e qualquer processo antigo na porta.
-- **Saída do serviço** gravada em arquivo, e não em um PIPE que nunca era lido (um PIPE cheio pode bloquear o processo). A saída é exibida se o início falhar.
-- **Esperas.** Nenhum tempo de espera foi aumentado para "fazer passar". As esperas são por condição verificável; os prazos máximos (30 s para iniciar, 15 s para encerrar, 10 s para a porta fechar) só evitam travar em caso de defeito.
+DECISIONS E24 a E32: normalização `n1` e três representações (E24); contagem e realce pelas regras do índice (E25); modelo de paginação editorial (E26); coleções hierárquicas, com nomes únicos mantidos (E27); paleta de 10 cores de etiqueta (E28); novos campos e aceitação em conjunto (E29); Crossref (E30); atualização por ZIP sem assinatura criptográfica (E31); reutilização por cópia vinculada (E32).
 
-### Aplicação (`episteme/principal.py`)
+## 6. Problemas conhecidos e limitações
 
-- `iniciar` e `abrir` deixavam de abrir um novo serviço quando existia `instancia.json` e a porta respondia, mesmo que o arquivo fosse remanescente de uma execução encerrada à força (por exemplo, janela do serviço fechada no Windows) e outro programa ocupasse a porta. Agora confirmam que o serviço registrado reconhece o token. Caso contrário, informam a porta ocupada.
-- `iniciar --sem-navegador` abria o navegador quando o serviço já estava em execução; agora respeita a opção.
-
-Não houve mudança em banco, interface, rotas da API nem nas funções do Incremento B.
-
-## 5. Testes executados (Linux, contêiner de desenvolvimento)
-
-| Comando | Resultado |
-|---|---|
-| `uv run pytest` | **118 aprovados** (112 anteriores + 6 novos em `test_ciclo_servidor.py`) |
-| `uv run pytest -m e2e` | **3 aprovados**, em 3 execuções seguidas |
-| e2e do Incremento A com o lançador simulado | v0.2.0: 2 de 2 falharam; v0.2.1: 2 de 2 aprovados |
-| `npm run build` | sem erros |
-
-Testes novos:
-1. o critério antigo aceitava instância remanescente (documenta o defeito);
-2. a prontidão rejeita o token remanescente;
-3. a prontidão rejeita um token novo que o processo na porta não reconhece;
-4. três reinícios seguidos do serviço real: token novo a cada vez, token antigo recusado (401), porta fechada e `instancia.json` apagado após cada encerramento, nenhum encerramento forçado;
-5. `iniciar` não confia em instância remanescente com a porta ocupada por outro programa e não abre o navegador;
-6. `iniciar --sem-navegador` com o serviço já em execução não abre o navegador.
-
-**Não executado:** nenhum teste no Windows nesta versão. A correção só pode ser considerada confirmada após `scripts\testar.cmd` no seu computador.
-
-## 6. Limitações
-
-- O papel do lançador do `venv` (item 2 da causa) é inferido da documentação e simulado; não foi observado no seu Windows. Se quiser confirmar, com o Episteme aberto, execute no PowerShell `Get-Process python | Select-Object Id, Path`: aparecerão dois processos, o da pasta `.venv` e o do Python instalado.
-- Se o serviço for encerrado à força (por exemplo, fechando a janela), `instancia.json` continua ficando para trás; a v0.2.1 apenas deixa de confiar nele. Isso não afeta os dados: o SQLite e a fila de indexação já tratam encerramentos abruptos, como testado na v0.2.0.
+- **Uniões presumidas de hífen.** Quando o documento não traz evidência, um hífen de fim de linha é unido e contado como "presumido" (Detalhes técnicos). No PDF público avaliado, cerca de 1 em 5 uniões presumidas errou em compostos raros; a busca por esses compostos com hífen não os encontra naquela ocorrência. Proposta no BACKLOG: indexar também a variante com hífen.
+- **Colunas.** O texto segue a ordem do fluxo de conteúdo do PDF. No PDF avaliado a ordem estava correta, mas PDFs com fluxo desordenado podem misturar colunas. Não há reordenação por posição (seria inferência sem teste comparativo).
+- **Contagem do visualizador.** Quando a camada de texto do PDF.js difere do texto normalizado do índice, o painel mostra as duas contagens.
+- **Contagem de coleção** é a de documentos ligados diretamente a ela, sem somar as subcoleções.
+- **Atualização 0.2.0 → 0.2.1** é manual (a v0.2.0 não tem o atualizador). `atualizar.cmd` vale a partir da próxima versão e ainda não foi executado no Windows.
+- **Pacote sem assinatura criptográfica:** a origem é conferida pelo SHA-256 entregue junto (E31).
+- **Avisos de estilo do Ruff** (91, majoritariamente anteriores) não foram tratados nesta versão.
 
 ## 7. Arquivos
 
-- Novos:
-  - `backend/tests/servidor_teste.py`
-  - `backend/tests/test_ciclo_servidor.py`
-  - `docs/ATUALIZACAO_v0.2.1.md`
-  - `docs/RELATORIO_v0.2.1.md`
-- Alterados:
-  - `backend/tests/e2e/test_fluxo_navegador.py` (passa a usar o mecanismo compartilhado; o roteiro dos três fluxos não mudou)
-  - `backend/episteme/principal.py`
-  - versão em `backend/episteme/__init__.py`, `backend/pyproject.toml`, `backend/uv.lock`, `frontend/package.json` e `frontend/package-lock.json`
-  - `CHANGELOG.md`, `DECISIONS.md` (E23) e `README.md`
+- **Backend novos:** `episteme/servicos/normalizacao.py`, `paginacao.py`, `crossref.py`, `atualizacao.py`; `episteme/api/rotas_c.py`; `migracoes/versions/0003_consolidacao_biblioteca.py`; testes listados na seção 4; `tests/servidor_teste.py`.
+- **Backend alterados:** `modelos.py`, `servicos/extracao.py`, `indexador.py`, `busca.py`, `sugestoes.py`, `api/rotas_b.py`, `api/esquemas.py`, `aplicacao.py`, `principal.py`, versão em `__init__.py`, `pyproject.toml`, `uv.lock`.
+- **Interface novos:** `componentes/LateralBiblioteca.tsx`, `Etiquetas.tsx`, `ClassificarLote.tsx`, `AbasDocumento.tsx`, `PaginacaoEditorial.tsx`, `util/paginacao.ts`. **Removido:** `componentes/GerenciarAgrupadores.tsx` (substituído pela lateral e pelo gerenciador de etiquetas).
+- **Interface alterados:** `PainelDocumento.tsx`, `PainelLeitura.tsx`, `VisualizadorPdf.tsx`, `FormularioProjeto.tsx`, `paginas/Biblioteca.tsx`, `Busca.tsx`, `Configuracoes.tsx`, `rotas.ts`, `App.tsx`, `tipos.ts`, `estilos/global.css`, `tokens.css`, `package.json`.
+- **Scripts:** `scripts/atualizar.ps1` e `atualizar.cmd` (novos); `scripts/empacotar.sh` (manifesto e `.sha256`).
+- **Documentação:** `CHANGELOG.md`, `BACKLOG.md`, `DECISIONS.md`, `ARCHITECTURE.md`, `README.md`, `docs/ATUALIZACAO_v0.2.1.md`, este relatório, `docs/TEC-005_CAUSA_RAIZ.md`, capturas em `docs/capturas/` (01–18 refeitas; 20–26 novas).
 
-## 8. Uso
+## 8. Instruções
 
-Atualização: `docs/ATUALIZACAO_v0.2.1.md`. É uma troca de pasta, sem migração; para voltar, basta reinstalar o atalho da v0.2.0.
+1. Atualizar: `docs/ATUALIZACAO_v0.2.1.md` (backup automático na primeira abertura; reprocessamento do texto em segundo plano).
+2. Testar no Windows: `scripts\testar.cmd` (esperado: 188 + 4).
+3. Conferir com seus PDFs: uma busca entre aspas que quebre de linha, a aba **Detalhes técnicos** (uniões presumidas), a paginação editorial de um livro com preliminares e a lateral de coleções.

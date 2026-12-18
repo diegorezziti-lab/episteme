@@ -7,7 +7,7 @@ export type Rota =
   | { nome: "projeto"; id: string }
   | { nome: "biblioteca" }
   | { nome: "documento"; id: string; pagina?: number; busca?: string }
-  | { nome: "busca"; q: string; escopo?: string; docs?: string[] }
+  | { nome: "busca"; q: string; escopo?: string; docs?: string[]; agrupar?: boolean; ordem?: string }
   | { nome: "configuracoes" };
 
 export function lerRota(hash: string): Rota {
@@ -37,6 +37,8 @@ export function lerRota(hash: string): Rota {
         q: params.get("q") ?? "",
         escopo: params.get("escopo") ?? undefined,
         docs: params.get("docs")?.split(",").filter(Boolean),
+        agrupar: params.get("agrupar") === "1",
+        ordem: params.get("ordem") ?? undefined,
       };
     case "configuracoes":
       return { nome: "configuracoes" };
@@ -57,10 +59,12 @@ export function linkDocumento(id: string, pagina?: number, busca?: string): stri
   return `#/documentos/${encodeURIComponent(id)}${q ? `?${q}` : ""}`;
 }
 
-export function linkBusca(q: string, escopo?: string, docs?: string[]): string {
+export function linkBusca(q: string, escopo?: string, docs?: string[], opcoes?: { agrupar?: boolean; ordem?: string }): string {
   const p = new URLSearchParams({ q });
   if (escopo) p.set("escopo", escopo);
   if (docs?.length) p.set("docs", docs.join(","));
+  if (opcoes?.agrupar) p.set("agrupar", "1");
+  if (opcoes?.ordem && opcoes.ordem !== "relevancia") p.set("ordem", opcoes.ordem);
   return `#/busca?${p.toString()}`;
 }
 

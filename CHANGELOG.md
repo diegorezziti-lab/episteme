@@ -2,17 +2,34 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões seguem SemVer.
 
-## [0.2.1] — 17/12/2026 — Correção do ciclo de reinício (testes e início do serviço)
+## [0.2.1] — 18/12/2026 — Consolidação da Biblioteca Científica (PROMPT 004)
 
-Sem mudança no banco (continua na revisão `0002`) nem nas funções do Incremento B.
+Revisão de esquema `0003` (migração automática com backup prévio; o texto é reprocessado em segundo plano, com o texto anterior pesquisável até ser substituído). Nenhum recurso de IA. Incremento C não iniciado.
 
 ### Corrigido
-- Testes de ponta a ponta: o reinício do servidor no meio do fluxo do Incremento A falhava no Windows (`net::ERR_CONNECTION_REFUSED` na porta 8799). Causa: o mecanismo de testes parava o serviço com `terminate()` (no Windows, `TerminateProcess`, sem limpeza, que deixa `instancia.json` da execução anterior) e considerava o serviço novo pronto quando "o arquivo existe e a porta aceita conexão". Esse critério aceitava o arquivo velho e a porta ainda aberta pelo processo antigo, entregando ao navegador o token velho antes de o serviço novo escutar. Não é regressão da aplicação. Detalhes em `docs/RELATORIO_v0.2.1.md`.
-- Mecanismo de testes (`tests/servidor_teste.py`, compartilhado): encerra pelo caminho real (`POST /api/sistema/encerrar`), só força se o serviço não terminar; exige a porta fechada após encerrar e livre antes de iniciar; considera o serviço pronto apenas quando há token novo e uma requisição autenticada com ele é aceita; saída do serviço em arquivo (não em PIPE não lido).
-- `episteme iniciar` e `episteme abrir`: deixam de confiar em `instancia.json` só porque a porta responde; confirmam que o serviço registrado reconhece o token. `iniciar --sem-navegador` não abre mais o navegador quando o serviço já está em execução.
+- TEC-005: reinício do serviço nos testes de ponta a ponta falhava no Windows (`ERR_CONNECTION_REFUSED`). Causa no mecanismo de testes, não na aplicação: `terminate()` sem limpeza deixava `instancia.json` velho e a prontidão "arquivo existe + porta aberta" aceitava o estado anterior. Encerramento pela rota real, prontidão só com token novo aceito, porta conferida antes e depois; `episteme iniciar`/`abrir` confirmam o token da instância registrada.
+- Texto "corrompido" e palavras partidas: o PDFium troca o hífen de fim de linha por U+FFFE e junta as linhas. Agora "pre-/venção" é indexado como "prevenção"; hífens legítimos ("bem-estar", "Covid-19", "fá-lo") são mantidos.
+- Busca entre aspas: só retorna páginas com a sequência exata, inclusive quando ela quebra de uma linha para outra; o visualizador realça a frase inteira (antes, palavras isoladas).
 
 ### Adicionado
-- `tests/test_ciclo_servidor.py` (6 testes): instância remanescente com porta ocupada, token não reconhecido, três reinícios seguidos do serviço real com encerramento ordenado, e o comportamento de `iniciar` diante de instância remanescente.
+- INT-002: três representações do texto (PDF original, texto extraído bruto, texto normalizado `n1`), normalização documentada e reproduzível (DECISIONS E24), contagem de ajustes por página e uniões de hífen "presumidas" sinalizadas.
+- INT-003: modo de busca exibido (frase exata, palavras, combinada), contagem de documentos, páginas e ocorrências coerente com o realce; palavras com hífen buscadas como sequência.
+- INT-001: paginação editorial por página física (regras por intervalo, páginas sem número, até 4 páginas editoriais por física, confirmação de rótulos do arquivo, edição página a página), origem visível (pesquisador, declarada no arquivo, não identificada); página editorial por destaque, com aviso de ambiguidade e sugestão pela posição, sem aplicação automática nem retroativa. A barra do visualizador mostra a página editorial.
+- INT-004: detalhes da indexação por documento (páginas no arquivo, processadas, pesquisáveis; páginas sem camada de texto e com extração duvidosa, com link direto; motivos), sem chamar de "digitalizada" a página sem texto.
+- BIB-001/002: lateral da biblioteca com árvore de coleções (expandir/recolher, criar subcoleção, renomear, mover sem ciclos, excluir sem excluir documentos; subcoleções sobem um nível).
+- BIB-003: seleção múltipla e classificação em lote (adicionar ou remover coleções e etiquetas), com contagem e resumo do resultado; nenhum vínculo existente é substituído.
+- BIB-004/005: etiquetas com pesquisa, autocompletar com criação, 10 cores, renomear, unificar com prévia, contagem de documentos.
+- BIB-006/007/008: novos campos (versão documental, ISSN, data de disponibilização em repositório, outros identificadores), extração de mais metadados do próprio arquivo (periódico, volume, número, páginas, editora, ISSN, PMID/PMCID/arXiv, versão), aceitação de sugestões selecionadas em conjunto com conflitos mostrados antes; consulta opcional ao Crossref pelo DOI, por ação explícita, com divergências listadas.
+- UX-009: painel de propriedades em abas (Metadados, Organização, Anotações, Detalhes técnicos).
+- UX-010: busca agrupada por documento (opcional), ordenação por relevância ou por página, "Mais contexto", opções preservadas no endereço.
+- UX-011: significado personalizado das cores de destaque e filtro por cor.
+- UX-012: reutilizar no projeto ativo um destaque ou anotação da biblioteca central, mantendo vínculo, página, trecho, autoria e origem.
+- SIS-001: `scripts/atualizar.cmd` (atualização por ZIP local: verificação, backup, pasta versionada, migração, conferência com o serviço real, restauração em falha, atalho, remoção opcional de versões antigas) e comando `episteme atualizacao verificar|extrair|conferir`. O pacote passa a ter `MANIFESTO.json` e o arquivo `.sha256`.
+- Testes: 76 testes de backend a mais que a v0.2.0 (188 no total) e um novo fluxo de ponta a ponta (4 no total).
+
+### Alterado
+- Filtros de coleção e etiqueta saíram da barra de filtros e passaram para a lateral.
+- `docs/ATUALIZACAO_v0.2.1.md` e `docs/RELATORIO_v0.2.1.md` substituem as versões preliminares de 17/12/2026.
 
 ## [0.2.0] — 16/12/2026 — Incremento B (Biblioteca científica)
 

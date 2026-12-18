@@ -11,7 +11,8 @@ import {
 } from "lucide-react";
 import { api } from "../api";
 import { useEpisteme } from "../contexto";
-import type { Anotacao, Destaque } from "../tipos";
+import type { Anotacao, Destaque, ItemBusca, Paginacao } from "../tipos";
+import { intervalo } from "../util/paginacao";
 import { PainelLeitura, type AbaLeitura, type ResultadoBuscaDoc } from "./PainelLeitura";
 
 pdfjs.GlobalWorkerOptions.workerSrc = urlTrabalhador;
@@ -23,18 +24,79 @@ type Zoom = number | "largura" | "pagina";
 interface Retangulo { x: number; y: number; w: number; h: number }
 interface Ocorrencia { rets: Retangulo[] }
 
-function normalizarComMapa(s: string): { texto: string; mapa: number[] } {
+/** Dobra como o índice (sem acentos, sem maiúsculas, ligaduras decompostas), com mapa para o original. */
+function dobrarComMapa(s: string): { texto: string; mapa: number[] } {
   let texto = "";
   const mapa: number[] = [];
   for (let i = 0; i < s.length; i++) {
-    const base = s[i].normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
+    const base = s[i].normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
     for (const c of base) { texto += c; mapa.push(i); }
   }
   return { texto, mapa };
 }
 
-function normalizar(s: string): string {
-  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").replace(/\s+/g, " ").trim();
+const dobrar = (s: string) => dobrarComMapa(s).texto;
+
+interface Fichas { valor: string; no: Text; ini: number; fim: number; quebraHifen: boolean }
+
+/** Palavras da camada de texto da página, na ordem, com posição no nó de texto de origem.
+ *  ``quebraHifen`` marca a palavra que termina um trecho com hífen seguido de outro trecho
+ *  começando por letra (hifenização de fim de linha possível). */
+function fichasDaCamada(cont: HTMLElement): Fichas[] {
+  const out: Fichas[] = [];
+  const nos: Text[] = [];
+  cont.querySelectorAll("span").forEach((span) => {
+    const no = span.firstChild;
+    if (no && no.nodeType === Node.TEXT_NODE) nos.push(no as Text);
+  });
+  nos.forEach((no) => {
+    const bruto = no.textContent ?? "";
+    const { texto, mapa } = dobrarComMapa(bruto);
+    const re = /[\p{L}\p{N}]+/gu;
+    let m: RegExpExecArray | null;
+    let ultima: Fichas | null = null;
+    while ((m = re.exec(texto))) {
+      ultima = { valor: m[0], no, ini: mapa[m.index], fim: mapa[m.index + m[0].length - 1] + 1, quebraHifen: false };
+      out.push(ultima);
+    }
+    if (ultima && /^[-\u00ad\u2010\u2011]\s*$/.test(bruto.slice(ultima.fim))) ultima.quebraHifen = true;
+  });
+  return out;
+}
+
+function localizarNaCamada(cont: HTMLElement, itens: ItemBusca[], base: DOMRect): Retangulo[][] {
+  const fichas = fichasDaCamada(cont);
+  const achadas: { ordem: number; rets: Retangulo[] }[] = [];
+  for (const it of itens) {
+    const alvo = it.palavras.map(dobrar).filter(Boolean);
+    if (!alvo.length) continue;
+    // Tenta casar alvo[k..] a partir da ficha j; devolve o índice da última ficha usada ou -1.
+    const casar = (j: number, k: number): number => {
+      if (j >= fichas.length) return -1;
+      const ultimo = k === alvo.length - 1;
+      const igual = (v: string) => (ultimo && it.prefixo ? v.startsWith(alvo[k]) : v === alvo[k]);
+      if (igual(fichas[j].valor)) {
+        if (ultimo) return j;
+        const r = casar(j + 1, k + 1);
+        if (r >= 0) return r;
+      }
+      if (fichas[j].quebraHifen && j + 1 < fichas.length && igual(fichas[j].valor + fichas[j + 1].valor)) {
+        if (ultimo) return j + 1;
+        return casar(j + 2, k + 1);
+      }
+      return -1;
+    };
+    for (let j = 0; j < fichas.length; j++) {
+      const fim = casar(j, 0);
+      if (fim < 0) continue;
+      const r = document.createRange();
+      r.setStart(fichas[j].no, fichas[j].ini);
+      r.setEnd(fichas[fim].no, fichas[fim].fim);
+      achadas.push({ ordem: j, rets: retangulosRelativos(r.getClientRects(), base) });
+    }
+  }
+  achadas.sort((a, b) => a.ordem - b.ordem);
+  return achadas.map((a) => a.rets);
 }
 
 function retangulosRelativos(rects: DOMRectList | DOMRect[], base: DOMRect): Retangulo[] {
@@ -91,6 +153,19 @@ export function VisualizadorPdf({
 
   // Busca interna
   const [busca, setBusca] = useState<ResultadoBuscaDoc | null>(null);
+  const [paginacao, setPaginacao] = useState<Paginacao | null>(null);
+  useEffect(() => { api.get<Paginacao>(`/api/documentos/${documentoId}/paginacao`).then(setPaginacao).catch(() => setPaginacao(null)); }, [documentoId]);
+  const editorialAtual = useMemo(() => {
+    const p = paginacao?.paginas.find((x) => x.pagina_fisica === pagina);
+    if (!p) return null;
+    if (p.origem === "pesquisador") {
+      return p.sem_numero
+        ? { texto: "sem número editorial", titulo: "Registrado pelo pesquisador" }
+        : { texto: intervalo(p.inicio, p.fim), titulo: "Página editorial registrada pelo pesquisador" };
+    }
+    if (p.origem === "declarada_arquivo") return { texto: `rótulo: ${p.inicio}`, titulo: "Rótulo declarado no arquivo PDF, não confirmado pelo pesquisador" };
+    return null;
+  }, [paginacao, pagina]);
   const [ocorrencias, setOcorrencias] = useState<Ocorrencia[]>([]);
   const [ocorrenciaAtual, setOcorrenciaAtual] = useState(0);
   const irParaUltimaOcorrencia = useRef(false);
@@ -237,35 +312,15 @@ export function VisualizadorPdf({
   }, [documentoId, pagina, paginaInicial, irPagina, avisarErro]);
   useEffect(() => { if (buscaInicial) void executarBusca(buscaInicial); }, [buscaInicial, documentoId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Localiza as ocorrências dos termos na camada de texto da página atual
+  // Localiza as ocorrências na camada de texto da página atual, pelas mesmas regras do servidor
+  // (INT-003): expressão entre aspas = sequência exata de palavras, mesmo atravessando quebras de
+  // linha e trechos distintos da camada de texto; a hifenização de fim de linha é reconhecida.
   useEffect(() => {
     const cont = camadaTexto.current;
     const pg = paginaEl.current;
-    if (!cont || !pg || !busca?.termos.length) { setOcorrencias([]); return; }
-    const baseRect = pg.getBoundingClientRect();
-    const termos = busca.termos.map(normalizar).filter(Boolean);
-    const achadas: { ordem: number; rets: Retangulo[] }[] = [];
-    cont.querySelectorAll("span").forEach((span, ordemSpan) => {
-      const no = span.firstChild;
-      if (!no || no.nodeType !== Node.TEXT_NODE) return;
-      const bruto = no.textContent ?? "";
-      const { texto, mapa } = normalizarComMapa(bruto);
-      for (const termo of termos) {
-        let i = texto.indexOf(termo);
-        while (i >= 0) {
-          const antes = i > 0 ? texto[i - 1] : " ";
-          if (!/[\p{L}\p{N}]/u.test(antes)) {
-            const r = document.createRange();
-            r.setStart(no, mapa[i]);
-            r.setEnd(no, mapa[i + termo.length - 1] + 1);
-            achadas.push({ ordem: ordemSpan * 10000 + i, rets: retangulosRelativos(r.getClientRects(), baseRect) });
-          }
-          i = texto.indexOf(termo, i + termo.length);
-        }
-      }
-    });
-    achadas.sort((a, b) => a.ordem - b.ordem);
-    setOcorrencias(achadas.map((a) => ({ rets: a.rets })));
+    if (!cont || !pg || !busca?.itens?.length) { setOcorrencias([]); return; }
+    const achadas = localizarNaCamada(cont, busca.itens, pg.getBoundingClientRect());
+    setOcorrencias(achadas.map((rets) => ({ rets: unirPorLinha(rets) })));
     setOcorrenciaAtual(irParaUltimaOcorrencia.current ? Math.max(0, achadas.length - 1) : 0);
     irParaUltimaOcorrencia.current = false;
   }, [versaoTexto, busca]);
@@ -384,6 +439,7 @@ export function VisualizadorPdf({
           onBlur={() => irPagina(parseInt(entradaPagina, 10) || pagina)}
         />
         <span className="subtitulo" aria-live="polite">de {total || "—"}</span>
+        {editorialAtual && <span className="chip" title={editorialAtual.titulo}>{editorialAtual.texto}</span>}
         <button className="botao" onClick={() => irPagina(pagina + 1)} disabled={!total || pagina >= total} aria-label="Próxima página" title="Próxima página (PageDown)">
           <ChevronRight aria-hidden />
         </button>

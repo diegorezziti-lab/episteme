@@ -182,6 +182,13 @@ export function Configuracoes() {
           <dt>Busca textual (SQLite FTS5)</dt><dd>{estado?.fts5_disponivel ? "disponível (em uso pela busca no texto)" : "indisponível neste sistema"}</dd>
           <dt>Inteligência artificial local</dt><dd>{estado?.ia.motivo}</dd>
         </dl>
+        <h3 className="secao-compacta">Atualizar para uma nova versão</h3>
+        <p className="subtitulo">
+          O Episteme não se atualiza pela internet. Para instalar uma nova versão recebida como arquivo ZIP, feche o
+          Episteme e execute <code>atualizar.cmd</code> na pasta do programa. O procedimento pede o ZIP, confere a
+          identidade, a versão e a integridade (SHA-256) do pacote, faz um backup completo, instala a nova versão em
+          pasta própria, migra os dados e verifica o funcionamento. Se algo falhar, os dados do backup são restaurados.
+        </p>
       </section>
     </>
   );

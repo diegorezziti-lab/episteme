@@ -49,7 +49,7 @@ export function App() {
         </Layout>
       );
     case "busca":
-      return <Layout rota={rota}><Busca q={rota.q} escopo={rota.escopo} docs={rota.docs} /></Layout>;
+      return <Layout rota={rota}><Busca q={rota.q} escopo={rota.escopo} docs={rota.docs} agrupar={rota.agrupar} ordem={rota.ordem} /></Layout>;
     case "configuracoes":
       return <Layout rota={rota}><Configuracoes /></Layout>;
     default:

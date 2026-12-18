@@ -41,6 +41,10 @@ export interface Metadados {
   data_publicacao: string | null;
   vigencia: string | null;
   observacoes: string | null;
+  versao_documental?: string | null;
+  issn?: string | null;
+  data_disponibilizacao?: string | null;
+  outros_identificadores?: string | null;
   versao?: number | null;
   origem?: string | null;
   editado_em?: string | null;
@@ -96,8 +100,51 @@ export interface Agrupador {
   id: string;
   nome: string;
   cor?: string;
+  pai_id?: string | null;
   num_documentos: number;
 }
+
+export interface LocalEditorial {
+  inicio: string | null;
+  fim: string | null;
+  origem: "destaque" | "paginacao_confirmada" | "ambigua" | "sem_numero" | "desconhecida";
+  sugestao: { inicio: string; motivo: string } | null;
+  rotulo_declarado?: string | null;
+}
+
+export interface PaginaEditorialInfo {
+  pagina_fisica: number;
+  rotulo_declarado: string | null;
+  inicio: string | null;
+  fim: string | null;
+  sem_numero: boolean;
+  origem: "pesquisador" | "declarada_arquivo" | "nao_identificada";
+  confirmada: boolean;
+}
+
+export interface Paginacao {
+  total: number;
+  contagem: Record<string, number>;
+  paginas: PaginaEditorialInfo[];
+}
+
+export interface IndexacaoDetalhe {
+  estado: string;
+  situacao: string;
+  mensagem: string | null;
+  total_paginas: number | null;
+  paginas_processadas: number;
+  paginas_pesquisaveis: number;
+  paginas_sem_texto: number[];
+  paginas_com_problema: number[];
+  paginas_nao_processadas: number;
+  hifenizacoes_presumidas: number;
+  hifenizacoes_ambiguas: number;
+  extrator: string | null;
+  motivos: string[];
+}
+
+export interface CorDestaque { cor: string; significado: string }
 
 export interface Destaque {
   id: string;
@@ -108,6 +155,10 @@ export interface Destaque {
   trecho: string;
   retangulos: number[][];
   criado_em: string;
+  pagina_editorial_inicio?: string | null;
+  pagina_editorial_fim?: string | null;
+  origem_destaque_id?: string | null;
+  local_editorial?: LocalEditorial;
 }
 
 export interface Anotacao {
@@ -119,6 +170,8 @@ export interface Anotacao {
   texto: string;
   criado_em: string;
   atualizado_em: string;
+  origem_anotacao_id?: string | null;
+  origem?: { existe: boolean; criado_em?: string; texto_original_atual_difere?: boolean };
 }
 
 export interface Segmento { texto: string; realce: boolean }
@@ -131,6 +184,18 @@ export interface ResultadoBusca {
   origem_texto: string;
   estado_pagina: string;
   trecho: Segmento[];
+  ocorrencias: number | null;
+  sequencia_exata?: number | null;
+}
+
+export interface ItemBusca { tipo: "expressao" | "palavra"; texto: string; palavras: string[]; prefixo: boolean }
+
+export interface GrupoBusca {
+  documento_id: string;
+  titulo: string | null;
+  paginas_encontradas: number;
+  ocorrencias: number;
+  paginas: ResultadoBusca[];
 }
 
 export interface Cobertura {
@@ -143,21 +208,41 @@ export interface Cobertura {
 
 export interface RespostaBusca {
   consulta: string;
+  modo: "exata" | "palavras" | "misto";
+  itens: ItemBusca[];
   termos: string[];
   total: number;
+  total_paginas: number;
+  total_documentos: number;
+  total_ocorrencias: number;
+  contagem_parcial: boolean;
+  agrupado: boolean;
   resultados: ResultadoBusca[];
+  grupos?: GrupoBusca[];
   cobertura: Cobertura;
 }
 
 export const ROTULOS_CAMPO: Record<string, string> = {
   titulo: "Título", autores: "Autores", ano: "Ano", tipo_documento: "Tipo", idioma: "Idioma",
-  doi: "DOI", isbn: "ISBN", editora: "Editora", periodico: "Periódico",
+  doi: "DOI", isbn: "ISBN", editora: "Editora", periodico: "Periódico", volume: "Volume",
+  numero: "Número", paginas: "Páginas (editoriais)", data_publicacao: "Data de publicação",
+  data_disponibilizacao: "Disponibilização em repositório", versao_documental: "Versão documental",
+  issn: "ISSN", outros_identificadores: "Outros identificadores",
+};
+
+export const ROTULOS_VERSAO_DOCUMENTAL: Record<string, string> = {
+  versao_editorial: "Versão editorial (publicada)",
+  manuscrito_aceito: "Manuscrito aceito (do autor)",
+  manuscrito_autor: "Manuscrito do autor (submetido)",
+  preprint: "Preprint",
+  outra: "Outra",
 };
 
 export const ROTULOS_ORIGEM: Record<string, string> = {
   info_pdf: "Propriedades internas do PDF",
   texto_pdf: "Texto do próprio PDF",
   heuristica_idioma: "Estimativa automática de idioma",
+  crossref: "Crossref (consulta externa por DOI)",
 };
 
 export const ROTULOS_INDEXACAO: Record<string, string> = {

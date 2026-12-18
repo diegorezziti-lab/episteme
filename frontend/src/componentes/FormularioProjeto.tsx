@@ -64,7 +64,7 @@ export function FormularioProjeto({
   );
 }
 
-export function Modal({ titulo, children, aoFechar }: { titulo: string; children: React.ReactNode; aoFechar: () => void }) {
+export function Modal({ titulo, children, aoFechar, largo }: { titulo: string; children: React.ReactNode; aoFechar: () => void; largo?: boolean }) {
   useEffect(() => {
     const t = (e: KeyboardEvent) => e.key === "Escape" && aoFechar();
     window.addEventListener("keydown", t);
@@ -72,7 +72,7 @@ export function Modal({ titulo, children, aoFechar }: { titulo: string; children
   }, [aoFechar]);
   return (
     <div className="fundo-modal" onMouseDown={(e) => e.target === e.currentTarget && aoFechar()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="titulo-modal">
+      <div className={`modal${largo ? " largo" : ""}`} role="dialog" aria-modal="true" aria-labelledby="titulo-modal">
         <h2 id="titulo-modal">{titulo}</h2>
         {children}
       </div>

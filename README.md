@@ -59,7 +59,19 @@ A pasta pode ser alterada em **Configurações → Pasta de dados**. A mudança 
 - Ao importar, o texto de cada PDF é extraído em segundo plano, página por página. O rodapé mostra o progresso, e a biblioteca permite interromper e retomar. O PDF nunca é alterado.
 - Busque pela caixa no topo da tela ou pelo menu **Busca no texto**. Use aspas para frases exatas, `OU`, `NÃO` (ou `-palavra`) e `palavra*` para prefixo. Acentos e maiúsculas são ignorados. Um clique no resultado abre o documento na página certa.
 - No visualizador, selecione um trecho para destacar (quatro cores) ou copiar. **Ctrl+F** busca no documento e **F3** vai à próxima ocorrência. Destaques e anotações pertencem ao projeto ativo; sem projeto ativo, ficam na biblioteca central.
-- Páginas digitalizadas, sem camada de texto, não são pesquisáveis nesta versão (não há OCR) e aparecem sinalizadas.
+- Páginas sem camada de texto (por exemplo, digitalizadas, em branco ou só com imagem) não são pesquisáveis nesta versão (não há OCR). A aba **Detalhes técnicos** do documento lista essas páginas, com link para abri-las.
+- Entre aspas, a busca encontra só a frase exata, mesmo quando ela quebra de uma linha para outra. O resultado mostra quantos documentos, páginas e ocorrências foram encontrados e pode ser agrupado por documento.
+
+### Organização da biblioteca (v0.2.1)
+
+- A lateral da biblioteca mostra a árvore de coleções (pastas virtuais: um documento pode estar em várias, sem cópia de arquivo) e as etiquetas. Excluir uma coleção nunca exclui documentos.
+- Marque vários documentos para classificá-los em lote (adicionar ou remover coleções e etiquetas).
+- O painel de propriedades tem as abas **Metadados** (inclui sugestões, consulta opcional ao Crossref pelo DOI e paginação editorial), **Organização**, **Anotações** e **Detalhes técnicos**.
+- A página editorial (impressa) só é usada quando o pesquisador a registra: por intervalo em **Metadados → Paginação editorial** ou em cada destaque. O Episteme não deduz a página editorial.
+
+### Atualizar para uma nova versão
+
+A partir da v0.2.1, execute `scriptstualizar.cmd` da pasta da versão instalada e escolha o ZIP da nova versão. Detalhes e a atualização da v0.2.0 para a v0.2.1 em [docs/ATUALIZACAO_v0.2.1.md](docs/ATUALIZACAO_v0.2.1.md).
 
 ### Backup
 

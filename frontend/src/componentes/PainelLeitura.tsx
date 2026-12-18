@@ -1,19 +1,23 @@
 // Painel lateral do visualizador: busca no documento, sumário do PDF e destaques/anotações.
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ChevronDown, ChevronUp, MessageSquarePlus, Trash2 } from "lucide-react";
 import { api, formatarData } from "../api";
 import { useEpisteme } from "../contexto";
 import { Trecho } from "../paginas/Busca";
-import { CORES_DESTAQUE, type Anotacao, type Destaque, type Segmento } from "../tipos";
+import { rotuloLocalEditorial } from "../util/paginacao";
+import { CORES_DESTAQUE, type Anotacao, type CorDestaque, type Destaque, type ItemBusca, type Segmento } from "../tipos";
 
 export type AbaLeitura = "busca" | "sumario" | "destaques";
 
 export interface ResultadoBuscaDoc {
   consulta?: string;
   termos: string[];
+  itens: ItemBusca[];
+  modo: "exata" | "palavras" | "misto";
   total: number;
+  total_ocorrencias: number;
   indexado: boolean;
-  paginas: { pagina: number; rotulo: string | null; trecho: Segmento[] }[];
+  paginas: { pagina: number; rotulo: string | null; trecho: Segmento[]; ocorrencias: number | null }[];
 }
 
 interface ItemSumario { titulo: string; nivel: number; pagina: number | null }
@@ -42,12 +46,17 @@ export function PainelLeitura(props: {
   );
 }
 
+const ROTULO_MODO: Record<string, string> = {
+  exata: "Frase exata", palavras: "Palavras (em qualquer ordem na página)", misto: "Frase exata e palavras",
+};
+
 function AbaBusca({ busca, aoBuscar, aoLimparBusca, pagina, irPagina, ocorrencias, ocorrenciaAtual, aoNavegar, buscaInicial }: Parameters<typeof PainelLeitura>[0]) {
   const [q, setQ] = useState(busca?.consulta ?? buscaInicial ?? "");
   useEffect(() => { if (busca?.consulta) setQ(busca.consulta); }, [busca?.consulta]);
   const enviar = (e: FormEvent) => { e.preventDefault(); void aoBuscar(q); };
   const paginasRes = busca?.paginas ?? [];
   const naPagina = paginasRes.some((p) => p.pagina === pagina);
+  const ocorrenciasIndice = paginasRes.find((p) => p.pagina === pagina)?.ocorrencias ?? null;
   return (
     <>
       <form onSubmit={enviar} className="grupo-botoes">
@@ -59,9 +68,16 @@ function AbaBusca({ busca, aoBuscar, aoLimparBusca, pagina, irPagina, ocorrencia
           {!busca.indexado && <div className="aviso atencao">Este documento ainda não foi totalmente indexado; os resultados podem estar incompletos.</div>}
           <div className="navegacao-ocorrencias" aria-live="polite">
             <span className="subtitulo">
-              {busca.total === 0 ? "Nenhuma página encontrada." : `${busca.total} página(s) com resultado.`}
+              {ROTULO_MODO[busca.modo] ? `${ROTULO_MODO[busca.modo]}. ` : ""}
+              {busca.total === 0 ? "Nenhuma página encontrada." : `${busca.total_ocorrencias} ocorrência(s) em ${busca.total} página(s).`}
               {naPagina ? (ocorrencias ? ` Nesta página: ${ocorrenciaAtual + 1} de ${ocorrencias}.` : " Nesta página: termo não localizado na camada de texto exibida.") : ""}
             </span>
+            {naPagina && ocorrenciasIndice != null && ocorrencias !== ocorrenciasIndice && (
+              <span className="subtitulo">
+                O índice registra {ocorrenciasIndice} ocorrência(s) nesta página e o visualizador localizou {ocorrencias} na camada de
+                texto exibida (o texto da camada do PDF pode diferir do texto normalizado do índice).
+              </span>
+            )}
             <button className="botao discreto" aria-label="Ocorrência anterior (Shift+F3)" title="Ocorrência anterior (Shift+F3)" onClick={() => aoNavegar(-1)} disabled={!busca.total}><ChevronUp aria-hidden /></button>
             <button className="botao discreto" aria-label="Próxima ocorrência (F3)" title="Próxima ocorrência (F3)" onClick={() => aoNavegar(1)} disabled={!busca.total}><ChevronDown aria-hidden /></button>
             <button className="botao discreto" onClick={() => { setQ(""); aoLimparBusca(); }}>Limpar</button>
@@ -70,8 +86,9 @@ function AbaBusca({ busca, aoBuscar, aoLimparBusca, pagina, irPagina, ocorrencia
             {paginasRes.map((p) => (
               <li key={p.pagina} aria-current={p.pagina === pagina ? "true" : undefined}>
                 <button className="link" onClick={() => irPagina(p.pagina)}>
-                  Página {p.pagina}{p.rotulo && p.rotulo !== String(p.pagina) ? ` (impressa: ${p.rotulo})` : ""}
+                  Página {p.pagina}{p.rotulo && p.rotulo !== String(p.pagina) ? ` (rótulo no arquivo: ${p.rotulo})` : ""}
                 </button>
+                {p.ocorrencias != null && <span className="subtitulo"> · {p.ocorrencias} ocorrência(s)</span>}
                 <div><Trecho segmentos={p.trecho} /></div>
               </li>
             ))}
@@ -136,9 +153,35 @@ function AbaDestaques({ destaques, anotacoes, destaqueSelecionado, aoSelecionarD
     try { await api.put(`/api/destaques/${h.id}`, { cor }); await aoMudarMarcacoes(); } catch (e) { avisarErro(e); }
   };
 
+  const [cores, setCores] = useState<CorDestaque[]>([]);
+  const [filtroCor, setFiltroCor] = useState("");
+  const [editandoLegenda, setEditandoLegenda] = useState(false);
+  const carregarCores = useCallback(() => { api.get<CorDestaque[]>("/api/destaques/cores").then(setCores).catch(() => setCores([])); }, []);
+  useEffect(() => { carregarCores(); }, [carregarCores]);
+  const significado = (cor: string) => cores.find((c) => c.cor === cor)?.significado || "";
+  const salvarSignificado = async (cor: string, texto: string) => {
+    try { await api.put(`/api/destaques/cores/${cor}`, { significado: texto }); carregarCores(); } catch (e) { avisarErro(e); }
+  };
+
   const avulsas = anotacoes.filter((a) => !a.destaque_id);
+  const visiveis = destaques.filter((h) => !filtroCor || h.cor === filtroCor);
   return (
     <>
+      <div className="grupo-botoes" role="group" aria-label="Filtrar destaques por cor">
+        <button className="chip alternavel" aria-pressed={!filtroCor} onClick={() => setFiltroCor("")}>Todas</button>
+        {CORES_DESTAQUE.map((c) => (
+          <button key={c} className={`chip alternavel${filtroCor === c ? " marcado" : ""}`} aria-pressed={filtroCor === c} onClick={() => setFiltroCor(filtroCor === c ? "" : c)} title={significado(c) || NOMES_CORES[c]}>
+            <span className={`amostra cor-${c}`} style={{ width: 10, height: 10 }} aria-hidden /> {significado(c) || NOMES_CORES[c]} ({destaques.filter((h) => h.cor === c).length})
+          </button>
+        ))}
+        <button className="botao discreto" onClick={() => setEditandoLegenda((v) => !v)} aria-expanded={editandoLegenda}>Significado das cores</button>
+      </div>
+      {editandoLegenda && (
+        <ul className="legenda-cores" aria-label="Significado das cores">
+          {CORES_DESTAQUE.map((c) => <LinhaLegenda key={c} cor={c} valor={significado(c)} aoSalvar={(t) => void salvarSignificado(c, t)} />)}
+          <li className="subtitulo">O significado vale para todos os documentos. Deixe em branco para remover.</li>
+        </ul>
+      )}
       <p className="subtitulo">Destaques e anotações {contexto}. Ficam no Episteme; o PDF não é alterado. Selecione um trecho na página para destacar.</p>
       <form className="nova-anotacao" onSubmit={async (e) => { e.preventDefault(); if (await criarNota(novaNota, null, pagina)) setNovaNota(""); }}>
         <label htmlFor="nova-anotacao-pagina">Anotação na página {pagina}</label>
@@ -147,11 +190,12 @@ function AbaDestaques({ destaques, anotacoes, destaqueSelecionado, aoSelecionarD
       </form>
       {destaques.length === 0 && avulsas.length === 0 && <p className="subtitulo">Nenhum destaque ou anotação ainda.</p>}
       <ul className="lista-destaques">
-        {destaques.map((h) => (
+        {visiveis.map((h) => (
           <li key={h.id} id={`destaque-${h.id}`} className={destaqueSelecionado === h.id ? "selecionado" : undefined}>
             <button className="link cabecalho-destaque" onClick={() => aoSelecionarDestaque(h)}>
               <span className={`amostra cor-${h.cor}`} aria-hidden /> Página {h.pagina} · {formatarData(h.criado_em)}
             </button>
+            <PaginaEditorialDestaque h={h} aoMudar={aoMudarMarcacoes} />
             <blockquote className="trecho-original" title="Texto como fornecido pela camada de texto do PDF">“{h.trecho}”</blockquote>
             {anotacoes.filter((a) => a.destaque_id === h.id).map((a) => <ItemAnotacao key={a.id} a={a} aoMudar={aoMudarMarcacoes} />)}
             <NotaDoDestaque id={h.id} aoSalvar={(t) => criarNota(t, h.id, h.pagina)} />
@@ -164,7 +208,7 @@ function AbaDestaques({ destaques, anotacoes, destaqueSelecionado, aoSelecionarD
             </div>
           </li>
         ))}
-        {avulsas.map((a) => (
+        {!filtroCor && avulsas.map((a) => (
           <li key={a.id}>
             <button className="link cabecalho-destaque" onClick={() => a.pagina && irPagina(a.pagina)}>Anotação · página {a.pagina ?? "—"}</button>
             <ItemAnotacao a={a} aoMudar={aoMudarMarcacoes} />
@@ -172,6 +216,60 @@ function AbaDestaques({ destaques, anotacoes, destaqueSelecionado, aoSelecionarD
         ))}
       </ul>
     </>
+  );
+}
+
+const NOMES_CORES: Record<string, string> = { amarelo: "Amarelo", verde: "Verde", azul: "Azul", rosa: "Rosa" };
+
+function LinhaLegenda({ cor, valor, aoSalvar }: { cor: string; valor: string; aoSalvar: (t: string) => void }) {
+  const [t, setT] = useState(valor);
+  useEffect(() => setT(valor), [valor]);
+  return (
+    <li>
+      <span className={`amostra cor-${cor}`} aria-hidden />
+      <input aria-label={`Significado da cor ${NOMES_CORES[cor]}`} value={t} maxLength={120} placeholder={NOMES_CORES[cor]}
+        onChange={(e) => setT(e.target.value)} onBlur={() => { if (t.trim() !== valor) aoSalvar(t); }}
+        onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+    </li>
+  );
+}
+
+/** Página editorial do destaque (INT-001): mostra a origem e permite registrar manualmente.
+ *  Em página física com mais de uma página editorial, mostra a sugestão sem aplicá-la. */
+function PaginaEditorialDestaque({ h, aoMudar }: { h: Destaque; aoMudar: () => Promise<void> }) {
+  const { avisarErro } = useEpisteme();
+  const [editando, setEditando] = useState(false);
+  const [ini, setIni] = useState(h.pagina_editorial_inicio ?? "");
+  const [fim, setFim] = useState(h.pagina_editorial_fim ?? "");
+  const local = rotuloLocalEditorial(h.local_editorial);
+  const gravar = async (i: string | null, f: string | null) => {
+    try {
+      await api.put(`/api/destaques/${h.id}`, { alterar_pagina_editorial: true, pagina_editorial_inicio: i, pagina_editorial_fim: f });
+      setEditando(false); await aoMudar();
+    } catch (e) { avisarErro(e); }
+  };
+  if (editando) {
+    return (
+      <form className="grupo-botoes" onSubmit={(e) => { e.preventDefault(); void gravar(ini || null, fim || null); }}>
+        <label className="subtitulo" htmlFor={`pe-${h.id}`}>Página editorial</label>
+        <input id={`pe-${h.id}`} value={ini} onChange={(e) => setIni(e.target.value)} style={{ width: 70 }} placeholder="ex.: 25" />
+        –
+        <input aria-label="Página editorial final (opcional)" value={fim} onChange={(e) => setFim(e.target.value)} style={{ width: 70 }} placeholder="(opcional)" />
+        <button className="botao" type="submit">Salvar</button>
+        <button className="botao discreto" type="button" onClick={() => setEditando(false)}>Cancelar</button>
+      </form>
+    );
+  }
+  const sug = h.local_editorial?.sugestao;
+  return (
+    <div className="subtitulo">
+      Página editorial: {local.confiavel ? local.texto : <em>{local.texto}</em>}{" "}
+      <button className="link" onClick={() => setEditando(true)}>{h.pagina_editorial_inicio ? "alterar" : "registrar"}</button>
+      {h.pagina_editorial_inicio && <> · <button className="link" onClick={() => void gravar(null, null)}>remover</button></>}
+      {sug && !h.pagina_editorial_inicio && (
+        <div>Sugestão: p. {sug.inicio} ({sug.motivo}). <button className="link" onClick={() => void gravar(sug.inicio, null)}>Confirmar p. {sug.inicio}</button></div>
+      )}
+    </div>
   );
 }
 

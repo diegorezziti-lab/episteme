@@ -3,7 +3,7 @@ import { AlertTriangle, TextSearch } from "lucide-react";
 import { api } from "../api";
 import { useEpisteme } from "../contexto";
 import { irPara, linkBusca, linkDocumento } from "../rotas";
-import { ROTULOS_INDEXACAO, type RespostaBusca, type Segmento } from "../tipos";
+import { ROTULOS_INDEXACAO, type RespostaBusca, type ResultadoBusca, type Segmento } from "../tipos";
 
 const POR_PAGINA = 50;
 
@@ -15,7 +15,53 @@ export function Trecho({ segmentos }: { segmentos: Segmento[] }) {
   );
 }
 
-export function Busca({ q, escopo: escopoRota, docs }: { q: string; escopo?: string; docs?: string[] }) {
+const ROTULO_MODO: Record<string, string> = {
+  exata: "Busca por frase exata: só entram páginas com a sequência exata de palavras",
+  palavras: "Busca por palavras: a página precisa conter as palavras, em qualquer ordem",
+  misto: "Busca combinada: frase exata e palavras avulsas",
+};
+
+/** Trechos ampliados de uma página ("Mais contexto"), lidos do texto normalizado do índice. */
+function MaisContexto({ r, q }: { r: ResultadoBusca; q: string }) {
+  const [trechos, setTrechos] = useState<Segmento[][] | null>(null);
+  const [aberto, setAberto] = useState(false);
+  const { avisarErro } = useEpisteme();
+  const alternar = async () => {
+    if (!aberto && trechos === null) {
+      try {
+        const d = await api.get<{ trechos: Segmento[][] }>(`/api/busca/contexto?documento_id=${encodeURIComponent(r.documento_id)}&pagina=${r.pagina}&q=${encodeURIComponent(q)}`);
+        setTrechos(d.trechos);
+      } catch (e) { avisarErro(e); return; }
+    }
+    setAberto((v) => !v);
+  };
+  return (
+    <>
+      <button className="link pequeno" aria-expanded={aberto} onClick={() => void alternar()}>{aberto ? "Menos contexto" : "Mais contexto"}</button>
+      {aberto && trechos && (
+        <div className="texto-pagina" style={{ marginTop: 4 }}>
+          {trechos.length === 0 ? "Sem trecho disponível." : trechos.map((t, i) => <p key={i}>…<Trecho segmentos={t} />…</p>)}
+        </div>
+      )}
+    </>
+  );
+}
+
+function LinhaResultado({ r, q, mostrarTitulo }: { r: ResultadoBusca; q: string; mostrarTitulo: boolean }) {
+  return (
+    <li>
+      {mostrarTitulo && <a className="resultado-titulo" href={linkDocumento(r.documento_id, r.pagina, q)}>{r.titulo ?? "(sem título)"}</a>}
+      <a className="chip" href={linkDocumento(r.documento_id, r.pagina, q)}>pág. {r.pagina}{r.rotulo && r.rotulo !== String(r.pagina) ? ` (rótulo no arquivo: ${r.rotulo})` : ""}</a>
+      {r.ocorrencias != null && <span className="chip">{r.ocorrencias} ocorrência(s)</span>}
+      {r.sequencia_exata != null && r.sequencia_exata > 0 && <span className="chip acento" title="Além das palavras, a página contém a sequência exata digitada">contém a sequência exata</span>}
+      {r.origem_texto !== "camada_texto" && <span className="chip">texto de OCR</span>}
+      <div><Trecho segmentos={r.trecho} /></div>
+      <MaisContexto r={r} q={q} />
+    </li>
+  );
+}
+
+export function Busca({ q, escopo: escopoRota, docs, agrupar = false, ordem = "relevancia" }: { q: string; escopo?: string; docs?: string[]; agrupar?: boolean; ordem?: string }) {
   const { avisarErro, projetos, projetoAtivoId } = useEpisteme();
   const [consulta, setConsulta] = useState(q);
   const escopoInicial = docs?.length ? "documentos" : escopoRota ?? (projetoAtivoId ? "projeto" : "biblioteca");
@@ -36,17 +82,23 @@ export function Busca({ q, escopo: escopoRota, docs }: { q: string; escopo?: str
     setErro(null);
     api.post<RespostaBusca>("/api/busca", {
       consulta: q, escopo, projeto_id: escopo === "projeto" ? projetoAtivoId : null,
-      documentos: escopo === "documentos" ? docs : null, deslocamento, limite: POR_PAGINA,
+      documentos: escopo === "documentos" ? docs : null, deslocamento, limite: POR_PAGINA, agrupar, ordem,
     }).then(
       (r) => { if (vivo) setResp(r); },
       (e) => { if (vivo) { setResp(null); setErro((e as Error).message); } },
     ).finally(() => { if (vivo) setCarregando(false); });
     return () => { vivo = false; };
-  }, [q, escopo, projetoAtivoId, docs?.join(","), deslocamento, avisarErro]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [q, escopo, projetoAtivoId, docs?.join(","), deslocamento, agrupar, ordem, avisarErro]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Opções de exibição ficam no endereço (preservadas ao voltar de um documento)
+  const mudarExibicao = (o: { agrupar?: boolean; ordem?: string }) => {
+    setDeslocamento(0);
+    irPara(linkBusca(q, escopo, escopo === "documentos" ? docs : undefined, { agrupar, ordem, ...o }).slice(1));
+  };
 
   const enviar = (e: FormEvent) => {
     e.preventDefault();
-    if (consulta.trim()) irPara(linkBusca(consulta.trim(), escopo, escopo === "documentos" ? docs : undefined).slice(1));
+    if (consulta.trim()) irPara(linkBusca(consulta.trim(), escopo, escopo === "documentos" ? docs : undefined, { agrupar, ordem }).slice(1));
   };
 
   const cob = resp?.cobertura;
@@ -56,7 +108,7 @@ export function Busca({ q, escopo: escopoRota, docs }: { q: string; escopo?: str
         <div style={{ flex: 1 }}>
           <h1>Busca no texto</h1>
           <div className="subtitulo">
-            Pesquisa por palavras no texto extraído dos PDFs. Não é busca semântica: encontra as palavras escritas, ignorando acentos e maiúsculas.
+            Pesquisa no texto extraído dos PDFs. Não é busca semântica: encontra as palavras escritas, ignorando acentos e maiúsculas. Use aspas para a frase exata.
           </div>
         </div>
       </div>
@@ -75,10 +127,11 @@ export function Busca({ q, escopo: escopoRota, docs }: { q: string; escopo?: str
         <summary>Como escrever a busca</summary>
         <ul>
           <li><code>saúde mental</code>: páginas com as duas palavras, em qualquer ordem.</li>
-          <li><code>"saúde mental"</code>: a frase exata.</li>
+          <li><code>"saúde mental"</code>: a frase exata, nessa ordem, mesmo que quebre de uma linha para outra.</li>
           <li><code>estresse OU ansiedade</code>: qualquer uma das palavras.</li>
           <li><code>policial NÃO bombeiro</code> ou <code>policial -bombeiro</code>: exclui páginas com a segunda palavra.</li>
           <li><code>psicol*</code>: palavras que começam com “psicol”.</li>
+          <li><code>bem-estar</code>: palavras com hífen são buscadas como a sequência “bem estar”.</li>
         </ul>
       </details>
 
@@ -105,31 +158,66 @@ export function Busca({ q, escopo: escopoRota, docs }: { q: string; escopo?: str
       )}
 
       {carregando && <p className="subtitulo">Buscando…</p>}
-      {resp && !carregando && (
-        <>
-          <p className="subtitulo" aria-live="polite">
-            {resp.total === 0 ? "Nenhuma página encontrada." : `${resp.total} página(s) encontrada(s).`}
-            {resp.total > POR_PAGINA ? ` Mostrando ${deslocamento + 1}–${Math.min(deslocamento + POR_PAGINA, resp.total)}.` : ""}
-          </p>
-          <ol className="resultados-busca">
-            {resp.resultados.map((r) => (
-              <li key={`${r.documento_id}-${r.pagina}`}>
-                <a className="resultado-titulo" href={linkDocumento(r.documento_id, r.pagina, resp.consulta)}>
-                  {r.titulo ?? "(sem título)"}
-                </a>
-                <span className="chip">pág. {r.pagina}{r.rotulo && r.rotulo !== String(r.pagina) ? ` (impressa: ${r.rotulo})` : ""}</span>
-                {r.origem_texto !== "camada_texto" && <span className="chip">texto de OCR</span>}
-                <div><Trecho segmentos={r.trecho} /></div>
-              </li>
-            ))}
-          </ol>
-          {resp.total > POR_PAGINA && (
-            <div className="grupo-botoes">
-              <button className="botao" disabled={deslocamento === 0} onClick={() => setDeslocamento(Math.max(0, deslocamento - POR_PAGINA))}>Anteriores</button>
-              <button className="botao" disabled={deslocamento + POR_PAGINA >= resp.total} onClick={() => setDeslocamento(deslocamento + POR_PAGINA)}>Próximos</button>
+      {resp && (
+        <div style={carregando ? { opacity: 0.6 } : undefined}>
+          {resp.total > 0 && ROTULO_MODO[resp.modo] && <p className="subtitulo">{ROTULO_MODO[resp.modo]}.</p>}
+          <div className="totais-busca" aria-live="polite">
+            {resp.total === 0 ? <span>Nenhuma página encontrada.</span> : (
+              <>
+                <span><strong>{resp.total_documentos}</strong> documento(s)</span>
+                <span><strong>{resp.total_paginas}</strong> página(s)</span>
+                <span><strong>{resp.total_ocorrencias}</strong> ocorrência(s){resp.contagem_parcial ? " (contagem parcial)" : ""}</span>
+              </>
+            )}
+          </div>
+          {resp.total > 0 && (
+            <div className="grupo-botoes" style={{ marginBottom: 8 }}>
+              <label className="caixa"><input type="checkbox" checked={agrupar} onChange={(e) => mudarExibicao({ agrupar: e.target.checked })} /> Agrupar por documento</label>
+              <label className="caixa" htmlFor="ordem-busca">Ordenar
+                <select id="ordem-busca" className="entrada" style={{ width: "auto" }} value={ordem} onChange={(e) => mudarExibicao({ ordem: e.target.value })} disabled={agrupar}>
+                  <option value="relevancia">por relevância</option>
+                  <option value="pagina">por documento e página</option>
+                </select>
+              </label>
+              {agrupar && <span className="subtitulo">Documentos por relevância; páginas em ordem dentro de cada documento.</span>}
             </div>
           )}
-        </>
+          {agrupar && resp.grupos ? (
+            <>
+              {resp.grupos.map((g) => (
+                <section key={g.documento_id} className="grupo-busca">
+                  <header>
+                    <a className="resultado-titulo" href={linkDocumento(g.documento_id, g.paginas[0]?.pagina, resp.consulta)}>{g.titulo ?? "(sem título)"}</a>
+                    <span className="subtitulo">{g.paginas_encontradas} página(s) · {g.ocorrencias} ocorrência(s)</span>
+                  </header>
+                  <ol className="resultados-busca">
+                    {g.paginas.map((r) => <LinhaResultado key={r.pagina} r={r} q={resp.consulta} mostrarTitulo={false} />)}
+                  </ol>
+                  {g.paginas_encontradas > g.paginas.length && <p className="subtitulo">Mostrando as primeiras {g.paginas.length} páginas; abra o documento para ver todas.</p>}
+                </section>
+              ))}
+              {resp.total_documentos > POR_PAGINA && (
+                <div className="grupo-botoes">
+                  <button className="botao" disabled={deslocamento === 0} onClick={() => setDeslocamento(Math.max(0, deslocamento - POR_PAGINA))}>Anteriores</button>
+                  <button className="botao" disabled={deslocamento + POR_PAGINA >= resp.total_documentos} onClick={() => setDeslocamento(deslocamento + POR_PAGINA)}>Próximos</button>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              {resp.total > POR_PAGINA && <p className="subtitulo">Mostrando páginas {deslocamento + 1}–{Math.min(deslocamento + POR_PAGINA, resp.total)}.</p>}
+              <ol className="resultados-busca">
+                {resp.resultados.map((r) => <LinhaResultado key={`${r.documento_id}-${r.pagina}`} r={r} q={resp.consulta} mostrarTitulo />)}
+              </ol>
+              {resp.total > POR_PAGINA && (
+                <div className="grupo-botoes">
+                  <button className="botao" disabled={deslocamento === 0} onClick={() => setDeslocamento(Math.max(0, deslocamento - POR_PAGINA))}>Anteriores</button>
+                  <button className="botao" disabled={deslocamento + POR_PAGINA >= resp.total} onClick={() => setDeslocamento(deslocamento + POR_PAGINA)}>Próximos</button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
       )}
       {!q.trim() && (
         <div className="estado-vazio"><TextSearch aria-hidden /><p>Digite termos acima para buscar no texto dos documentos.</p></div>

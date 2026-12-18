@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { Check, ExternalLink, History, RefreshCw, X } from "lucide-react";
-import { api, ErroApi, formatarData, formatarTamanho } from "../api";
+import { Check, ExternalLink, Globe, History, X } from "lucide-react";
+import { api, formatarData } from "../api";
 import { useEpisteme } from "../contexto";
 import { linkDocumento } from "../rotas";
-import { avisarAgrupadoresAlterados, SeloIndexacao, useAgrupadores } from "../paginas/Biblioteca";
+import { SeloIndexacao } from "../paginas/Biblioteca";
+import { AbaAnotacoes, AbaDetalhesTecnicos, AbaOrganizacao } from "./AbasDocumento";
+import { PaginacaoEditorial } from "./PaginacaoEditorial";
 import {
-  ROTULOS_CAMPO, ROTULOS_ORIGEM, ROTULOS_TIPO_DOCUMENTO, type Documento, type Metadados, type Sugestao,
+  ROTULOS_CAMPO, ROTULOS_ORIGEM, ROTULOS_TIPO_DOCUMENTO, ROTULOS_VERSAO_DOCUMENTAL, type Documento, type Metadados, type Sugestao,
 } from "../tipos";
 
 const CAMPOS: { chave: keyof Metadados; rotulo: string; ajuda?: string }[] = [
@@ -19,12 +21,15 @@ const CAMPOS: { chave: keyof Metadados; rotulo: string; ajuda?: string }[] = [
   { chave: "paginas", rotulo: "Páginas (intervalo editorial)" },
   { chave: "editora", rotulo: "Editora" },
   { chave: "local_publicacao", rotulo: "Local de publicação" },
-  { chave: "doi", rotulo: "DOI", ajuda: "Somente se constar no documento. Não é verificado nesta versão." },
+  { chave: "doi", rotulo: "DOI", ajuda: "Somente se constar no documento. Pode ser conferido no Crossref por ação explícita (consulta externa)." },
   { chave: "isbn", rotulo: "ISBN" },
   { chave: "url", rotulo: "URL" },
   { chave: "emissor", rotulo: "Emissor (normas)" },
   { chave: "numero_norma", rotulo: "Número da norma" },
-  { chave: "data_publicacao", rotulo: "Data de publicação" },
+  { chave: "issn", rotulo: "ISSN" },
+  { chave: "outros_identificadores", rotulo: "Outros identificadores", ajuda: "PMID, PMCID, arXiv, handle etc., como constam no documento." },
+  { chave: "data_publicacao", rotulo: "Data de publicação", ajuda: "Data da publicação editorial. Não confundir com a data de depósito em repositório nem com a data de registro do DOI." },
+  { chave: "data_disponibilizacao", rotulo: "Data de disponibilização em repositório", ajuda: "Data de depósito ou disponibilização do preprint/manuscrito, quando houver." },
   { chave: "vigencia", rotulo: "Vigência conhecida", ajuda: "Registre o que é conhecido; a vigência não é presumida." },
   { chave: "observacoes", rotulo: "Observações" },
 ];
@@ -35,40 +40,29 @@ function paraForm(m: Metadados): Form {
   const f: Form = {};
   for (const { chave } of CAMPOS) f[chave] = (m[chave] as string | null) ?? "";
   f.tipo_documento = m.tipo_documento ?? "";
+  f.versao_documental = m.versao_documental ?? "";
   f.autores = (m.autores ?? []).join("\n");
   return f;
 }
 
+type AbaPainel = "metadados" | "organizacao" | "anotacoes" | "tecnicos";
+const ABAS: { id: AbaPainel; rotulo: string }[] = [
+  { id: "metadados", rotulo: "Metadados" },
+  { id: "organizacao", rotulo: "Organização" },
+  { id: "anotacoes", rotulo: "Anotações" },
+  { id: "tecnicos", rotulo: "Detalhes técnicos" },
+];
+const CHAVE_ABA = "episteme.abaPainelDocumento";
+
 export function PainelDocumento({ documento, aoAtualizar }: { documento: Documento; aoAtualizar: (d: Documento) => void }) {
   const { avisar, avisarErro } = useEpisteme();
-  const [form, setForm] = useState<Form>(() => paraForm(documento.metadados));
-  const [salvando, setSalvando] = useState(false);
-  const [versoes, setVersoes] = useState<Metadados[] | null>(null);
-  // Só recarrega o formulário quando muda o documento ou a versão aprovada (não a cada atualização do estado de indexação)
-  useEffect(() => { setForm(paraForm(documento.metadados)); setVersoes(null); }, [documento.id, documento.metadados.versao]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const alterado = JSON.stringify(form) !== JSON.stringify(paraForm(documento.metadados));
-  const definir = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
-
-  const salvar = async () => {
-    setSalvando(true);
-    try {
-      const corpo: Record<string, unknown> = { ...form, autores: form.autores.split("\n") };
-      const d = await api.put<Documento>(`/api/documentos/${documento.id}/metadados`, corpo);
-      aoAtualizar(d);
-      avisar(`Metadados salvos (versão ${d.metadados.versao}).`);
-    } catch (e) {
-      avisarErro(e);
-    } finally {
-      setSalvando(false);
-    }
-  };
+  const [aba, setAba] = useState<AbaPainel>(() => (localStorage.getItem(CHAVE_ABA) as AbaPainel) || "metadados");
+  useEffect(() => { localStorage.setItem(CHAVE_ABA, aba); }, [aba]);
 
   const recarregarDoc = useCallback(async () => {
     try { aoAtualizar(await api.get<Documento>(`/api/documentos/${documento.id}`)); } catch (e) { avisarErro(e); }
   }, [documento.id, aoAtualizar, avisarErro]);
 
-  const m = documento.metadados;
   const ix = documento.indexacao;
   return (
     <div>
@@ -106,31 +100,57 @@ export function PainelDocumento({ documento, aoAtualizar }: { documento: Documen
           Nada foi unido nem apagado; decida manualmente.
         </div>
       )}
-      <Sugestoes documento={documento} aoMudar={recarregarDoc} />
-      <Organizacao documento={documento} aoMudar={recarregarDoc} />
 
-      <details className="detalhes-tecnicos">
-        <summary>Detalhes técnicos</summary>
-        <dl className="propriedades">
-          <dt>Tamanho</dt>
-          <dd>{formatarTamanho(documento.tamanho)}</dd>
-          <dt>SHA-256 (identidade do original)</dt>
-          <dd className="mono">{documento.sha256 ?? "—"}</dd>
-          <dt>Importado em</dt>
-          <dd>{formatarData(documento.criado_em)}</dd>
-          <dt>Extração de texto</dt>
-          <dd>{ix?.extrator ?? "—"}{ix?.mensagem ? ` · ${ix.mensagem}` : ""}</dd>
-        </dl>
-        <button
-          className="botao discreto"
-          title="Apaga apenas o texto extraído e extrai de novo. O PDF original não é tocado."
-          onClick={() => api.post(`/api/documentos/${documento.id}/reindexar`).then(() => { avisar("Reindexação enfileirada."); void recarregarDoc(); }).catch(avisarErro)}
-        >
-          <RefreshCw aria-hidden /> Reindexar texto
-        </button>
-      </details>
+      <div className="abas painel" role="tablist" aria-label="Seções das propriedades">
+        {ABAS.map((a) => (
+          <button key={a.id} role="tab" id={`aba-doc-${a.id}`} aria-selected={aba === a.id} aria-controls={`painel-doc-${a.id}`}
+            className={`aba${aba === a.id ? " ativa" : ""}`} onClick={() => setAba(a.id)}>
+            {a.rotulo}{a.id === "metadados" && documento.sugestoes_pendentes ? ` (${documento.sugestoes_pendentes})` : ""}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id={`painel-doc-${aba}`} aria-labelledby={`aba-doc-${aba}`}>
+        {aba === "metadados" && <AbaMetadados documento={documento} aoAtualizar={aoAtualizar} aoMudar={recarregarDoc} />}
+        {aba === "organizacao" && <AbaOrganizacao documento={documento} aoMudar={recarregarDoc} />}
+        {aba === "anotacoes" && <AbaAnotacoes documento={documento} />}
+        {aba === "tecnicos" && <AbaDetalhesTecnicos documento={documento} aoMudar={recarregarDoc} />}
+      </div>
+    </div>
+  );
+}
 
-      <h3 className="secao">Metadados bibliográficos</h3>
+function AbaMetadados({ documento, aoAtualizar, aoMudar }: { documento: Documento; aoAtualizar: (d: Documento) => void; aoMudar: () => Promise<void> }) {
+  const { avisar, avisarErro } = useEpisteme();
+  const [form, setForm] = useState<Form>(() => paraForm(documento.metadados));
+  const [salvando, setSalvando] = useState(false);
+  const [versoes, setVersoes] = useState<Metadados[] | null>(null);
+  // Só recarrega o formulário quando muda o documento ou a versão aprovada (não a cada atualização do estado de indexação)
+  useEffect(() => { setForm(paraForm(documento.metadados)); setVersoes(null); }, [documento.id, documento.metadados.versao]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const alterado = JSON.stringify(form) !== JSON.stringify(paraForm(documento.metadados));
+  const definir = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  const salvar = async () => {
+    setSalvando(true);
+    try {
+      const corpo: Record<string, unknown> = { ...form, autores: form.autores.split("\n") };
+      const d = await api.put<Documento>(`/api/documentos/${documento.id}/metadados`, corpo);
+      aoAtualizar(d);
+      avisar(`Metadados salvos (versão ${d.metadados.versao}).`);
+    } catch (e) {
+      avisarErro(e);
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  const m = documento.metadados;
+  return (
+    <div>
+      <Sugestoes documento={documento} aoMudar={aoMudar} />
+      <Crossref documento={documento} doiFormulario={form.doi} aoMudar={aoMudar} />
+
+      <h4 className="secao-compacta">Metadados bibliográficos</h4>
       <p className="subtitulo">
         Metadados aprovados pelo pesquisador. Campos vazios permanecem em branco: o Episteme não presume metadados.
         {m.versao ? ` Versão ${m.versao}, editada em ${formatarData(m.editado_em)}.` : " Ainda não preenchidos."}
@@ -142,6 +162,14 @@ export function PainelDocumento({ documento, aoAtualizar }: { documento: Documen
             <option value="">(não informado)</option>
             {Object.entries(ROTULOS_TIPO_DOCUMENTO).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
           </select>
+        </div>
+        <div className="campo">
+          <label htmlFor="meta-versao-doc">Versão documental</label>
+          <select id="meta-versao-doc" className="entrada" value={form.versao_documental} onChange={(e) => definir("versao_documental", e.target.value)}>
+            <option value="">(não informada)</option>
+            {Object.entries(ROTULOS_VERSAO_DOCUMENTAL).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
+          </select>
+          <span className="ajuda">Qual versão do trabalho é este arquivo: a publicada pela editora, um manuscrito ou um preprint.</span>
         </div>
         <div className="campo">
           <label htmlFor="meta-autores">Autores</label>
@@ -166,7 +194,7 @@ export function PainelDocumento({ documento, aoAtualizar }: { documento: Documen
       </form>
 
       {m.versao ? (
-        <div className="secao">
+        <div className="secao-compacta">
           <button
             className="botao discreto"
             onClick={() => api.get<Metadados[]>(`/api/documentos/${documento.id}/metadados/versoes`).then(setVersoes).catch(avisarErro)}
@@ -176,101 +204,142 @@ export function PainelDocumento({ documento, aoAtualizar }: { documento: Documen
           {versoes && (
             <ol className="subtitulo">
               {versoes.map((v) => (
-                <li key={v.versao}>Versão {v.versao} · {formatarData(v.editado_em)} · {v.titulo ?? "(sem título)"}</li>
+                <li key={v.versao}>Versão {v.versao} · {formatarData(v.editado_em)} · {ROTULOS_ORIGEM[v.origem ?? ""] ?? v.origem ?? "edição manual"} · {v.titulo ?? "(sem título)"}</li>
               ))}
             </ol>
           )}
         </div>
       ) : null}
+
+      <details className="detalhes-tecnicos">
+        <summary>Paginação editorial</summary>
+        <PaginacaoEditorial documento={documento} />
+      </details>
     </div>
   );
 }
 
-function valorTexto(v: string | string[]): string {
+function valorTexto(v: string | string[] | null | undefined): string {
+  if (v == null) return "";
   return Array.isArray(v) ? v.join("; ") : v;
 }
+
+interface Conflito { sugestao_id: string; campo: string; aprovado: string | string[]; sugerido: string | string[] }
+interface ResultadoLote { aplicadas: number; conflitos: Conflito[]; versao: number | null; simulacao: boolean }
 
 function Sugestoes({ documento, aoMudar }: { documento: Documento; aoMudar: () => Promise<void> }) {
   const { avisar, avisarErro, confirmar } = useEpisteme();
   const [itens, setItens] = useState<Sugestao[]>([]);
+  const [marcadas, setMarcadas] = useState<string[]>([]);
   const carregar = useCallback(() => {
-    api.get<Sugestao[]>(`/api/documentos/${documento.id}/sugestoes`).then(setItens).catch(() => setItens([]));
+    api.get<Sugestao[]>(`/api/documentos/${documento.id}/sugestoes`).then((l) => { setItens(l); setMarcadas([]); }).catch(() => setItens([]));
   }, [documento.id]);
   useEffect(() => { carregar(); }, [carregar, documento.sugestoes_pendentes]);
   if (itens.length === 0) return null;
 
-  const decidir = async (s: Sugestao, aceitar: boolean, substituir = false) => {
+  // Duas sugestões para o mesmo campo não podem ser aceitas juntas: marcar uma desmarca a outra.
+  const alternar = (s: Sugestao) => setMarcadas((atual) => atual.includes(s.id)
+    ? atual.filter((x) => x !== s.id)
+    : [...atual.filter((x) => itens.find((i) => i.id === x)?.campo !== s.campo), s.id]);
+
+  const decidir = async (ids: string[], aceitar: boolean) => {
+    if (ids.length === 0) return;
     try {
-      await api.post(`/api/sugestoes/${s.id}/decidir`, { aceitar, substituir });
-      avisar(aceitar ? `${ROTULOS_CAMPO[s.campo] ?? s.campo} aprovado (nova versão dos metadados).` : "Sugestão rejeitada.");
+      let substituir = false;
+      if (aceitar) {
+        const previa = await api.post<ResultadoLote>(`/api/documentos/${documento.id}/sugestoes/lote`, { ids, aceitar: true, simular: true });
+        if (previa.conflitos.length) {
+          const linhas = previa.conflitos.map((c) => `• ${ROTULOS_CAMPO[c.campo] ?? c.campo}: “${valorTexto(c.aprovado)}” → “${valorTexto(c.sugerido)}”`).join("\n");
+          const ok = await confirmar({
+            titulo: "Substituir valores já aprovados?",
+            mensagem: `${previa.conflitos.length} campo(s) já têm valor aprovado diferente:\n${linhas}\nOs valores anteriores ficam no histórico de versões.`,
+            rotuloConfirmar: "Substituir",
+          });
+          if (!ok) return;
+          substituir = true;
+        }
+      }
+      const r = await api.post<ResultadoLote>(`/api/documentos/${documento.id}/sugestoes/lote`, { ids, aceitar, substituir });
+      avisar(aceitar ? `${r.aplicadas} campo(s) aprovado(s) (versão ${r.versao} dos metadados).` : `${ids.length} sugestão(ões) rejeitada(s).`);
       carregar();
       await aoMudar();
-    } catch (e) {
-      if (e instanceof ErroApi && e.status === 409) {
-        const atual = documento.metadados[s.campo as keyof Metadados];
-        const ok = await confirmar({
-          titulo: "Substituir valor aprovado?",
-          mensagem: `O campo “${ROTULOS_CAMPO[s.campo] ?? s.campo}” já tem o valor “${Array.isArray(atual) ? atual.join("; ") : atual}”. Substituir por “${valorTexto(s.valor)}”? O valor anterior fica no histórico de versões.`,
-          rotuloConfirmar: "Substituir",
-        });
-        if (ok) await decidir(s, true, true);
-      } else avisarErro(e);
-    }
+    } catch (e) { avisarErro(e); }
   };
 
   return (
     <section className="secao-compacta" aria-labelledby="titulo-sugestoes">
-      <h3 id="titulo-sugestoes">Sugestões extraídas do arquivo</h3>
-      <p className="subtitulo">Não são metadados aprovados. Confira com o documento antes de aceitar.</p>
+      <h4 id="titulo-sugestoes">Sugestões ({itens.length})</h4>
+      <p className="subtitulo">Não são metadados aprovados. Confira com o documento antes de aceitar. Cada sugestão pode ser aceita sozinha ou junto com outras selecionadas.</p>
       <ul className="lista-sugestoes">
         {itens.map((s) => (
           <li key={s.id}>
-            <div><strong>{ROTULOS_CAMPO[s.campo] ?? s.campo}:</strong> {valorTexto(s.valor)}</div>
+            <label className="caixa" style={{ whiteSpace: "normal", alignItems: "flex-start" }}>
+              <input type="checkbox" checked={marcadas.includes(s.id)} onChange={() => alternar(s)} />
+              <span><strong>{ROTULOS_CAMPO[s.campo] ?? s.campo}:</strong> {s.campo === "versao_documental" ? (ROTULOS_VERSAO_DOCUMENTAL[valorTexto(s.valor)] ?? valorTexto(s.valor)) : valorTexto(s.valor)}</span>
+            </label>
             <div className="subtitulo">Origem: {ROTULOS_ORIGEM[s.origem] ?? s.origem}{s.detalhe ? ` — ${s.detalhe}` : ""}</div>
             <div className="grupo-botoes">
-              <button className="botao" onClick={() => void decidir(s, true)}><Check aria-hidden /> Aceitar</button>
-              <button className="botao discreto" onClick={() => void decidir(s, false)}><X aria-hidden /> Rejeitar</button>
+              <button className="botao" onClick={() => void decidir([s.id], true)}><Check aria-hidden /> Aceitar</button>
+              <button className="botao discreto" onClick={() => void decidir([s.id], false)}><X aria-hidden /> Rejeitar</button>
             </div>
           </li>
         ))}
       </ul>
+      <div className="grupo-botoes">
+        <span className="subtitulo">{marcadas.length} selecionada(s)</span>
+        <button className="botao primario" disabled={!marcadas.length} onClick={() => void decidir(marcadas, true)}>Aceitar selecionadas</button>
+        <button className="botao discreto" disabled={!marcadas.length} onClick={() => void decidir(marcadas, false)}>Rejeitar selecionadas</button>
+      </div>
     </section>
   );
 }
 
-function Organizacao({ documento, aoMudar }: { documento: Documento; aoMudar: () => Promise<void> }) {
-  const { avisarErro } = useEpisteme();
-  const { colecoes, etiquetas } = useAgrupadores();
-  if (colecoes.length === 0 && etiquetas.length === 0) {
-    return <p className="subtitulo secao-compacta">Crie coleções e etiquetas na biblioteca para organizar os documentos.</p>;
-  }
-  const alternar = async (tipo: "colecoes" | "etiquetas", id: string, marcado: boolean) => {
+interface Divergencia { campo: string; arquivo_ou_aprovado: string; crossref: string }
+interface RespostaCrossref { doi: string; novas: number; divergencias: Divergencia[]; servico: string; data: string }
+
+function Crossref({ documento, doiFormulario, aoMudar }: { documento: Documento; doiFormulario: string; aoMudar: () => Promise<void> }) {
+  const { avisar, avisarErro, confirmar } = useEpisteme();
+  const [consultando, setConsultando] = useState(false);
+  const [resultado, setResultado] = useState<RespostaCrossref | null>(null);
+  useEffect(() => setResultado(null), [documento.id]);
+  const doi = (documento.metadados.doi || doiFormulario || "").trim();
+  if (!doi) return null;
+
+  const consultar = async () => {
+    const ok = await confirmar({
+      titulo: "Consultar o Crossref?",
+      mensagem: `Será feita uma consulta externa, pela internet, ao serviço api.crossref.org. Será enviado somente o DOI “${doi}”. Nenhum PDF, texto, anotação ou dado da pesquisa é transmitido. O resultado chega como sugestões, que só valem depois de aprovadas por você.`,
+      rotuloConfirmar: "Consultar",
+    });
+    if (!ok) return;
+    setConsultando(true);
     try {
-      if (marcado) await api.del(`/api/${tipo}/${id}/documentos/${documento.id}`);
-      else await api.put(`/api/${tipo}/${id}/documentos/${documento.id}`);
+      const r = await api.post<RespostaCrossref>(`/api/documentos/${documento.id}/crossref`, { doi });
+      setResultado(r);
+      avisar(`Crossref: ${r.novas} sugestão(ões) nova(s)${r.divergencias.length ? `, ${r.divergencias.length} divergência(s)` : ""}.`);
       await aoMudar();
-      avisarAgrupadoresAlterados();
-    } catch (e) { avisarErro(e); }
+    } catch (e) { avisarErro(e); } finally { setConsultando(false); }
   };
+
   return (
     <section className="secao-compacta">
-      {colecoes.length > 0 && (
-        <fieldset className="grupo-chips">
-          <legend>Coleções</legend>
-          {colecoes.map((c) => {
-            const marcado = documento.colecoes.includes(c.id);
-            return <button key={c.id} className={`chip alternavel${marcado ? " marcado" : ""}`} aria-pressed={marcado} onClick={() => void alternar("colecoes", c.id, marcado)}>{c.nome}</button>;
-          })}
-        </fieldset>
+      <button className="botao" disabled={consultando} onClick={() => void consultar()} title="Consulta externa: envia apenas o DOI">
+        <Globe aria-hidden /> {consultando ? "Consultando…" : "Consultar Crossref pelo DOI"}
+      </button>
+      <span className="ajuda" style={{ display: "block" }}>Opcional. O Episteme funciona inteiramente offline sem esta consulta.</span>
+      {resultado && resultado.divergencias.length > 0 && (
+        <div className="aviso atencao" role="note" style={{ marginTop: 8 }}>
+          <strong>Divergências entre o Crossref e os dados do arquivo ou aprovados:</strong>
+          <ul className="lista-compacta">
+            {resultado.divergencias.map((d) => (
+              <li key={d.campo}>{ROTULOS_CAMPO[d.campo] ?? d.campo}: arquivo/aprovado “{d.arquivo_ou_aprovado}” · Crossref “{d.crossref}”</li>
+            ))}
+          </ul>
+          Confira no próprio documento antes de aceitar qualquer sugestão.
+        </div>
       )}
-      {etiquetas.length > 0 && (
-        <fieldset className="grupo-chips">
-          <legend>Etiquetas</legend>
-          {etiquetas.map((c) => {
-            const marcado = documento.etiquetas.includes(c.id);
-            return <button key={c.id} className={`chip alternavel etiqueta-${c.cor}${marcado ? " marcado" : ""}`} aria-pressed={marcado} onClick={() => void alternar("etiquetas", c.id, marcado)}>{c.nome}</button>;
-          })}
-        </fieldset>
+      {resultado && resultado.divergencias.length === 0 && (
+        <p className="subtitulo">Consulta feita em {resultado.data}: nenhuma divergência em título, ano ou número de autores.</p>
       )}
     </section>
   );
