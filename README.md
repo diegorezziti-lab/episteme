@@ -5,7 +5,7 @@ Estação de trabalho científica pessoal e local, usada pelo navegador do Windo
 **Versão atual: 0.3.0 (biblioteca consolidada, OCR local sob demanda, fichamentos e matriz de evidências).** Inclui projetos com notas; biblioteca central de PDFs com originais preservados por SHA-256; extração e busca no texto com página física e editorial; coleções, etiquetas, destaques e anotações; OCR local opcional com o Tesseract instalado por você; fichamentos em seis modalidades com conferência das citações no texto do documento; matrizes de evidências com fonte por célula; bancos de conceitos e de argumentos; referências ABNT só com metadados aprovados; exportação para Word (DOCX), Excel (XLSX) e Markdown.
 Ela **não** inclui inteligência artificial, modelos de linguagem, importação de DOCX/TXT/RIS/BibTeX nem consultas automáticas a bases externas (a consulta ao Crossref só acontece quando você pede). Veja [BACKLOG.md](BACKLOG.md).
 
-**Em desenvolvimento: v0.4.0.** A etapa 006-A (integridade das citações, edição de conceitos e argumentos, revisão dos formulários, rotação de visualização) está no código-fonte, sem pacote de distribuição. A versão instalável continua sendo a 0.3.0. Progresso: [docs/PROGRESSO_v0.4.0.md](docs/PROGRESSO_v0.4.0.md).
+**Em desenvolvimento: v0.4.0.** As etapas 006-A (integridade das citações, edição de conceitos e argumentos, revisão dos formulários, rotação de visualização) e 006-B (módulo de Investigação: estratégias de busca booleanas, escopo documental, execuções registradas, classificação manual dos resultados, área de trabalho e exportação) estão no código-fonte, sem pacote de distribuição. A versão instalável continua sendo a 0.3.0. Progresso: [docs/PROGRESSO_v0.4.0.md](docs/PROGRESSO_v0.4.0.md).
 
 **Já usa a v0.2.1?** Siga [docs/ATUALIZACAO_v0.3.0.md](docs/ATUALIZACAO_v0.3.0.md): instale a 0.3.0 em outra pasta; o primeiro início faz backup e atualiza o banco sozinho. Versões anteriores à 0.2.1 devem passar primeiro pela 0.2.1.
 
@@ -79,6 +79,12 @@ A pasta pode ser alterada em **Configurações → Pasta de dados**. A mudança 
 - **Revisão de metadados** (menu): documentos incompletos, sugestões lado a lado com o valor aprovado, alertas e possíveis duplicatas. Sem título aprovado, o nome do arquivo aparece só como nome provisório.
 - **Importação:** antes de importar, você escolhe o destino (padrão: só a biblioteca central).
 - **Rodapé:** clique no estado da indexação para ver a fila, pausar ou continuar.
+
+### Investigação (v0.4.0 em desenvolvimento, etapa 006-B)
+
+- Em **Investigação**, crie uma investigação no projeto (questão, objetivo, hipóteses, protocolo do modelo escolhido). O modelo organiza o registro; não certifica metodologia.
+- Em **Estratégias de busca**, escreva a expressão com `AND`/`OR`/`NOT` (ou `E`/`OU`/`NÃO`, sempre em maiúsculas), aspas para frase exata, parênteses para agrupar e `*` para prefixo, por exemplo `("saúde mental" OR "mental health") AND (policial OR police)`. Erros aparecem com a posição. Defina o escopo (projeto ou biblioteca, coleções, etiquetas, documentos, tipos, período) e clique em **Executar e registrar**. Não há busca semântica: sinônimos e traduções entram só se você os escrever.
+- Cada execução fica registrada e não muda depois. Em **Resultados**, classifique cada página (excluir exige justificativa) e use **Usar este resultado…** para criar fichamento, definição, evidência, fonte de matriz ou anotação sem redigitar. Em **Área de trabalho**, reúna selecionados, vínculos, dúvidas, contrapontos e lacunas. Exporte em DOCX ou Markdown.
 
 ### Atualizar para uma nova versão
 

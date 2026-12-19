@@ -2,6 +2,30 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões seguem SemVer.
 
+## [0.4.0 — em desenvolvimento] — etapa 006-B — 19/12/2026 — Módulo de Investigação
+
+Etapa sem pacote de distribuição, sem instalador, sem IA e sem busca semântica. Revisão de esquema `0006` (migração testada ida e volta a partir de bancos 0005 da etapa 006-A). Testado só no Linux.
+
+### Adicionado
+- Investigações por projeto: título, questão, objetivo, problema, hipóteses (texto do pesquisador, não verificado), conceitos centrais, referenciais, observações metodológicas, estado, datas; edição versionada, arquivamento e reutilização em outro projeto por ação explícita (cópia sem execuções, classificações ou vínculos).
+- Estratégias de busca com listas de termos planejados (descritores, palavras-chave, sinônimos, termos relacionados, traduções, inclusão, exclusão, expressões exatas, combinações) e expressão booleana com AND/OR/NOT (também E/OU/NÃO e `-termo`), aspas, parênteses e prefixo `*`; validação em tempo real com mensagem e posição do erro (E54). Edição versionada.
+- Escopo documental: projeto ou biblioteca inteira, coleções (com subcoleções), etiquetas, documentos selecionados, tipos e período, com prévia, contagem de documentos sem ano/tipo e aviso de corpus não pesquisável (E55).
+- Execuções registradas e imutáveis com instantâneo dos resultados, cobertura, assinatura do corpus, mecanismo, versão e revisão de esquema; reexecução da mesma expressão e escopo como registro novo; aviso quando o corpus mudou (E56, E57).
+- Resultados agrupados por documento com trecho, contexto, páginas física e editorial, origem do texto, acesso ao PDF na página; classificação manual (pendente, relevante, não relevante, contextual, excluído com justificativa, aprofundamento) com histórico (E58); comparação de conjuntos entre execuções.
+- Registros derivados de um resultado: anotação, novo fichamento, item em fichamento existente, definição de conceito, evidência de argumento, fonte de célula de matriz e vínculo de destaque, todos pela fonte comum da 006-A e com rastreabilidade (E59).
+- Área de trabalho: questão, estratégias, resultados selecionados, excluídos com justificativas, registros vinculados, notas por tipo (dúvida, pendência, nota metodológica, contraponto, contradição, lacuna, interpretação alternativa).
+- Modelos de revisão como protocolos editáveis (E61); exportação DOCX/Markdown da investigação com as regras de integridade da 006-A (E62).
+- Busca simples: consultas com parênteses passam a ser aceitas (mesmo analisador da Investigação); sem parênteses, nada muda.
+- Interface de serviço de busca (`MecanismoBusca`) com só o mecanismo lexical registrado, como preparação para busca semântica/híbrida futura, sem controles na interface (E60).
+- Menu: "Investigação" deixou de ser "Planejado".
+- Medição de desempenho: `tests/carga/medir_investigacao.py`.
+
+### Alterado
+- Realce de termos (`busca._realces`): mesma regra de comparação, com memória da forma dobrada das palavras e descarte rápido; a execução de estratégias ficou cerca de 3 vezes mais rápida em corpus de milhares de páginas. Os testes da busca simples continuam passando sem alteração.
+
+### Testes alterados (mudança de requisito, não para "passar")
+- Revisão de esquema esperada `0005` → `0006` em `test_atualizacao`, `test_sistema`, `test_migracao`, `test_migracao_0003` e `test_006a::test_backup_restaurado_em_pasta_isolada_preserva_campos_da_006a`.
+
 ## [0.4.0 — em desenvolvimento] — etapa 006-A — 18/12/2026 — Integridade das citações e estabilização
 
 Etapa sem pacote de distribuição, sem instalador e sem IA generativa. Revisão de esquema `0005` (migração testada a partir de bancos 0004 da v0.3.0). Testado só no Linux.

@@ -135,6 +135,22 @@ A migração 0004 recria a tabela FTS5 com as colunas `texto` e `variantes`, rec
 
 A integridade de cada citação é calculada no servidor (`servicos/fontes.integridade`) e devolvida com itens, definições, evidências e células; as rotas de cópia (`GET /api/fontes/{id}/citacao`) e de exportação recusam o modo final com `IntegridadeBloqueada` (409 + `pendencias`) e aceitam `modo=rascunho`.
 
+### Revisão 0006 (v0.4.0, etapa 006-B: Investigação)
+
+| Tabela | Finalidade | Regras |
+|---|---|---|
+| `investigacao` | investigação de um projeto (questão, objetivo, problema, hipóteses, conceitos, referenciais, observações, protocolo JSON, modelo, estado, arquivada, versão, origem) | edição versionada em `registro_versao` (entidade `investigacao`); reutilização cria cópia com `origem_investigacao_id` |
+| `estrategia_busca` | expressão, termos planejados (JSON), escopo (JSON), notas, ordem, versão | edição versionada (entidade `estrategia`); excluir não apaga execuções |
+| `execucao_busca` | registro imutável de cada execução: expressão e expressão FTS5, mecanismo, escopo (definição, descrição, documentos resolvidos), cobertura, assinatura do corpus, totais, truncagem, versão, revisão do esquema, duração | `estrategia_id` com `ON DELETE SET NULL`; nome e versão da estratégia gravados (E56) |
+| `resultado_execucao` | instantâneo das até 2.000 páginas mais bem pontuadas: documento, SHA-256, título, página física e editorial, origem e estado da página, pontuação, ocorrências, trecho, contexto, trecho sugerido | nunca atualizado |
+| `classificacao_resultado` | decisão do pesquisador por (investigação, documento, página) | única por chave; alterações versionadas (entidade `classificacao`); excluído exige justificativa (E58) |
+| `investigacao_vinculo` | rastreabilidade de registros derivados (tipo, registro, resultado, execução, estratégia, documento, página) | não apaga o registro ao desvincular (E59) |
+| `investigacao_nota` | dúvidas, pendências, notas metodológicas, contrapontos, contradições, lacunas, interpretações alternativas | edição e exclusão versionadas |
+
+Componentes: `servicos/consulta_booleana.py` (analisador recursivo → FTS5, E54), `servicos/investigacao.py` (escopo, assinatura do corpus, mecanismos de busca, execução, trecho sugerido), `api/rotas_investigacao.py` (rotas, área de trabalho, comparação, exportação), `frontend/src/paginas/Investigacao.tsx`. A execução consulta o índice `pagina_fts` existente restrito ao escopo por `json_each`, ordena por bm25 e lê o texto só das páginas guardadas; nada do corpus é carregado inteiro em memória e nenhum texto é duplicado além dos trechos do instantâneo.
+
+**Preparação para busca semântica (§12, E60):** `MecanismoBusca` (`nome`, `rotulo`, `preparar(expressao)`, `executar(s, preparada, ids, limite)` → `RespostaMecanismo` com `PaginaEncontrada`) e o registro `MECANISMOS` (hoje só `lexical`). Um mecanismo semântico ou híbrido futuro seria registrado ali, gravaria seus parâmetros na execução e reaproveitaria resultados, classificação, vínculos, comparação e exportação. Nenhum modelo, embedding, dependência ou controle de interface foi adicionado.
+
 ### Indexação sem travar a interface (SIS-002, v0.3.0)
 
 Causa medida: a extração e a normalização de um documento rodavam dentro de uma única transação de escrita longa, e a busca contava ocorrências em Python palavra a palavra. Correção: a extração grava em lotes curtos (`_gravar_lote`), sem transação aberta durante o PDFium; a normalização também grava em lotes; `Prioridade` + `MiddlewarePrioridade` fazem o trabalho de fundo ceder a vez sempre que há uma requisição da interface em andamento (folga de 20 ms, espera máxima de 0,5 s); a contagem de ocorrências usa expressões regulares compiladas. A pausa da indexação é persistente (`preferencia`), e a fila (`/api/indexacao/fila`) mostra o documento atual, páginas processadas, pendentes e erros, sem percentuais estimados. Medições em `docs/carga/`.

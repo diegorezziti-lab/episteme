@@ -2,11 +2,11 @@
 
 Documento persistente para retomar o trabalho em outra sessão. Atualize ao fim de cada etapa.
 
-- **Estado:** etapa **006-A concluída no Linux** em 18/12/2026. Aguardando o PROMPT 006-B.
-- **Não há pacote** (ZIP, instalador) nem pedido de nova instalação nesta etapa. A versão instalável continua sendo a 0.3.0. O número de versão no código continua `0.3.0` até o fechamento da v0.4.0 (E53).
-- **Esquema do banco:** revisão `0005` (`backend/episteme/migracoes/versions/0005_integridade_fontes.py`). Migração testada a partir de bancos 0004.
-- **Commits:** `1894cef` (servidor), `b33b2c6` (interface e testes), e o commit desta documentação, todos em `main`.
-- **Windows:** nada desta etapa foi executado no Windows. Nenhum item abaixo está "validado".
+- **Estado:** etapas **006-A** (18/12/2026) e **006-B** (19/12/2026) **concluídas no Linux**. Aguardando a próxima autorização do PO. Busca semântica e IA local **não** foram iniciadas.
+- **Não há pacote** (ZIP, instalador) nem pedido de nova instalação. A versão instalável continua sendo a 0.3.0. O número de versão no código continua `0.3.0` até o fechamento da v0.4.0 (E53).
+- **Esquema do banco:** revisão `0006` (`backend/episteme/migracoes/versions/0006_investigacao.py`), sobre a `0005` da 006-A. Migração 0005 → 0006 testada ida e volta.
+- **Commits:** 006-A: `1894cef`, `b33b2c6` e documentação; 006-B: ver `git log` (mensagens "006-B"), todos em `main`.
+- **Windows:** nada das etapas 006-A e 006-B foi executado no Windows. Nenhum item abaixo está "validado".
 
 Legenda: **I** = implementado; **T** = coberto por teste automatizado executado no Linux; **V** = validado pelo PO (nenhum ainda).
 
@@ -30,16 +30,51 @@ Legenda: **I** = implementado; **T** = coberto por teste automatizado executado 
 | 12 | Exportações: NBR 10520:2023, curta/longa, documental × autoral, pendências, XLSX formatado, rastreabilidade e referências | I, T (estrutura do arquivo) | `servicos/exportacao.py`, `servicos/abnt.py`, E48, E52 |
 | 13 | Preservação de dados, migração 0005, backup isolado com os campos novos | I, T | `test_006a::test_migracao_da_v030…`, `test_backup_restaurado…` |
 
+## O que a etapa 006-B entregou (módulo de Investigação)
+
+| § | Item | Estado | Onde |
+|---|---|---|---|
+| 3 | Investigações por projeto (todos os campos pedidos), edição versionada, arquivamento, reutilização explícita em outro projeto | I, T | `api/rotas_investigacao.py`, tabela `investigacao` |
+| 4 | Estratégias com listas de termos; AND/OR/NOT, aspas, parênteses, prefixo; erros com posição; busca simples preservada (parênteses agora aceitos) | I, T | `servicos/consulta_booleana.py`, E54 |
+| 5 | Escopo: biblioteca, projeto, coleções (subcoleções), etiquetas, documentos, tipos, período; registrado em cada execução; indexação pendente e páginas sem texto relatadas | I, T | `servicos/investigacao.resolver_escopo`, E55 |
+| 6 | Resultados com documento, trecho, páginas física/editorial, contexto, origem do texto, acesso ao PDF; classificação manual (6 classes, exclusão com justificativa); agrupamento por documento; comparação entre execuções | I, T | `GET /api/execucoes/{id}/resultados`, `…/comparar`, E58 |
+| 7 | Do resultado: anotação, novo fichamento, item em fichamento, definição, evidência, fonte de célula de matriz, vínculo de destaque; fonte comum da 006-A; rastreabilidade investigação → estratégia → execução → registro | I, T (API e e2e para fichamento) | `ModalDerivar` em `Investigacao.tsx`, `investigacao_vinculo`, E59 |
+| 8 | Área de trabalho: questão, estratégias, selecionados, excluídos, vínculos, notas por tipo (inclusive contrapontos, contradições, lacunas, interpretações alternativas); contagens com aviso | I, T | `GET /api/investigacoes/{id}/area` |
+| 9 | Modelos de revisão (7) como protocolos editáveis; nada preenchido automaticamente | I, T | `servicos/investigacao.MODELOS`, E61 |
+| 10 | Execuções imutáveis com expressão, data, projeto, escopo, filtros, mecanismo, totais, cobertura, assinatura do corpus, versão e revisão do esquema; reexecução como registro novo; "corpus mudou" | I, T | E56, E57 |
+| 11 | Exportação DOCX/Markdown com as regras de integridade da 006-A | I, T | `GET /api/investigacoes/{id}/exportar`, E62 |
+| 12 | Preparação arquitetural para busca semântica/híbrida, sem dependências nem controles | I | `MecanismoBusca`, E60 |
+| 13 | Índice existente reutilizado; só os trechos guardados são copiados; textos lidos em lotes só das páginas guardadas | I, medido | ver "Medição de carga" |
+
+### Testes da 006-B (Linux)
+
+- `backend/tests/test_006b.py`: **45 testes** com corpus sintético de 5 documentos e **gabarito definido antes** (conjuntos esperados de páginas para 12 expressões e 9 escopos), cobrindo os 15 itens do §14: criação/edição (1), separação entre projetos (2), AND/OR/NOT (3), frases (4), parênteses (5), sintaxe inválida (6, 10 casos), escopo (7), classificação (8), reutilização de fontes nos módulos (9), registro e recuperação de estratégias (10), preservação do histórico (11), modelos (12), exportação (13), persistência após reinício (14) e compatibilidade com a base 006-A, incluindo migração 0006 ida e volta (15).
+- `backend/tests/e2e/test_fluxo_006b.py`: navegador real (criação, erro de sintaxe, expressão de homologação com gabarito, classificação com justificativa, fichamento a partir do resultado, área de trabalho, exportação, reexecução, ausência de controles semânticos).
+- Medição de carga: `backend/tests/carga/medir_investigacao.py`.
+
+### Medição de carga (Linux, contêiner; corpus sintético)
+
+Comando: `cd backend && uv run python tests/carga/medir_investigacao.py`. Corpus: 18 PDFs sintéticos, **5.325 páginas** (3 livros de 900 páginas, 4 de 450, 7 relatórios de 90, 3 artigos em inglês em duas colunas, 1 livro de 141 páginas sem camada de texto). Processo único, banco de 64 MB, memória máxima do processo **297 MB** (inclui importação e indexação).
+
+| Estratégia | Páginas encontradas | Guardadas | Execução | Pico Python | Leitura agrupada (50 doc.) |
+|---|---|---|---|---|---|
+| `("saúde mental" OR "mental health") AND (policial OR police)` | 580 em 17 doc. | 580 | **1,9 s** | 13 MB | 0,36 s |
+| `policial AND (estresse OR trauma) NOT militar` | 3 | 3 | 0,04 s | 0,3 MB | 0,01 s |
+| `"estresse ocupacional"` | 556 | 556 | 1,4 s | 11 MB | 0,26 s |
+| `psicol* AND resili*` | 5.120 | 2.000 (truncada, sinalizada) | 6,1 s | 53 MB | 2,0 s |
+
+Comparação entre duas execuções 0,5 s; reexecução 1,9 s; exportação Markdown 0,07 s e DOCX 0,05 s. Antes da otimização do realce (mesma máquina), a expressão de homologação levava 7,2 s e a de prefixo 20,5 s. O tempo de execução cresce com o número de páginas **guardadas** (montagem de trecho, contexto e trecho sugerido), não com o tamanho do corpus. Medição no contêiner Linux, não no Ryzen 7 5800H do pesquisador.
+
 ## Testes executados (Linux, contêiner de desenvolvimento)
 
 | Conjunto | Comando | Resultado |
 |---|---|---|
-| Servidor (unidade e integração) | `cd backend && uv run pytest -q -p no:cacheprovider` | **241 aprovados** |
-| Navegador real (Chrome) | `cd backend && uv run pytest -q -p no:cacheprovider -m e2e` | **6 aprovados** (inclui o novo `e2e/test_fluxo_006a.py`) |
+| Servidor (unidade e integração) | `cd backend && uv run pytest -q -p no:cacheprovider` | 006-A: 241 aprovados. **006-B: 286 aprovados** (241 anteriores + 45 de `test_006b.py`) |
+| Navegador real (Chrome) | `cd backend && uv run pytest -q -p no:cacheprovider -m e2e` | 006-A: 6 aprovados. **006-B: 7 aprovados** (inclui `e2e/test_fluxo_006b.py`) |
 | Tipos da interface | `cd frontend && npx tsc --noEmit -p .` | sem erros |
 | Compilação da interface | `cd frontend && npm run build` | concluída |
 
-Testes direcionados exigidos pelo §13 e onde estão:
+Testes direcionados exigidos pelo §13 da 006-A e onde estão (os da 006-B estão listados na seção da 006-B):
 
 - citação adulterada: `test_006a::test_citacao_adulterada…` e e2e (botão "Copiar como rascunho", diálogo de pendências);
 - edição de citação conferida: `test_006a::test_alterar_citacao_conferida…`;
@@ -65,11 +100,17 @@ Testes antigos alterados por mudança de requisito: ver CHANGELOG, seção "Test
 - Equivalência de metadados além de autores ainda é textual (sem distinção de maiúsculas).
 - Limite curta/longa da citação é heurístico (240 caracteres).
 - Ruff acusa cerca de 230 avisos anteriores a esta etapa; não é critério de aceite.
+- **006-B:** destaque não é criado diretamente a partir do resultado (os retângulos dependem do visualizador): abre-se a página no visualizador, cria-se o destaque e depois ele é vinculado.
+- **006-B:** a leitura agrupada de uma execução com 2.000 páginas guardadas leva cerca de 2 s (carrega o instantâneo inteiro para agrupar); a execução guarda no máximo 2.000 páginas (o total é sempre registrado e a truncagem sinalizada).
+- **006-B:** filtro de período usa só o ano aprovado; documentos sem ano ficam fora e são contados à parte.
+- **006-B:** histórico de versões da estratégia só pela API; restaurar versões anteriores é manual.
+- **006-B:** a interface não tem teste de navegador para cada tipo de registro derivado (fichamento coberto no e2e; os demais pela API).
+- **006-B:** as expressões booleanas só reconhecem operadores em MAIÚSCULAS (E54); em minúsculas são palavras.
 
 ## Como retomar
 
-1. `git pull` em `main`; ler este documento, `DECISIONS.md` (E45–E53) e o CHANGELOG.
-2. Servidor: `cd backend && uv sync && uv run pytest -q -p no:cacheprovider` (esperado: 241).
-3. Interface: `cd frontend && npm ci && npm run build`; navegador: `cd backend && uv run pytest -q -p no:cacheprovider -m e2e` (esperado: 6).
-4. Nova mudança de esquema → nova revisão `0006` (nunca editar a 0005 depois de publicada).
-5. Não gerar pacote nem iniciar o módulo de investigação sem autorização explícita do PO.
+1. `git pull` em `main`; ler este documento, `DECISIONS.md` (E45–E62) e o CHANGELOG.
+2. Servidor: `cd backend && uv sync && uv run pytest -q -p no:cacheprovider` (esperado: 286).
+3. Interface: `cd frontend && npm ci && npm run build`; navegador: `cd backend && uv run pytest -q -p no:cacheprovider -m e2e` (esperado: 7).
+4. Nova mudança de esquema → nova revisão `0007` (nunca editar a 0006 depois de publicada).
+5. Não gerar pacote nem iniciar busca semântica ou IA local sem autorização explícita do PO. Para um mecanismo de busca novo, implementar `MecanismoBusca` em `servicos/investigacao.py` (E60).

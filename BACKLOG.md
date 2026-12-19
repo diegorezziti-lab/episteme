@@ -1,12 +1,17 @@
 # Backlog
 
-Atualizado em 18/12/2026, após a etapa 006-A da v0.4.0 (em desenvolvimento). A ordem e o escopo seguem o ROADMAP aprovado; nada aqui está autorizado sem aprovação do Product Owner.
+Atualizado em 19/12/2026, após a etapa 006-B da v0.4.0 (em desenvolvimento). A ordem e o escopo seguem o ROADMAP aprovado; nada aqui está autorizado sem aprovação do Product Owner.
 
-## v0.4.0 — etapa 006-A concluída no Linux; próximas etapas
+## v0.4.0 — etapas 006-A e 006-B concluídas no Linux; próximas etapas
 
 Progresso detalhado e como retomar: `docs/PROGRESSO_v0.4.0.md`.
 
-- [ ] Aguardar o PROMPT 006-B (não iniciar o módulo de investigação sem autorização).
+- [ ] Aguardar a próxima autorização do PO (não iniciar busca semântica nem IA local sem ela; não gerar pacote).
+- [ ] Investigação: destaque criado no visualizador e vinculado depois (não há criação direta do destaque a partir do resultado, porque os retângulos dependem do visualizador).
+- [ ] Investigação: restaurar uma versão anterior da delimitação ou da estratégia pela interface (o histórico da delimitação aparece na aba Histórico; o da estratégia só pela API `GET /api/estrategias/{id}/versoes`; restaurar é manual).
+- [ ] Investigação: filtro de período usa só o ano aprovado; documentos sem ano ficam fora e são contados à parte (sem opção de incluí-los).
+- [ ] Investigação: ordem dos resultados por bm25 apenas; ordenar por documento/página dentro da execução.
+- [ ] Investigação: comparação lista até 500 páginas por grupo.
 - [ ] Validar no Windows, quando houver entrega: formulários em telas reais, rotação do Bardin digitalizado, exportações abertas no Word/Excel com os novos estilos (alerta, citação longa, larguras do XLSX).
 - [ ] Editor de células: histórico de versões da célula na interface (a API `GET /api/matrizes/celulas/{id}/versoes` existe; a tela mostra só o estado atual).
 - [ ] Reordenar colunas da matriz por arrastar (hoje pelo editor de colunas).
@@ -57,7 +62,9 @@ Progresso detalhado e como retomar: `docs/PROGRESSO_v0.4.0.md`.
 
 - Extração por página, indexação em lotes com progresso, cancelamento e retomada; busca FTS5; sugestões de metadados com origem; coleções e etiquetas; filtros e ordenação; destaques e anotações; sumário do PDF; última página e zoom; possíveis duplicatas por DOI/ISBN; estabilização TEC-001 a TEC-004; migração 0001 → 0002 testada.
 
-## Investigação com IA local (antigo Incremento C), aguardando autorização
+## Busca semântica e IA local (antigo Incremento C), aguardando autorização
+
+- A etapa 006-B deixou pronta só a arquitetura (`MecanismoBusca`, E60). Busca semântica local, comparação híbrida, bases externas autorizadas, mapas conceituais e IA generativa local continuam futuros.
 
 - Corpus de teste sintético/público e gabarito, para revisão científica antes da validação (D19).
 - Teste de bancada dos modelos compactos no hardware alvo (RAM, VRAM, latência), via Ollama, sem nuvem.
