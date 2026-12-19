@@ -735,3 +735,166 @@ class ArgumentoNota(Base):
     tipo: Mapped[str] = mapped_column(String(20))
     texto: Mapped[str] = mapped_column(Text)
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+# ======================================================================
+# Revisão 0006 — v0.4.0, etapa 006-B (módulo de Investigação)
+# ======================================================================
+
+MODELOS_INVESTIGACAO = ("narrativa", "integrativa", "sistematica", "escopo", "teorica", "documental", "livre")
+ESTADOS_INVESTIGACAO = ("planejamento", "busca", "selecao", "analise", "redacao", "concluida", "suspensa")
+CLASSES_RESULTADO = ("pendente", "relevante", "nao_relevante", "contextual", "excluido", "aprofundar")
+TIPOS_NOTA_INVESTIGACAO = (
+    "duvida", "pendencia", "nota_metodologica", "contraponto", "contradicao", "lacuna", "interpretacao_alternativa",
+)
+TIPOS_VINCULO = (
+    "destaque", "anotacao", "fichamento", "fichamento_trecho", "celula", "matriz", "definicao", "conceito",
+    "evidencia", "argumento",
+)
+
+
+class Investigacao(Base):
+    """Investigação científica dentro de um projeto (006-B). Organiza, não conclui."""
+
+    __tablename__ = "investigacao"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    projeto_id: Mapped[str] = mapped_column(ForeignKey("projeto.id", ondelete="CASCADE"), index=True)
+    titulo: Mapped[str] = mapped_column(String(300))
+    modelo: Mapped[str] = mapped_column(String(20), default="livre")
+    questao: Mapped[str | None] = mapped_column(Text, nullable=True)
+    objetivo: Mapped[str | None] = mapped_column(Text, nullable=True)
+    problema: Mapped[str | None] = mapped_column(Text, nullable=True)
+    hipoteses: Mapped[str | None] = mapped_column(Text, nullable=True)
+    conceitos_centrais: Mapped[list] = mapped_column(JSON, default=list)
+    referenciais: Mapped[list] = mapped_column(JSON, default=list)
+    observacoes_metodologicas: Mapped[str | None] = mapped_column(Text, nullable=True)
+    protocolo: Mapped[dict] = mapped_column(JSON, default=dict)  # campos do modelo (critérios, extração, síntese…)
+    estado: Mapped[str] = mapped_column(String(20), default="planejamento")
+    arquivada: Mapped[bool] = mapped_column(Boolean, default=False)
+    versao: Mapped[int] = mapped_column(Integer, default=1)
+    origem_investigacao_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class EstrategiaBusca(Base):
+    """Planejamento de uma estratégia: listas de termos (registro do pesquisador) e a expressão
+    booleana que de fato é executada. Termos cadastrados não são expandidos automaticamente."""
+
+    __tablename__ = "estrategia_busca"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    investigacao_id: Mapped[str] = mapped_column(ForeignKey("investigacao.id", ondelete="CASCADE"), index=True)
+    nome: Mapped[str] = mapped_column(String(200))
+    expressao: Mapped[str] = mapped_column(Text, default="")
+    termos: Mapped[dict] = mapped_column(JSON, default=dict)
+    escopo: Mapped[dict] = mapped_column(JSON, default=dict)
+    notas: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ordem: Mapped[int] = mapped_column(Integer, default=0)
+    versao: Mapped[int] = mapped_column(Integer, default=1)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class ExecucaoBusca(Base):
+    """Registro IMUTÁVEL de uma execução: expressão, escopo resolvido, mecanismo, contagens,
+    estado da indexação e assinatura do corpus naquele momento. Nunca é atualizado depois."""
+
+    __tablename__ = "execucao_busca"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    investigacao_id: Mapped[str] = mapped_column(ForeignKey("investigacao.id", ondelete="CASCADE"), index=True)
+    estrategia_id: Mapped[str | None] = mapped_column(ForeignKey("estrategia_busca.id", ondelete="SET NULL"), nullable=True, index=True)
+    estrategia_nome: Mapped[str] = mapped_column(String(200))
+    estrategia_versao: Mapped[int] = mapped_column(Integer, default=1)
+    expressao: Mapped[str] = mapped_column(Text)
+    expressao_fts: Mapped[str] = mapped_column(Text)
+    mecanismo: Mapped[str] = mapped_column(String(30), default="lexical")
+    escopo: Mapped[dict] = mapped_column(JSON, default=dict)  # definição + descrição + documentos resolvidos
+    projeto_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    total_paginas: Mapped[int] = mapped_column(Integer, default=0)
+    total_documentos: Mapped[int] = mapped_column(Integer, default=0)
+    resultados_guardados: Mapped[int] = mapped_column(Integer, default=0)
+    truncada: Mapped[bool] = mapped_column(Boolean, default=False)
+    cobertura: Mapped[dict] = mapped_column(JSON, default=dict)
+    corpus: Mapped[dict] = mapped_column(JSON, default=dict)  # assinatura, documentos, páginas, revisão
+    versao_episteme: Mapped[str] = mapped_column(String(20))
+    revisao_esquema: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    duracao_ms: Mapped[int] = mapped_column(Integer, default=0)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class ResultadoExecucao(Base):
+    """Instantâneo de uma página encontrada numa execução (texto e páginas como estavam)."""
+
+    __tablename__ = "resultado_execucao"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    execucao_id: Mapped[str] = mapped_column(ForeignKey("execucao_busca.id", ondelete="CASCADE"), index=True)
+    ordem: Mapped[int] = mapped_column(Integer, default=0)
+    documento_id: Mapped[str] = mapped_column(String(36), index=True)
+    arquivo_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    titulo: Mapped[str | None] = mapped_column(Text, nullable=True)
+    pagina: Mapped[int] = mapped_column(Integer)
+    pagina_editorial: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    origem_texto: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    estado_pagina: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    pontuacao: Mapped[float | None] = mapped_column(Float, nullable=True)  # bm25 (lexical); outro mecanismo, outra escala
+    ocorrencias: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    trecho: Mapped[list] = mapped_column(JSON, default=list)  # segmentos {texto, realce}
+    contexto: Mapped[list] = mapped_column(JSON, default=list)
+    trecho_sugerido: Mapped[str | None] = mapped_column(Text, nullable=True)  # recorte EXATO do texto extraído
+
+
+class ClassificacaoResultado(Base):
+    """Classificação do PESQUISADOR para uma página dentro da investigação (vale para todas as
+    execuções que a encontrarem). Nunca é atribuída automaticamente."""
+
+    __tablename__ = "classificacao_resultado"
+    __table_args__ = (UniqueConstraint("investigacao_id", "documento_id", "pagina"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    investigacao_id: Mapped[str] = mapped_column(ForeignKey("investigacao.id", ondelete="CASCADE"), index=True)
+    documento_id: Mapped[str] = mapped_column(String(36))
+    pagina: Mapped[int] = mapped_column(Integer)
+    classe: Mapped[str] = mapped_column(String(20), default="pendente")
+    justificativa: Mapped[str | None] = mapped_column(Text, nullable=True)
+    nota: Mapped[str | None] = mapped_column(Text, nullable=True)
+    resultado_id: Mapped[str | None] = mapped_column(String(36), nullable=True)  # de onde foi classificada
+    versao: Mapped[int] = mapped_column(Integer, default=1)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class InvestigacaoVinculo(Base):
+    """Rastreabilidade investigação → estratégia → execução → resultado → registro derivado
+    (destaque, anotação, fichamento, célula, definição, evidência) ou associação explícita."""
+
+    __tablename__ = "investigacao_vinculo"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    investigacao_id: Mapped[str] = mapped_column(ForeignKey("investigacao.id", ondelete="CASCADE"), index=True)
+    tipo: Mapped[str] = mapped_column(String(20))
+    registro_id: Mapped[str] = mapped_column(String(36))
+    resultado_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    execucao_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    estrategia_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    documento_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    pagina: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    nota: Mapped[str | None] = mapped_column(Text, nullable=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class InvestigacaoNota(Base):
+    """Dúvidas, pendências, notas metodológicas, contrapontos, contradições, lacunas e
+    interpretações alternativas: texto do pesquisador, separado de qualquer conteúdo documental."""
+
+    __tablename__ = "investigacao_nota"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=novo_id)
+    investigacao_id: Mapped[str] = mapped_column(ForeignKey("investigacao.id", ondelete="CASCADE"), index=True)
+    tipo: Mapped[str] = mapped_column(String(30))
+    texto: Mapped[str] = mapped_column(Text)
+    resolvida: Mapped[bool] = mapped_column(Boolean, default=False)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)

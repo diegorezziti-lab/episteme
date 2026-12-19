@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -111,6 +112,11 @@ def _aspas(t: str) -> str:
 
 def traduzir(consulta: str) -> ConsultaFts:
     consulta = (consulta or "").strip()
+    if "(" in consulta or ")" in consulta:
+        # 006-B: parênteses ativam o analisador booleano completo (sem mudar a busca simples sem parênteses)
+        from episteme.servicos.consulta_booleana import analisar  # noqa: PLC0415
+
+        return analisar(consulta)
     if not consulta:
         raise ErroEpisteme("Digite um termo para buscar.")
     if len(consulta) > 500:
@@ -184,8 +190,15 @@ def _segmentos(trecho: str) -> list[dict]:
     return out
 
 
-def _filtro_escopo(projeto_id: str | None, documentos: list[str] | None, params: dict) -> str:
+def _filtro_escopo(projeto_id: str | None, documentos: list[str] | None, params: dict,
+                   escopo_ids: list[str] | None = None) -> str:
     sql = ""
+    if escopo_ids is not None:
+        # 006-B: escopo já resolvido (investigação), sem limite de 200 documentos
+        import json  # noqa: PLC0415
+
+        sql += " AND p.documento_id IN (SELECT value FROM json_each(:esc))"
+        params["esc"] = json.dumps(list(escopo_ids))
     if projeto_id:
         sql += " AND p.documento_id IN (SELECT documento_id FROM projeto_documento WHERE projeto_id = :pid)"
         params["pid"] = projeto_id
@@ -198,20 +211,34 @@ def _filtro_escopo(projeto_id: str | None, documentos: list[str] | None, params:
     return sql
 
 
+# Mesma função de comparação, com memória: o vocabulário de um corpus se repete muito, e o realce
+# de milhares de páginas (Investigação, 006-B) passava a maior parte do tempo redobrando palavras.
+_dobrar_palavra = lru_cache(maxsize=200_000)(dobrar)
+
 LIMITE_CONTAGEM = 1500  # páginas mais relevantes em que as ocorrências são contadas (SIS-002)
 
 
 def _realces(texto: str, itens: list[dict]) -> list[tuple[int, int]]:
     """Intervalos [ini, fim) do texto que correspondem aos termos, pelas mesmas regras de
     ``contar_ocorrencias`` (expressão inteira realçada de uma vez)."""
-    pos = [(m.start(), m.end(), dobrar(m.group(0))) for m in re.finditer(r"[^\W_]+", texto, flags=re.UNICODE)]
+    pos = [(m.start(), m.end(), _dobrar_palavra(m.group(0))) for m in re.finditer(r"[^\W_]+", texto, flags=re.UNICODE)]
     out: list[tuple[int, int]] = []
     for it in itens:
         alvo = [dobrar(p) for p in it["palavras"]]
         n = len(alvo)
+        if n == 0:
+            continue
+        prefixo = bool(it.get("prefixo"))
+        primeiro, ultimo = alvo[0], alvo[-1]
+        if n == 1:  # palavra isolada: mesma regra, em compreensão (bem mais rápida em páginas longas)
+            out.extend((a, b) for a, b, w in pos if (w.startswith(ultimo) if prefixo else w == ultimo))
+            continue
         for i in range(len(pos) - n + 1):
-            if all(pos[i + k][2] == alvo[k] for k in range(n - 1)) and (
-                pos[i + n - 1][2].startswith(alvo[-1]) if it.get("prefixo") else pos[i + n - 1][2] == alvo[-1]
+            w = pos[i][2]
+            if n > 1 and w != primeiro:  # descarte rápido (mesma regra, sem gerar a comparação completa)
+                continue
+            if all(pos[i + k][2] == alvo[k] for k in range(1, n - 1)) and (
+                pos[i + n - 1][2].startswith(ultimo) if prefixo else pos[i + n - 1][2] == ultimo
             ):
                 out.append((pos[i][0], pos[i + n - 1][1]))
     return sorted(set(out))
@@ -441,13 +468,14 @@ def _titulos(s: Session, ids: list[str]) -> dict[str, str]:
     return {ln.id: ln.titulo or ln.nome_original for ln in linhas}
 
 
-def cobertura(s: Session, projeto_id: str | None = None, documentos: list[str] | None = None) -> dict:
+def cobertura(s: Session, projeto_id: str | None = None, documentos: list[str] | None = None,
+              escopo_ids: list[str] | None = None) -> dict:
     """Quantos documentos do escopo ainda NÃO estão pesquisáveis, e quantas páginas não têm texto.
 
     Serve para o pesquisador não confundir "nenhum resultado" com "o termo não existe".
     """
     params: dict = {}
-    escopo = _filtro_escopo(projeto_id, documentos, params).replace("p.documento_id", "d.id")
+    escopo = _filtro_escopo(projeto_id, documentos, params, escopo_ids).replace("p.documento_id", "d.id")
     linhas = s.execute(
         text(
             "SELECT d.id, COALESCE(i.estado, 'sem_registro') AS estado, i.paginas_processadas, i.total_paginas, "
