@@ -4,7 +4,7 @@ Somente dados sintéticos. Cobre: criação de investigação pela interface; ex
 mensagem compreensível; expressão de homologação com parênteses executada e registrada;
 resultados esperados (gabarito definido antes); classificação com justificativa obrigatória para
 exclusão; registro derivado (fichamento) a partir de um resultado; área de trabalho; exportação;
-ausência de controles de busca semântica.
+ausência de controles de busca semântica nos resultados de uma execução lexical.
 """
 
 from __future__ import annotations

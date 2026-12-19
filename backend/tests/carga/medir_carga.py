@@ -24,8 +24,8 @@ from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI.parent))
-import corpus_sintetico as C  # noqa: E402
-from servidor_teste import HOST, PORTA, Servidor  # noqa: E402
+import corpus_sintetico as C
+from servidor_teste import HOST, PORTA, Servidor
 
 OP = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -130,7 +130,7 @@ def main() -> int:
                     try:
                         f()
                         lat[nome].append(time.perf_counter() - t)
-                    except Exception as e:  # noqa: BLE001
+                    except Exception as e:
                         erros.append(f"{nome}: {type(e).__name__}: {e}"[:200])
                 mem_max[0] = max(mem_max[0], memoria_kb(pid)[0])
                 n += 1

@@ -3,6 +3,7 @@ import { Archive, FolderOpen } from "lucide-react";
 import { api, formatarData, formatarTamanho } from "../api";
 import { useEpisteme } from "../contexto";
 import type { Backup, Tema } from "../tipos";
+import { DesempenhoSemantica } from "../componentes/DesempenhoSemantica";
 
 interface RelatorioRestauracao {
   destino: string;
@@ -171,6 +172,8 @@ export function Configuracoes() {
           </div>
         )}
       </section>
+
+      <DesempenhoSemantica />
 
       <Manutencao />
 

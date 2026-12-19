@@ -27,6 +27,9 @@ const ABAS: { id: Aba; rotulo: string }[] = [
 ];
 
 let cacheCatalogo: CatalogoInvestigacao | null = null;
+const ROTULOS_ORIGEM: Record<string, string> = { lexical: "busca lexical", semantico: "busca semântica" };
+const ROTULOS_MECANISMO: Record<string, string> = { lexical: "Lexical (booleana)", semantico: "Semântico (modelo local)", hibrido: "Híbrido (lexical + semântico)" };
+
 function useCatalogo() {
   const [c, setC] = useState(cacheCatalogo);
   useEffect(() => {
@@ -308,12 +311,19 @@ function CartaoEstrategia({ inv, e, aoMudar, aoExecutar }: { inv: Investigacao; 
   const [notas, setNotas] = useState(e.notas ?? "");
   const [previa, setPrevia] = useState<{ texto: string; documentos_no_escopo: number; excluidos_sem_ano: number; excluidos_sem_tipo: number; aviso_cobertura: string | null } | null>(null);
   const [executando, setExecutando] = useState(false);
-  const v = useValidacao(expressao);
+  const [mecanismo, setMecanismo] = useState<EstrategiaBusca["mecanismo"]>(e.mecanismo ?? "lexical");
+  const [consultaSem, setConsultaSem] = useState(e.parametros?.consulta_semantica ?? "");
+  const [k, setK] = useState(String(e.parametros?.k ?? ""));
+  const v = useValidacao(mecanismo === "semantico" ? "" : expressao);
+  const mecs = cat?.mecanismos ?? [];
+  const mecAtual = mecs.find((m) => m.nome === mecanismo);
+  const parametros = { ...(consultaSem.trim() && mecanismo === "hibrido" ? { consulta_semantica: consultaSem.trim() } : {}), ...(k && mecanismo !== "lexical" ? { k: Number(k) } : {}) };
   const alterado = nome !== e.nome || expressao !== e.expressao || notas !== (e.notas ?? "") || JSON.stringify(escopo) !== JSON.stringify(e.escopo)
+    || mecanismo !== (e.mecanismo ?? "lexical") || JSON.stringify(parametros) !== JSON.stringify(e.parametros ?? {})
     || JSON.stringify(Object.fromEntries(Object.entries(termos).map(([k, t]) => [k, t.split("\n").map((s) => s.trim()).filter(Boolean)])).valueOf()) !== JSON.stringify(e.termos);
   const salvar = async () => {
     await api.put(`/api/estrategias/${e.id}`, {
-      nome, expressao, notas: notas || null, escopo,
+      nome, expressao, notas: notas || null, escopo, mecanismo, parametros,
       termos: Object.fromEntries(Object.entries(termos).map(([k, t]) => [k, t.split("\n").map((s) => s.trim()).filter(Boolean)])),
     });
   };
@@ -336,10 +346,25 @@ function CartaoEstrategia({ inv, e, aoMudar, aoExecutar }: { inv: Investigacao; 
         <label className="campo"><span>Nome</span><input value={nome} onChange={(ev) => setNome(ev.target.value)} /></label>
         <span className="subtitulo">versão {e.versao}{e.ultima_execucao ? ` · última execução ${formatarData(e.ultima_execucao.criado_em)} (${e.ultima_execucao.total_paginas} pág.)` : " · nunca executada"}</span>
       </div>
-      <label className="campo"><span>Expressão de busca</span>
-        <input className="mono" aria-label="Expressão de busca" value={expressao} onChange={(ev) => setExpressao(ev.target.value)}
-          placeholder='("saúde mental" OR "mental health") AND (policial OR police)' />
+      <div className="linha-campos">
+        <label className="campo"><span>Mecanismo de recuperação</span>
+          <select className="entrada" aria-label="Mecanismo de recuperação" value={mecanismo} onChange={(ev) => setMecanismo(ev.target.value as EstrategiaBusca["mecanismo"])}>
+            {(mecs.length ? mecs : [{ nome: "lexical", rotulo: "Lexical", disponivel: true, motivo: null }]).map((m) => (
+              <option key={m.nome} value={m.nome}>{ROTULOS_MECANISMO[m.nome] ?? m.nome}{m.disponivel ? "" : " (indisponível)"}</option>
+            ))}
+          </select>
+        </label>
+        {mecanismo !== "lexical" && <label className="campo estreito"><span>Trechos semânticos (k)</span>
+          <input inputMode="numeric" aria-label="Número de trechos semânticos" placeholder="200" value={k} onChange={(ev) => setK(ev.target.value.replace(/\D/g, "").slice(0, 4))} /></label>}
+      </div>
+      {mecAtual && !mecAtual.disponivel && <div className="aviso atencao" role="note">{mecAtual.rotulo}: indisponível ({mecAtual.motivo}). A busca lexical continua disponível. Veja Configurações → Desempenho e busca semântica.</div>}
+      <label className="campo"><span>{mecanismo === "semantico" ? "Consulta em linguagem natural" : "Expressão de busca"}</span>
+        <input className={mecanismo === "semantico" ? "" : "mono"} aria-label="Expressão de busca" value={expressao} onChange={(ev) => setExpressao(ev.target.value)}
+          placeholder={mecanismo === "semantico" ? "estratégias de enfrentamento do estresse em policiais" : '("saúde mental" OR "mental health") AND (policial OR police)'} />
       </label>
+      {mecanismo === "hibrido" && <label className="campo"><span>Consulta semântica (opcional; em branco, usa os termos da expressão sem operadores)</span>
+        <input aria-label="Consulta semântica da busca híbrida" value={consultaSem} onChange={(ev) => setConsultaSem(ev.target.value)} /></label>}
+      {mecanismo !== "lexical" && <p className="subtitulo">A busca semântica devolve os trechos mais próximos da consulta segundo o modelo local. Proximidade não é prova, causalidade, qualidade metodológica nem grau de confiança. Os trechos são sempre literais e levam à página do PDF.</p>}
       {v && (v.valida
         ? <p className="subtitulo" role="status">Interpretação: <span className="mono">{v.expressao_fts}</span></p>
         : <div className="aviso erro" role="alert">{v.erro}{v.posicao != null && <div className="mono" style={{ whiteSpace: "pre" }}>{expressao}{"\n"}{" ".repeat(Math.max(0, v.posicao))}^</div>}</div>)}
@@ -371,7 +396,7 @@ function CartaoEstrategia({ inv, e, aoMudar, aoExecutar }: { inv: Investigacao; 
           <Play aria-hidden size={14} /> {executando ? "Executando…" : "Executar e registrar"}
         </button>
       </div>
-      <p className="subtitulo">Cada execução fica registrada com a expressão, o escopo, a data, o mecanismo (lexical) e a identificação do corpus. Execuções anteriores nunca são alteradas. ({inv.titulo})</p>
+      <p className="subtitulo">Cada execução fica registrada com a expressão, o escopo, a data, o mecanismo (e, no semântico, o modelo, a revisão e a segmentação) e a identificação do corpus. Execuções anteriores nunca são alteradas. ({inv.titulo})</p>
     </section>
   );
 }
@@ -425,15 +450,22 @@ function EditorEscopo({ escopo, aoMudar }: { escopo: EscopoInvestigacao; aoMudar
 // ------------------------------------------------------------------ resultados
 interface RespostaResultados {
   execucao: ExecucaoBusca; total: number; contagem_classes: Record<string, number>; aviso_contagens: string;
-  resultados?: ResultadoInv[]; grupos?: { documento_id: string; titulo: string | null; paginas_encontradas: number; paginas: ResultadoInv[] }[]; total_documentos?: number;
+  resultados?: ResultadoInv[]; grupos?: { documento_id: string; titulo: string | null; paginas_encontradas: number; paginas_omitidas?: number; paginas: ResultadoInv[] }[];
+  total_documentos?: number; deslocamento?: number; limite?: number;
 }
+const POR_PAGINA = 100;
+const chaveResultado = (r: ResultadoInv) => r.id ?? `${r.documento_id}:${r.pagina}`;
 
 function ResumoExecucao({ x }: { x: ExecucaoBusca }) {
   return (
     <div className="resumo-destino">
       <div><strong>{x.estrategia_nome}</strong> (versão {x.estrategia_versao}) · {formatarData(x.criado_em)} · mecanismo {x.mecanismo}{x.reexecucao_de && " · reexecução"}</div>
       <div className="mono">{x.expressao}</div>
-      <div>Escopo: {x.escopo_texto} — {x.documentos_no_escopo ?? "?"} documento(s). Encontradas: {x.total_paginas} página(s) em {x.total_documentos} documento(s){x.truncada ? `; guardadas as ${x.resultados_guardados} mais bem pontuadas` : ""}.</div>
+      <div>Escopo: {x.escopo_texto} — {x.documentos_no_escopo ?? "?"} documento(s). Encontradas: {x.total_paginas} página(s) em {x.total_documentos} documento(s){x.truncada ? `; esta execução é anterior à 006-C e guardou só as ${x.resultados_guardados} mais bem pontuadas` : ""}.</div>
+      {x.instantaneo_parcial && <div className="subtitulo">Todas as {x.total_paginas} páginas estão acessíveis. As {x.resultados_guardados} primeiras têm trecho gravado no momento da execução; as demais têm o trecho montado ao abrir, a partir do texto atual, e são marcadas assim.</div>}
+      {x.parametros?.modelo && <div className="subtitulo">Modelo: {x.parametros.modelo} ({x.parametros.repositorio}, revisão {x.parametros.revisao_modelo?.slice(0, 12)}) · k = {x.parametros.k} · vetores {x.parametros.quantizacao} · segmentação v{(x.parametros as { segmentacao?: { versao?: number } }).segmentacao?.versao}{x.parametros.fusao ? ` · fusão ${x.parametros.fusao.metodo} (k = ${x.parametros.fusao.k})` : ""}{x.parametros.consulta_semantica && x.mecanismo === "hibrido" ? ` · consulta semântica: “${x.parametros.consulta_semantica}”` : ""}</div>}
+      {x.parametros?.cobertura_semantica && x.parametros.cobertura_semantica.documentos_indexados < x.parametros.cobertura_semantica.documentos_no_escopo && <div className="aviso atencao margem-topo" role="note">Índice semântico incompleto: {x.parametros.cobertura_semantica.documentos_indexados} de {x.parametros.cobertura_semantica.documentos_no_escopo} documento(s) do escopo estavam indexados. Documentos não indexados não aparecem na parte semântica.</div>}
+      {x.parametros?.limite_operacional && <div className="subtitulo">Limite operacional: {x.parametros.limite_operacional}.</div>}
       <div className="subtitulo">Corpus: assinatura {x.corpus?.assinatura.slice(0, 12)} · {x.corpus?.paginas_indexadas} página(s) indexada(s) · Episteme {x.versao_episteme} · esquema {x.revisao_esquema}</div>
       {x.corpus_mudou && <div className="aviso informacao margem-topo">O corpus deste escopo mudou desde esta execução (documentos novos, removidos ou reindexados). Os resultados abaixo são o registro histórico; reexecute para comparar.</div>}
       {x.aviso_cobertura && <div className="aviso atencao margem-topo" role="note">{x.aviso_cobertura}</div>}
@@ -452,16 +484,21 @@ function Resultados({ inv, execInicial }: { inv: Investigacao; execInicial: stri
   const [dados, setDados] = useState<RespostaResultados | null>(null);
   const [detalhe, setDetalhe] = useState<ExecucaoBusca | null>(null);
   const [derivando, setDerivando] = useState<ResultadoInv | null>(null);
+  const [desloc, setDesloc] = useState(0);
+  const [docFiltro, setDocFiltro] = useState<{ id: string; titulo: string | null } | null>(null);
+  useEffect(() => { setDesloc(0); }, [xid, agrupar, classe, docFiltro]);
   useEffect(() => {
     api.get<ExecucaoBusca[]>(`/api/investigacoes/${inv.id}/execucoes`).then((l) => { setExecs(l); setXid((x) => x ?? l[0]?.id ?? null); }).catch(avisarErro);
   }, [inv.id, avisarErro]);
   const carregar = useCallback(() => {
     if (!xid) return;
-    const p = new URLSearchParams({ agrupar: String(agrupar), limite: "500" });
+    const emGrupo = agrupar && !docFiltro;
+    const p = new URLSearchParams({ agrupar: String(emGrupo), limite: String(emGrupo ? 25 : POR_PAGINA), deslocamento: String(desloc) });
     if (classe) p.set("classe", classe);
+    if (docFiltro) p.set("documento_id", docFiltro.id);
     api.get<RespostaResultados>(`/api/execucoes/${xid}/resultados?${p}`).then(setDados).catch(avisarErro);
     api.get<ExecucaoBusca>(`/api/execucoes/${xid}`).then(setDetalhe).catch(() => undefined);
-  }, [xid, agrupar, classe, avisarErro]);
+  }, [xid, agrupar, classe, desloc, docFiltro, avisarErro]);
   useEffect(carregar, [carregar]);
   if (execs === null) return <p className="subtitulo">Carregando…</p>;
   if (execs.length === 0) return <div className="estado-vazio"><Search aria-hidden /><p>Nenhuma execução registrada. Execute uma estratégia na aba “Estratégias de busca”.</p></div>;
@@ -495,18 +532,33 @@ function Resultados({ inv, execInicial }: { inv: Investigacao; execInicial: stri
           <p className="subtitulo margem-topo">
             {Object.entries(dados.contagem_classes).map(([k, n]) => `${cat?.classes[k] ?? k}: ${n}`).join(" · ")}. {dados.aviso_contagens}
           </p>
+          {docFiltro && <p className="resumo-destino">Mostrando todas as páginas de <strong>{docFiltro.titulo ?? "(sem título)"}</strong> nesta execução. <button className="link" onClick={() => setDocFiltro(null)}>Voltar a todos os documentos</button></p>}
+          <Paginacao total={dados.grupos ? dados.total_documentos ?? 0 : dados.total} desloc={desloc} limite={dados.limite ?? POR_PAGINA} unidade={dados.grupos ? "documento(s)" : "página(s)"} aoMudar={setDesloc} />
           {linhas.length === 0 ? <p className="subtitulo">Nenhuma página nesta seleção.</p> : dados.grupos ? dados.grupos.map((g) => (
             <section key={g.documento_id} className="grupo-busca">
               <header><a className="resultado-titulo" href={linkDocumento(g.documento_id)}>{g.titulo ?? "(sem título)"}</a><span className="subtitulo">{g.paginas_encontradas} página(s)</span></header>
-              <ol className="resultados-busca">{g.paginas.map((r) => <ItemResultado key={r.id} r={r} inv={inv} termos={detalhe?.expressao ?? ""} aoMudar={carregar} aoDerivar={setDerivando} />)}</ol>
+              <ol className="resultados-busca">{g.paginas.map((r) => <ItemResultado key={chaveResultado(r)} r={r} inv={inv} termos={detalhe?.expressao ?? ""} aoMudar={carregar} aoDerivar={setDerivando} />)}</ol>
+              {(g.paginas_omitidas ?? 0) > 0 && <button className="link pequeno" onClick={() => setDocFiltro({ id: g.documento_id, titulo: g.titulo })}>Ver todas as {g.paginas_encontradas} páginas deste documento</button>}
             </section>
           )) : (
-            <ol className="resultados-busca">{linhas.map((r) => <ItemResultado key={r.id} r={r} inv={inv} mostrarTitulo termos={detalhe?.expressao ?? ""} aoMudar={carregar} aoDerivar={setDerivando} />)}</ol>
+            <ol className="resultados-busca">{linhas.map((r) => <ItemResultado key={chaveResultado(r)} r={r} inv={inv} mostrarTitulo={!docFiltro} termos={detalhe?.expressao ?? ""} aoMudar={carregar} aoDerivar={setDerivando} />)}</ol>
           )}
+          <Paginacao total={dados.grupos ? dados.total_documentos ?? 0 : dados.total} desloc={desloc} limite={dados.limite ?? POR_PAGINA} unidade={dados.grupos ? "documento(s)" : "página(s)"} aoMudar={setDesloc} />
         </>
       )}
       {derivando && <ModalDerivar inv={inv} r={derivando} aoFechar={() => setDerivando(null)} />}
     </>
+  );
+}
+
+function Paginacao({ total, desloc, limite, unidade, aoMudar }: { total: number; desloc: number; limite: number; unidade: string; aoMudar: (d: number) => void }) {
+  if (total <= limite) return null;
+  return (
+    <nav className="grupo-botoes pequeno margem-topo" aria-label="Paginação dos resultados">
+      <button className="botao pequeno" disabled={desloc === 0} onClick={() => aoMudar(Math.max(0, desloc - limite))}>Anteriores</button>
+      <span className="subtitulo" role="status">{desloc + 1}–{Math.min(total, desloc + limite)} de {total} {unidade}</span>
+      <button className="botao pequeno" disabled={desloc + limite >= total} onClick={() => aoMudar(desloc + limite)}>Próximos</button>
+    </nav>
   );
 }
 
@@ -527,7 +579,7 @@ function ItemResultado({ r, inv, termos, mostrarTitulo, aoMudar, aoDerivar }: {
   const pendente = classe !== r.classificacao.classe || justificativa !== (r.classificacao.justificativa ?? "") || nota !== (r.classificacao.nota ?? "");
   const registrar = async () => {
     try {
-      await api.put(`/api/investigacoes/${inv.id}/classificacoes`, { documento_id: r.documento_id, pagina: r.pagina, classe, justificativa: justificativa || null, nota: nota || null, resultado_id: r.id });
+      await api.put(`/api/investigacoes/${inv.id}/classificacoes`, { documento_id: r.documento_id, pagina: r.pagina, classe, justificativa: justificativa || null, nota: nota || null, resultado_id: r.id, execucao_id: r.id ? undefined : r.execucao_id });
       aoMudar();
     } catch (e) { avisarErro(e); }
   };
@@ -539,6 +591,10 @@ function ItemResultado({ r, inv, termos, mostrarTitulo, aoMudar, aoDerivar }: {
       <span className={`chip${ed.confirmada ? " sucesso" : ""}`} title="Página editorial">{ed.inicio ? `p. ${ed.inicio}${ed.fim ? `–${ed.fim}` : ""} (editorial${ed.confirmada ? "" : ", não confirmada"})` : `editorial: ${ROTULOS_EDITORIAL[ed.origem ?? ""] ?? "não identificada"}`}</span>{" "}
       {r.origem_texto === "ocr" && <span className="chip atencao" title="Texto reconhecido por OCR: pode conter erros">texto de OCR</span>}{" "}
       {r.ocorrencias != null && <span className="chip">{r.ocorrencias} ocorrência(s)</span>}{" "}
+      {r.recuperacao?.origens && r.recuperacao.origens.length > 0 && <span className="chip" title="Mecanismos que encontraram esta página">encontrada por: {r.recuperacao.origens.map((o) => ROTULOS_ORIGEM[o] ?? o).join(" e ")}</span>}{" "}
+      {r.recuperacao?.segmento?.similaridade != null && <span className="chip" title="Similaridade de cosseno entre a consulta e o trecho, segundo o modelo. Serve só para ordenar; não é probabilidade, prova nem grau de confiança.">similaridade {r.recuperacao.segmento.similaridade.toFixed(3)}</span>}{" "}
+      {r.recuperacao?.segmento && r.recuperacao.segmento.pagina_fim !== r.pagina && <span className="chip" title="O trecho começa nesta página e continua na seguinte">trecho continua na pág. física {r.recuperacao.segmento.pagina_fim}</span>}{" "}
+      {r.instantaneo === false && <span className={`chip${r.texto_igual_ao_da_execucao === false ? " atencao" : ""}`} title="Página fora do instantâneo detalhado: o trecho foi montado agora, a partir do texto atual">{r.texto_igual_ao_da_execucao === false ? "trecho montado agora; o texto do documento mudou desde a execução" : "trecho montado agora (texto igual ao da execução)"}</span>}{" "}
       <span className={`chip${classe === "excluido" ? " perigo" : classe === "pendente" ? "" : " acento"}`}>{cat?.classes[r.classificacao.classe] ?? r.classificacao.rotulo}</span>
       <div className="texto-documental margem-topo"><Trecho segs={r.trecho} /></div>
       <div className="grupo-botoes pequeno">
@@ -565,7 +621,7 @@ function Comparacao({ iid, a, b }: { iid: string; a: string; b: string }) {
   const [c, setC] = useState<{ paginas: Record<string, number>; documentos: Record<string, number>; so_a: ResultadoInv[]; so_b: ResultadoInv[]; aviso: string } | null>(null);
   useEffect(() => { api.get<typeof c>(`/api/investigacoes/${iid}/comparar?a=${a}&b=${b}`).then(setC).catch(() => setC(null)); }, [iid, a, b]);
   if (!c) return null;
-  const lista = (rs: ResultadoInv[]) => <ul className="lista-compacta">{rs.slice(0, 30).map((r) => <li key={r.id}><a href={linkDocumento(r.documento_id, r.pagina)}>{r.titulo ?? r.documento_id}</a>, pág. física {r.pagina}</li>)}</ul>;
+  const lista = (rs: ResultadoInv[]) => <ul className="lista-compacta">{rs.slice(0, 30).map((r) => <li key={chaveResultado(r)}><a href={linkDocumento(r.documento_id, r.pagina)}>{r.titulo ?? r.documento_id}</a>, pág. física {r.pagina}</li>)}</ul>;
   return (
     <div className="cartao margem-topo" aria-label="Comparação entre execuções">
       <p>Páginas: em ambas {c.paginas.ambas} · só na selecionada {c.paginas.so_a} · só na comparada {c.paginas.so_b}. Documentos: em ambas {c.documentos.ambas} · só na selecionada {c.documentos.so_a} · só na comparada {c.documentos.so_b}.</p>
@@ -617,7 +673,9 @@ function ModalDerivar({ inv, r, aoFechar }: { inv: Investigacao; r: ResultadoInv
     api.get<Matriz>(`/api/matrizes/${alvo}`).then((m) => { setMatriz(m); setColuna(m.colunas.find((c) => c.tipo !== "documento")?.id ?? ""); }).catch(avisarErro);
   }, [destino, alvo, avisarErro]);
   const fonte = { documento_id: r.documento_id, pagina: r.pagina, trecho: trecho.trim(), pagina_editorial: editorial.trim() || null };
-  const vincular = (tipo: string, registro_id: string) => api.post(`/api/investigacoes/${inv.id}/vinculos`, { tipo, registro_id, resultado_id: r.id });
+  const vincular = (tipo: string, registro_id: string) => api.post(`/api/investigacoes/${inv.id}/vinculos`, r.id
+    ? { tipo, registro_id, resultado_id: r.id }
+    : { tipo, registro_id, execucao_id: r.execucao_id, documento_id: r.documento_id, pagina: r.pagina });
   const novoId = <T extends { id: string }>(antes: T[], depois: T[]) => depois.find((d) => !antes.some((a) => a.id === d.id))?.id;
   const salvar = async () => {
     setSalvando(true);

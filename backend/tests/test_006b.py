@@ -296,7 +296,7 @@ def test_execucoes_historicas_sao_imutaveis_e_podem_ser_reexecutadas(cliente, co
     i = _inv(cliente, corpus["P"])
     est, x1 = _executar(cliente, i["id"], EXEMPLO)
     antes = cliente.get(f"/api/execucoes/{x1['id']}/resultados").json()["resultados"]
-    assert x1["corpus"]["documentos"] == 2 and len(x1["corpus"]["assinatura"]) == 64 and x1["revisao_esquema"] == "0006"
+    assert x1["corpus"]["documentos"] == 2 and len(x1["corpus"]["assinatura"]) == 64 and x1["revisao_esquema"] == "0007"
     # a estratégia muda (versionada), o título de um documento muda e um documento novo entra no projeto
     cliente.put(f"/api/estrategias/{est['id']}", json={"expressao": "policial", "motivo": "ampliar"})
     assert cliente.get(f"/api/estrategias/{est['id']}/versoes").json()["versoes"][0]["dados"]["expressao"] == EXEMPLO
@@ -328,7 +328,7 @@ def test_execucoes_historicas_sao_imutaveis_e_podem_ser_reexecutadas(cliente, co
 def test_modelos_de_revisao_sao_estruturas_editaveis_sem_julgamentos_automaticos(cliente, corpus):
     m = cliente.get("/api/investigacoes/modelos").json()
     assert {x["id"] for x in m["modelos"]} == {"narrativa", "integrativa", "sistematica", "escopo", "teorica", "documental", "livre"}
-    assert "não certifica" in m["aviso_modelo"] and [x["nome"] for x in m["mecanismos"]] == ["lexical"]  # sem semântica
+    assert "não certifica" in m["aviso_modelo"] and [x["nome"] for x in m["mecanismos"] if x.get("disponivel", True)] == ["lexical"]  # 006-C: semântica opcional, indisponível
     for mod in m["modelos"]:
         i = _inv(cliente, corpus["P"], modelo=mod["id"])
         assert i["protocolo"] == {} and [c["id"] for c in i["campos_protocolo"]] == mod["campos"]  # nada preenchido
@@ -428,7 +428,7 @@ def test_migracao_0006_ida_e_volta_preserva_dados_da_006a(cliente, cfg, corpus):
     assert "investigacao" not in tabelas and "fonte_documental" in tabelas and n_fontes >= 1
     migrar(cfg.banco)
     eng = criar_engine(cfg.banco)
-    assert revisao_atual(eng) == "0006"
+    assert revisao_atual(eng) == "0007"
     eng.dispose()
     con = sqlite3.connect(cfg.banco)
     try:

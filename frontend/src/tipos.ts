@@ -482,10 +482,18 @@ export interface ExecucaoBusca {
   cobertura: Cobertura | null; aviso_cobertura: string | null; corpus: { assinatura: string; documentos: number; paginas_indexadas: number } | null;
   versao_episteme: string | null; revisao_esquema: string | null; duracao_ms: number | null; criado_em: string; reexecucao_de: string | null;
   corpus_mudou?: boolean;
+  paginas_acessiveis?: number; instantaneo_parcial?: boolean; parametros?: ParametrosExecucao;
+}
+export interface ParametrosExecucao {
+  mecanismo?: string; consulta_semantica?: string; k?: number; modelo?: string | null; repositorio?: string | null; revisao_modelo?: string | null;
+  dimensao?: number | null; quantizacao?: string; similaridade?: string; perfil?: string | null; limite_operacional?: string;
+  fusao?: { metodo: string; k: number; empate: string };
+  cobertura_semantica?: { documentos_no_escopo: number; documentos_indexados: number; trechos_divergentes_ignorados: number; k: number; trechos_recuperados: number };
 }
 export interface EstrategiaBusca {
   id: string; investigacao_id: string; nome: string; expressao: string; termos: Record<string, string[]>; escopo: EscopoInvestigacao;
   escopo_texto: string; notas: string | null; versao: number; validacao: ValidacaoExpressao; ultima_execucao: ExecucaoBusca | null;
+  mecanismo: "lexical" | "semantico" | "hibrido"; parametros: { consulta_semantica?: string; k?: number };
 }
 export interface Investigacao {
   id: string; projeto_id: string; titulo: string; modelo: string; modelo_nome: string; questao: string | null; objetivo: string | null;
@@ -496,7 +504,8 @@ export interface Investigacao {
 }
 export interface ClassificacaoInv { classe: string; rotulo: string; justificativa: string | null; nota: string | null; registrada: boolean; versao?: number }
 export interface ResultadoInv {
-  id: string; execucao_id: string; ordem: number; documento_id: string; titulo: string | null; arquivo_sha256: string | null; pagina: number;
+  id: string | null; execucao_id: string; instantaneo?: boolean; texto_igual_ao_da_execucao?: boolean;
+  recuperacao?: { origens: string[]; segmento: { inicio: number; fim: number; pagina_fim: number; similaridade?: number } | null } | null; ordem: number; documento_id: string; titulo: string | null; arquivo_sha256: string | null; pagina: number;
   pagina_editorial: { inicio?: string | null; fim?: string | null; origem?: string; confirmada?: boolean } | null;
   origem_texto: string | null; estado_pagina: string | null; pontuacao: number | null; ocorrencias: number | null;
   trecho: Segmento[]; contexto: Segmento[] | null; trecho_sugerido: string | null; classificacao: ClassificacaoInv;
@@ -504,7 +513,7 @@ export interface ResultadoInv {
 export interface CatalogoInvestigacao {
   modelos: { id: string; nome: string; campos: string[] }[]; campos_protocolo: Record<string, string>; listas_termos: Record<string, string>;
   aviso_modelo: string; estados: Record<string, string>; classes: Record<string, string>; tipos_nota: Record<string, string>;
-  mecanismos: { nome: string; rotulo: string }[]; aviso_contagens: string;
+  mecanismos: { nome: string; rotulo: string; disponivel: boolean; motivo: string | null }[]; aviso_contagens: string;
 }
 export interface VinculoInv {
   id: string; tipo: string; registro_id: string; resultado_id: string | null; execucao_id: string | null; estrategia_id: string | null;

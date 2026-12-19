@@ -84,7 +84,7 @@ def test_conferencia_inicia_o_servico_real_e_migra(raiz, monkeypatch):
     r = atualizacao.conferir(prazo=60)
     from episteme import __version__
 
-    assert r["versao"] == __version__ and r["revisao_esquema"] == "0006" and r["fts5"] is True
+    assert r["versao"] == __version__ and r["revisao_esquema"] == "0007" and r["fts5"] is True
     assert not (raiz / "execucao" / "instancia.json").exists()
 
 
