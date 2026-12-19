@@ -468,3 +468,46 @@ export const ROTULOS_EDITORIAL: Record<string, string> = {
 };
 export const ROTULOS_NATUREZA: Record<string, string> = { documental: "Documental", autoral: "Autoral (pesquisador)", metadado: "Metadados aprovados", nao_informada: "Não informada" };
 export const ROTULOS_PREENCHIMENTO: Record<string, string> = { preenchida: "Preenchida", vazia: "Vazia (ainda não trabalhada)", nao_informado: "Não informado pela fonte", nao_aplicavel: "Não se aplica" };
+
+// ---------------- Investigação (006-B) ----------------
+export interface ValidacaoExpressao { valida: boolean; erro: string | null; posicao: number | null; expressao_fts?: string | null; interpretacao?: string | null; termos?: string[] }
+export interface EscopoInvestigacao {
+  base: "biblioteca" | "projeto"; colecoes: string[]; incluir_subcolecoes: boolean; etiquetas: string[]; documentos: string[];
+  tipos: string[]; ano_inicio: string | null; ano_fim: string | null;
+}
+export interface ExecucaoBusca {
+  id: string; investigacao_id: string; estrategia_id: string | null; estrategia_nome: string; estrategia_versao: number;
+  expressao: string; expressao_fts: string; mecanismo: string; escopo_texto: string | null; escopo: Record<string, unknown>;
+  documentos_no_escopo: number | null; total_paginas: number; total_documentos: number; resultados_guardados: number; truncada: boolean;
+  cobertura: Cobertura | null; aviso_cobertura: string | null; corpus: { assinatura: string; documentos: number; paginas_indexadas: number } | null;
+  versao_episteme: string | null; revisao_esquema: string | null; duracao_ms: number | null; criado_em: string; reexecucao_de: string | null;
+  corpus_mudou?: boolean;
+}
+export interface EstrategiaBusca {
+  id: string; investigacao_id: string; nome: string; expressao: string; termos: Record<string, string[]>; escopo: EscopoInvestigacao;
+  escopo_texto: string; notas: string | null; versao: number; validacao: ValidacaoExpressao; ultima_execucao: ExecucaoBusca | null;
+}
+export interface Investigacao {
+  id: string; projeto_id: string; titulo: string; modelo: string; modelo_nome: string; questao: string | null; objetivo: string | null;
+  problema: string | null; hipoteses: string | null; conceitos_centrais: string[]; referenciais: string[];
+  observacoes_metodologicas: string | null; protocolo: Record<string, string>; campos_protocolo: { id: string; nome: string }[];
+  estado: string; rotulo_estado: string; arquivada: boolean; versao: number; origem_investigacao_id: string | null;
+  criado_em: string; atualizado_em: string; estrategias?: EstrategiaBusca[]; num_execucoes?: number; num_estrategias?: number; aviso_modelo?: string;
+}
+export interface ClassificacaoInv { classe: string; rotulo: string; justificativa: string | null; nota: string | null; registrada: boolean; versao?: number }
+export interface ResultadoInv {
+  id: string; execucao_id: string; ordem: number; documento_id: string; titulo: string | null; arquivo_sha256: string | null; pagina: number;
+  pagina_editorial: { inicio?: string | null; fim?: string | null; origem?: string; confirmada?: boolean } | null;
+  origem_texto: string | null; estado_pagina: string | null; pontuacao: number | null; ocorrencias: number | null;
+  trecho: Segmento[]; contexto: Segmento[] | null; trecho_sugerido: string | null; classificacao: ClassificacaoInv;
+}
+export interface CatalogoInvestigacao {
+  modelos: { id: string; nome: string; campos: string[] }[]; campos_protocolo: Record<string, string>; listas_termos: Record<string, string>;
+  aviso_modelo: string; estados: Record<string, string>; classes: Record<string, string>; tipos_nota: Record<string, string>;
+  mecanismos: { nome: string; rotulo: string }[]; aviso_contagens: string;
+}
+export interface VinculoInv {
+  id: string; tipo: string; registro_id: string; resultado_id: string | null; execucao_id: string | null; estrategia_id: string | null;
+  documento_id: string | null; pagina: number | null; nota: string | null; criado_em: string; registro: Record<string, string | null> | null;
+}
+export interface NotaInv { id: string; tipo: string; rotulo: string; texto: string; resolvida: boolean; criado_em: string }

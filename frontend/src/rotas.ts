@@ -11,7 +11,8 @@ export type Rota =
   | { nome: "configuracoes" }
   | { nome: "fichamentos"; id?: string }
   | { nome: "evidencias"; aba: "matrizes" | "conceitos" | "argumentos"; id?: string }
-  | { nome: "revisao"; documento?: string };
+  | { nome: "revisao"; documento?: string }
+  | { nome: "investigacoes"; id?: string; aba?: string };
 
 export function lerRota(hash: string): Rota {
   const bruto = hash.replace(/^#\/?/, "");
@@ -54,6 +55,8 @@ export function lerRota(hash: string): Rota {
     }
     case "revisao":
       return { nome: "revisao", documento: params.get("documento") ?? undefined };
+    case "investigacoes":
+      return { nome: "investigacoes", id: partes[1] ? decodeURIComponent(partes[1]) : undefined, aba: partes[2] };
     default:
       return { nome: "visao-geral" };
   }

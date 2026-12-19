@@ -444,5 +444,5 @@ def test_backup_restaurado_em_pasta_isolada_preserva_campos_da_006a(cliente, cfg
         rev = con.execute("SELECT version_num FROM alembic_version").fetchone()[0]
     finally:
         con.close()
-    assert versao == 2 and verif == "localizada" and rot[0] == 90 and '"1": 0' in rot[1] and rev == "0005"
+    assert versao == 2 and verif == "localizada" and rot[0] == 90 and '"1": 0' in rot[1] and rev == "0006"
     assert cliente.get("/api/fichamentos").json() == antes  # a base em uso não é tocada

@@ -8,6 +8,7 @@ import { Configuracoes } from "./paginas/Configuracoes";
 import { DocumentoVisualizar } from "./paginas/DocumentoVisualizar";
 import { Evidencias } from "./paginas/Evidencias";
 import { Fichamentos } from "./paginas/Fichamentos";
+import { Investigacoes } from "./paginas/Investigacao";
 import { RevisaoMetadados } from "./paginas/RevisaoMetadados";
 import { ProjetoDetalhe } from "./paginas/ProjetoDetalhe";
 import { Projetos } from "./paginas/Projetos";
@@ -59,6 +60,8 @@ export function App() {
       return <Layout rota={rota}><Fichamentos id={rota.id} /></Layout>;
     case "evidencias":
       return <Layout rota={rota}><Evidencias aba={rota.aba} id={rota.id} /></Layout>;
+    case "investigacoes":
+      return <Layout rota={rota}><Investigacoes id={rota.id} aba={rota.aba} /></Layout>;
     case "revisao":
       return <Layout rota={rota} direita={painelDoc}><RevisaoMetadados documentoInicial={rota.documento} aoSelecionar={setDocSelecionado} /></Layout>;
     default:

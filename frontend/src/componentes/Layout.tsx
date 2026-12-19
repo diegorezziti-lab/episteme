@@ -18,10 +18,10 @@ const MENU: { rota: Rota["nome"][]; destino: string; rotulo: string; icone: Reac
   { rota: ["revisao"], destino: "#/revisao", rotulo: "Revisão de metadados", icone: <FileCheck2 aria-hidden size={17} /> },
   { rota: ["fichamentos"], destino: "#/fichamentos", rotulo: "Fichamentos", icone: <NotebookPen aria-hidden size={17} /> },
   { rota: ["evidencias"], destino: "#/evidencias/matrizes", rotulo: "Evidências", icone: <Table2 aria-hidden size={17} /> },
+  { rota: ["investigacoes"], destino: "#/investigacoes", rotulo: "Investigação", icone: <Search aria-hidden size={17} /> },
 ];
 
 const PLANEJADOS: { rotulo: string; icone: ReactNode; incremento: string }[] = [
-  { rotulo: "Investigação", icone: <Search aria-hidden size={17} />, incremento: "Incremento C" },
   { rotulo: "Laboratório", icone: <FlaskConical aria-hidden size={17} />, incremento: "fase P1/P2" },
   { rotulo: "Auditoria", icone: <ClipboardCheck aria-hidden size={17} />, incremento: "fase P1" },
 ];
