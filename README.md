@@ -83,8 +83,23 @@ A pasta pode ser alterada em **Configurações → Pasta de dados**. A mudança 
 ### Investigação (v0.4.0 em desenvolvimento, etapa 006-B)
 
 - Em **Investigação**, crie uma investigação no projeto (questão, objetivo, hipóteses, protocolo do modelo escolhido). O modelo organiza o registro; não certifica metodologia.
-- Em **Estratégias de busca**, escreva a expressão com `AND`/`OR`/`NOT` (ou `E`/`OU`/`NÃO`, sempre em maiúsculas), aspas para frase exata, parênteses para agrupar e `*` para prefixo, por exemplo `("saúde mental" OR "mental health") AND (policial OR police)`. Erros aparecem com a posição. Defina o escopo (projeto ou biblioteca, coleções, etiquetas, documentos, tipos, período) e clique em **Executar e registrar**. Não há busca semântica: sinônimos e traduções entram só se você os escrever.
+- Em **Estratégias de busca**, escreva a expressão com `AND`/`OR`/`NOT` (ou `E`/`OU`/`NÃO`, sempre em maiúsculas), aspas para frase exata, parênteses para agrupar e `*` para prefixo, por exemplo `("saúde mental" OR "mental health") AND (policial OR police)`. Erros aparecem com a posição. Defina o escopo (projeto ou biblioteca, coleções, etiquetas, documentos, tipos, período) e clique em **Executar e registrar**. No mecanismo lexical, sinônimos e traduções entram só se você os escrever; veja a busca semântica opcional abaixo. Todas as páginas encontradas ficam acessíveis, com paginação (não há mais o limite de 2.000).
 - Cada execução fica registrada e não muda depois. Em **Resultados**, classifique cada página (excluir exige justificativa) e use **Usar este resultado…** para criar fichamento, definição, evidência, fonte de matriz ou anotação sem redigitar. Em **Área de trabalho**, reúna selecionados, vínculos, dúvidas, contrapontos e lacunas. Exporte em DOCX ou Markdown.
+
+### Busca semântica local (opcional; v0.4.0 em desenvolvimento, etapa 006-C)
+
+Recurso opcional que encontra trechos próximos da consulta mesmo com outras palavras ou em outro idioma (por exemplo, "coping" encontra "estratégias de enfrentamento"). Complementa a busca lexical, que continua igual. Roda só neste computador, na CPU, sem internet depois de instalado. Proximidade não é prova, causalidade, qualidade metodológica nem grau de confiança.
+
+**Ativação (uma vez, só se você quiser):**
+
+1. Feche o Episteme. Na pasta do programa, execute `scripts\ativar-semantica.cmd`.
+2. O script instala as dependências opcionais (onnxruntime, tokenizers e numpy, versões fixadas; cerca de 60 MB) e mostra o modelo: `intfloat/multilingual-e5-small`, variante quantizada int8, licença MIT, revisão `614241f622f5…`, 135 MB, de `https://huggingface.co/intfloat/multilingual-e5-small`. Digite `SIM` para baixar. Cada arquivo tem tamanho e SHA-256 conferidos; se não conferir, nada é instalado. O modelo fica em `%LOCALAPPDATA%\Episteme\modelos`.
+   - Sem internet neste computador: baixe antes `onnx/model_qint8_avx512_vnni.onnx` e `tokenizer.json` da revisão indicada e use `scripts\ativar-semantica.cmd -DePasta D:\pasta\com\os\arquivos` (mesma conferência).
+   - Se a variante quantizada não funcionar neste processador, instale a de precisão completa: `scripts\ativar-semantica.cmd -Modelo multilingual-e5-small` (487 MB, usa mais memória).
+3. Abra o Episteme, vá a **Configurações → Desempenho e busca semântica**, marque **Busca semântica ativada**, escolha o perfil (Econômico, Equilibrado ou Alto desempenho) e peça a indexação de um projeto, coleções, documentos ou da biblioteca inteira. A indexação roda em segundo plano, pode ser pausada, cancelada e retomada, e não começa sozinha.
+4. Em **Investigação → Estratégias de busca**, escolha o mecanismo **Semântico** (consulta em linguagem natural) ou **Híbrido** (expressão booleana + consulta semântica). Cada execução registra modelo, revisão e parâmetros.
+
+**Para desativar:** desmarque em Configurações. O índice semântico pode ser apagado lá mesmo ("Apagar e reconstruir índice"); documentos, fichamentos, investigações e execuções antigas não são afetados. O backup não inclui o índice nem o modelo (são reconstruíveis).
 
 ### Atualizar para uma nova versão
 

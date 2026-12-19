@@ -1,4 +1,4 @@
-# Arquitetura técnica — Episteme v0.3.0
+# Arquitetura técnica — Episteme v0.3.0 (com as etapas 006-A, 006-B e 006-C da v0.4.0 em desenvolvimento)
 
 O documento conceitual original está em [docs/especificacao/ARCHITECTURE.md](docs/especificacao/ARCHITECTURE.md). Este arquivo descreve **o que está implementado** e as regras para os próximos incrementos.
 
@@ -150,6 +150,33 @@ A integridade de cada citação é calculada no servidor (`servicos/fontes.integ
 Componentes: `servicos/consulta_booleana.py` (analisador recursivo → FTS5, E54), `servicos/investigacao.py` (escopo, assinatura do corpus, mecanismos de busca, execução, trecho sugerido), `api/rotas_investigacao.py` (rotas, área de trabalho, comparação, exportação), `frontend/src/paginas/Investigacao.tsx`. A execução consulta o índice `pagina_fts` existente restrito ao escopo por `json_each`, ordena por bm25 e lê o texto só das páginas guardadas; nada do corpus é carregado inteiro em memória e nenhum texto é duplicado além dos trechos do instantâneo.
 
 **Preparação para busca semântica (§12, E60):** `MecanismoBusca` (`nome`, `rotulo`, `preparar(expressao)`, `executar(s, preparada, ids, limite)` → `RespostaMecanismo` com `PaginaEncontrada`) e o registro `MECANISMOS` (hoje só `lexical`). Um mecanismo semântico ou híbrido futuro seria registrado ali, gravaria seus parâmetros na execução e reaproveitaria resultados, classificação, vínculos, comparação e exportação. Nenhum modelo, embedding, dependência ou controle de interface foi adicionado.
+
+### Revisão 0007 (v0.4.0, etapa 006-C: escala e busca semântica opcional)
+
+| Tabela / coluna | Finalidade |
+|---|---|
+| `execucao_busca.paginas_compactadas`, `documentos_resultado` | TODAS as páginas encontradas (índice do documento, página, pontuação; 12 bytes por página, zlib). O instantâneo detalhado (`resultado_execucao`) continua limitado às 2.000 primeiras; as demais são montadas sob demanda (E63) |
+| `execucao_busca.impressoes` | impressão de cada documento do resultado no momento da execução, para indicar se o texto atual ainda é o mesmo |
+| `execucao_busca.parametros` | parâmetros do mecanismo (modelo, revisão, segmentação, quantização, k, fusão, cobertura semântica, limite operacional) |
+| `estrategia_busca.mecanismo`, `parametros` | `lexical` (padrão), `semantico` ou `hibrido`; consulta semântica e k |
+| `classificacao_resultado.execucao_id` | execução de onde a página foi classificada (páginas fora do instantâneo, E64) |
+| `resultado_execucao.recuperacao` | mecanismos que encontraram a página, segmento semântico e similaridade |
+
+### Camadas (006-C, E65)
+
+1. **Permanente** — `episteme.db` (documentos, páginas e textos, metadados, projetos, fontes, anotações, fichamentos, matrizes, conceitos, argumentos, investigações, execuções) e `originais/`. Vai inteiro para o backup. Não depende de nenhum índice nem de modelo.
+2. **Recuperação** — FTS5 (`pagina_fts`, no próprio banco, reconstruível pela reindexação) e índice semântico em `<pasta de dados>/indices/semantico/<modelo>/` (`vetores.i8` + `indice.db`), fora do backup e reconstruível. Mecanismos em `servicos/recuperacao.py` (`MecanismoBusca`, `lexical`) e `servicos/semantica.py` (`semantico`, `hibrido`, registrados ao iniciar). Sem modelo, os dois últimos aparecem como indisponíveis e recusam a execução; nada é simulado.
+3. **IA** — futura (não iniciada).
+
+### Busca semântica local (006-C, E66–E73)
+
+- **Modelo**: `intfloat/multilingual-e5-small` (ONNX), instalado pelo pesquisador em `%LOCALAPPDATA%\Episteme\modelos\<id>\` com `episteme-modelo.json` (procedência, revisão, licença, SHA-256). `episteme/instalar_modelo.py` é o único código que baixa algo, e só quando executado pelo pesquisador.
+- **Execução**: `Codificador` (onnxruntime na CPU, tokenizers, pooling por média, vetores normalizados); núcleos conforme o perfil; carregado sob demanda e retirado da memória após inatividade.
+- **Segmentação** (`segmentar`): janelas de palavras por página com sobreposição e segmentos-ponte entre páginas; posições de caractere e resumo SHA-1 de cada trecho.
+- **Índice** (`IndiceVetorial`): int8 em arquivo plano só de acréscimo (memmap), metadados em SQLite (conexão compartilhada sob trava), busca exata em blocos com filtro de escopo; recuperação de gravação interrompida na abertura.
+- **Fila** (`ServicoSemantico`): thread própria, um documento por vez, lotes do perfil, pausa persistente, cancelamento, espera OCR e indexação de texto por padrão, cede a vez à interface (`Prioridade`), refaz documento cujo texto mudou.
+- **Consulta**: k trechos mais próximos → páginas (melhor trecho); híbrido por RRF; trechos recortados do texto atual e conferidos.
+- **Rotas**: `api/rotas_semantica.py` (`/api/semantica…`); interface em `componentes/DesempenhoSemantica.tsx` (Configurações) e no editor de estratégia da Investigação.
 
 ### Indexação sem travar a interface (SIS-002, v0.3.0)
 

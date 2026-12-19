@@ -1,12 +1,32 @@
 # Backlog
 
-Atualizado em 19/12/2026, após a etapa 006-B da v0.4.0 (em desenvolvimento). A ordem e o escopo seguem o ROADMAP aprovado; nada aqui está autorizado sem aprovação do Product Owner.
+Atualizado em 19/12/2026, após a etapa 006-C da v0.4.0 (em desenvolvimento). A ordem e o escopo seguem o ROADMAP aprovado; nada aqui está autorizado sem aprovação do Product Owner.
 
-## v0.4.0 — etapas 006-A e 006-B concluídas no Linux; próximas etapas
+## v0.4.0 — etapas 006-A, 006-B e 006-C concluídas no Linux; próximas etapas
 
 Progresso detalhado e como retomar: `docs/PROGRESSO_v0.4.0.md`.
 
-- [ ] Aguardar a próxima autorização do PO (não iniciar busca semântica nem IA local sem ela; não gerar pacote).
+- [ ] Aguardar a próxima autorização do PO (não iniciar a 006-D nem IA local sem ela; não gerar pacote).
+
+### Reservado para a 006-D (PROMPT 006-C §18; não iniciado)
+- [ ] Interface do histórico de versões da célula da matriz.
+- [ ] Consulta e restauração de versões anteriores da estratégia pela interface.
+- [ ] Heurística da citação longa (hoje 240 caracteres, E48).
+- [ ] Testes adicionais dos vínculos com conceitos e matrizes.
+- [ ] Validação real do OCR com Tesseract.
+- [ ] Homologação visual no Windows.
+- [ ] Conferência das exportações no Word e no Excel.
+- [ ] Posição de rolagem da matriz.
+- [ ] Avisos de qualidade de código (ruff, cerca de 230 anteriores).
+
+### Pendências da 006-C (busca semântica e escala)
+- [ ] Validar no Windows (Ryzen 5800H, AVX2): instalação pelo `ativar-semantica.cmd`, execução da variante int8 (publicada para AVX-512 VNNI), velocidade e memória reais, responsividade com navegador/Word/Excel abertos; metas de 2 s (textual), 5 s (semântica) e +2 GB.
+- [ ] Revisão científica do corpus de validação e das consultas com gabarito (sintéticos, escritos pela engenharia).
+- [ ] Busca semântica na tela Busca da biblioteca (hoje só na Investigação, E73).
+- [ ] Híbrida: páginas além das 2.000 primeiras são montadas com o trecho lexical (o segmento semântico só fica gravado no instantâneo).
+- [ ] Compactação do arquivo de vetores (trechos desativados ocupam espaço até "Apagar e reconstruir").
+- [ ] Listagem da biblioteca carrega todos os documentos e conta páginas de OCR por agrupamento a cada pedido; medir e paginar se passar de ~10 mil documentos.
+- [ ] Backup compacta todos os originais a cada execução (tempo cresce com a biblioteca); avaliar backup incremental.
 - [ ] Investigação: destaque criado no visualizador e vinculado depois (não há criação direta do destaque a partir do resultado, porque os retângulos dependem do visualizador).
 - [ ] Investigação: restaurar uma versão anterior da delimitação ou da estratégia pela interface (o histórico da delimitação aparece na aba Histórico; o da estratégia só pela API `GET /api/estrategias/{id}/versoes`; restaurar é manual).
 - [ ] Investigação: filtro de período usa só o ano aprovado; documentos sem ano ficam fora e são contados à parte (sem opção de incluí-los).
@@ -62,9 +82,9 @@ Progresso detalhado e como retomar: `docs/PROGRESSO_v0.4.0.md`.
 
 - Extração por página, indexação em lotes com progresso, cancelamento e retomada; busca FTS5; sugestões de metadados com origem; coleções e etiquetas; filtros e ordenação; destaques e anotações; sumário do PDF; última página e zoom; possíveis duplicatas por DOI/ISBN; estabilização TEC-001 a TEC-004; migração 0001 → 0002 testada.
 
-## Busca semântica e IA local (antigo Incremento C), aguardando autorização
+## Busca semântica e IA local (antigo Incremento C)
 
-- A etapa 006-B deixou pronta só a arquitetura (`MecanismoBusca`, E60). Busca semântica local, comparação híbrida, bases externas autorizadas, mapas conceituais e IA generativa local continuam futuros.
+- Busca semântica local opcional e híbrida: implementadas na 006-C (E65–E73), não validadas no Windows. Bases externas autorizadas, mapas conceituais e IA generativa local continuam futuros e não autorizados.
 
 - Corpus de teste sintético/público e gabarito, para revisão científica antes da validação (D19).
 - Teste de bancada dos modelos compactos no hardware alvo (RAM, VRAM, latência), via Ollama, sem nuvem.

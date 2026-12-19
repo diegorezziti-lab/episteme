@@ -1,0 +1,156 @@
+{
+ "paginas_alvo": 5000,
+ "memoria_inicial_mb": 114.8,
+ "documentos": 103,
+ "paginas": 5000,
+ "disco_mb": {
+  "banco": 58.4,
+  "originais": 22.9,
+  "total": 81.5
+ },
+ "memoria_repouso_mb": 122.2,
+ "busca_totais": {
+  "palavra_comum": {
+   "paginas": 3713,
+   "documentos": 70
+  },
+  "frase": {
+   "paginas": 386,
+   "documentos": 57
+  },
+  "booleana": {
+   "paginas": 692,
+   "documentos": 90
+  },
+  "rara": {
+   "paginas": 0,
+   "documentos": 0
+  }
+ },
+ "investigacao_totais": {
+  "palavra_comum": {
+   "total_paginas": 3713,
+   "resultados_guardados": 2000,
+   "truncada": false
+  },
+  "frase": {
+   "total_paginas": 386,
+   "resultados_guardados": 386,
+   "truncada": false
+  },
+  "booleana": {
+   "total_paginas": 692,
+   "resultados_guardados": 692,
+   "truncada": false
+  },
+  "rara": {
+   "total_paginas": 0,
+   "resultados_guardados": 0,
+   "truncada": false
+  }
+ },
+ "semantica": {
+  "perfil": "equilibrado",
+  "memoria_antes_mb": 193.6,
+  "documentos_pedidos": 103,
+  "interrupcao": {
+   "documentos_concluidos_antes": 31,
+   "segmentos_antes": 10259,
+   "reinicio_programa_s": 3.5,
+   "ate_retomar_indexacao_s": 2.2,
+   "fila_apos_reinicio": 72
+  },
+  "indexacao_semantica_s": 1167.2,
+  "documentos": {
+   "concluido": 103
+  },
+  "segmentos": 21842,
+  "segmentos_inativos": 0,
+  "trechos_por_s": 18.7,
+  "disco_indice_mb": 15.2,
+  "bytes_por_segmento": 693.8,
+  "memoria_rss_max_durante_mb": 898.5,
+  "latencia_durante_indexacao_ms": {
+   "listar": {
+    "n": 516,
+    "mediana": 115,
+    "max": 443
+   },
+   "busca_lexical": {
+    "n": 516,
+    "mediana": 1047,
+    "max": 2190
+   },
+   "documento": {
+    "n": 516,
+    "mediana": 20,
+    "max": 80
+   }
+  },
+  "memoria_repouso_modelo_carregado_mb": 859.7,
+  "totais": {
+   "semantico_estresse_policial": {
+    "paginas": 193,
+    "documentos": 48
+   },
+   "hibrido_estresse_policial": {
+    "paginas": 852,
+    "documentos": 95
+   },
+   "semantico_coping_en": {
+    "paginas": 186,
+    "documentos": 31
+   },
+   "hibrido_coping_en": {
+    "paginas": 825,
+    "documentos": 90
+   },
+   "semantico_avaliacao": {
+    "paginas": 195,
+    "documentos": 49
+   },
+   "hibrido_avaliacao": {
+    "paginas": 866,
+    "documentos": 97
+   }
+  },
+  "memoria_apos_consultas_mb": 1005.7,
+  "memoria_pico_vmhwm_mb": 1013.4,
+  "memoria_apos_descarregar_mb": 643.1
+ },
+ "backup_mb": 39.9,
+ "latencias_ms": {
+  "listar_biblioteca": 84,
+  "listar_projeto": 38,
+  "indexacao_resumo": 9,
+  "busca_palavra_comum": 411,
+  "busca_palavra_comum_agrupada": 971,
+  "busca_palavra_comum_pagina_20": 431,
+  "busca_frase": 121,
+  "busca_frase_agrupada": 241,
+  "busca_frase_pagina_20": 174,
+  "busca_booleana": 658,
+  "busca_booleana_agrupada": 534,
+  "busca_booleana_pagina_20": 348,
+  "busca_rara": 6,
+  "busca_rara_agrupada": 5,
+  "busca_rara_pagina_20": 5,
+  "investigacao_palavra_comum": 2681,
+  "investigacao_palavra_comum_resultados": 728,
+  "investigacao_frase": 449,
+  "investigacao_frase_resultados": 50,
+  "investigacao_booleana": 1508,
+  "investigacao_booleana_resultados": 92,
+  "investigacao_rara": 36,
+  "investigacao_rara_resultados": 7,
+  "semantico_estresse_policial": 108,
+  "hibrido_estresse_policial": 1148,
+  "semantico_coping_en": 79,
+  "hibrido_coping_en": 1176,
+  "semantico_avaliacao": 147,
+  "hibrido_avaliacao": 1202,
+  "backup": 3120
+ },
+ "memoria_apos_consultas_mb": 643.1,
+ "memoria_pico_vmhwm_mb": 1013.4
+}

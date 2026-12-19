@@ -1,0 +1,2485 @@
+{
+ "modelo": {
+  "repositorio": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "revisao": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+  "licenca": "Apache-2.0",
+  "url_licenca": "https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "dimensao": 384,
+  "max_tokens": 128,
+  "prefixo_consulta": "",
+  "prefixo_passagem": "",
+  "token_pad": "<pad>",
+  "pooling": "media",
+  "nome": "paraphrase-multilingual-MiniLM-L12-v2 (ONNX, precisão completa)",
+  "id": "paraphrase-multilingual-minilm-l12-v2",
+  "arquivos": {
+   "model.onnx": {
+    "origem": "onnx/model.onnx",
+    "bytes": 470301610,
+    "sha256": "10f7a088420252b26caf819236ca2c9d2987afd0fc06fec7553b542a5655a05a",
+    "destino": "model.onnx"
+   },
+   "tokenizer.json": {
+    "origem": "tokenizer.json",
+    "bytes": 9081518,
+    "sha256": "2c3387be76557bd40970cec13153b3bbf80407865484b209e655e5e4729076b8",
+    "destino": "tokenizer.json"
+   }
+  }
+ },
+ "perfil": "equilibrado",
+ "k": 20,
+ "documentos": 22,
+ "paginas": 37,
+ "consultas": 18,
+ "indexacao_semantica_s": 3.7,
+ "segmentos": 37,
+ "memoria_rss_mb": {
+  "antes_do_modelo": 107.5,
+  "depois_da_indexacao": 939.6
+ },
+ "tempo_consulta_ms_mediana": {
+  "lexical": 10.9,
+  "semantico": 26.6,
+  "hibrido": 24.5
+ },
+ "resumo": {
+  "lexical": {
+   "P@5": 0.167,
+   "P@10": 0.083,
+   "R@10": 0.321,
+   "MRR": 0.667,
+   "R@todos": 0.321
+  },
+  "semantico": {
+   "P@5": 0.367,
+   "P@10": 0.228,
+   "R@10": 0.843,
+   "MRR": 0.875,
+   "R@todos": 0.972
+  },
+  "hibrido": {
+   "P@5": 0.4,
+   "P@10": 0.239,
+   "R@10": 0.917,
+   "MRR": 0.935,
+   "R@todos": 0.972
+  }
+ },
+ "por_consulta": [
+  {
+   "id": "Q01",
+   "consulta": "saúde mental de policiais",
+   "situacao": "conceito central",
+   "relevantes": [
+    [
+     "D01",
+     2
+    ],
+    [
+     "D02",
+     2
+    ],
+    [
+     "D08",
+     1
+    ],
+    [
+     "D11",
+     1
+    ],
+    [
+     "D12",
+     1
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.2,
+    "MRR": 1.0,
+    "R@todos": 0.2,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D01",
+      2
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D02",
+      2
+     ],
+     [
+      "D08",
+      1
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D12",
+      1
+     ]
+    ]
+   },
+   "semantico": {
+    "P@5": 0.6,
+    "P@10": 0.5,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D02",
+      2
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D04",
+      1
+     ],
+     [
+      "D02",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D02",
+      2
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D08",
+      1
+     ],
+     [
+      "D12",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "trecho_1": "Entre as consequências para a saúde mental dos policiais descrevem-se ansiedade\npersistente, insônia, irritabilidade e sofrimento psíquico que muitas vezes não "
+   },
+   "hibrido": {
+    "P@5": 0.6,
+    "P@10": 0.5,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D02",
+      2
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D04",
+      1
+     ],
+     [
+      "D02",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D02",
+      2
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D08",
+      1
+     ],
+     [
+      "D12",
+      1
+     ]
+    ],
+    "faltaram_top10": []
+   }
+  },
+  {
+   "id": "Q02",
+   "consulta": "estresse ocupacional na atividade policial",
+   "situacao": "conceito central, PT e EN no corpus",
+   "relevantes": [
+    [
+     "D01",
+     1
+    ],
+    [
+     "D02",
+     1
+    ],
+    [
+     "D13",
+     1
+    ],
+    [
+     "D21",
+     1
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 2,
+    "top5": [
+     [
+      "D13",
+      1
+     ],
+     [
+      "D01",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D13",
+      1
+     ],
+     [
+      "D01",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D02",
+      1
+     ],
+     [
+      "D21",
+      1
+     ]
+    ]
+   },
+   "semantico": {
+    "P@5": 0.6,
+    "P@10": 0.4,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D01",
+      1
+     ],
+     [
+      "D02",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D21",
+      1
+     ],
+     [
+      "D11",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D01",
+      1
+     ],
+     [
+      "D02",
+      1
+     ],
+     [
+      "D21",
+      1
+     ],
+     [
+      "D13",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "trecho_1": "As fontes de estresse ocupacional na atividade policial militar incluem escalas\nextensas, exposição frequente ao risco de morte, cobrança hierárquica rígida e c"
+   },
+   "hibrido": {
+    "P@5": 0.8,
+    "P@10": 0.4,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D01",
+      1
+     ],
+     [
+      "D13",
+      1
+     ],
+     [
+      "D02",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D21",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D01",
+      1
+     ],
+     [
+      "D13",
+      1
+     ],
+     [
+      "D02",
+      1
+     ],
+     [
+      "D21",
+      1
+     ]
+    ],
+    "faltaram_top10": []
+   }
+  },
+  {
+   "id": "Q03",
+   "consulta": "occupational stress in police work",
+   "situacao": "tradução (consulta em inglês)",
+   "relevantes": [
+    [
+     "D01",
+     1
+    ],
+    [
+     "D02",
+     1
+    ],
+    [
+     "D13",
+     1
+    ],
+    [
+     "D21",
+     1
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.25,
+    "MRR": 1.0,
+    "R@todos": 0.25,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D21",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D21",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D01",
+      1
+     ],
+     [
+      "D02",
+      1
+     ],
+     [
+      "D13",
+      1
+     ]
+    ]
+   },
+   "semantico": {
+    "P@5": 0.6,
+    "P@10": 0.4,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D02",
+      1
+     ],
+     [
+      "D01",
+      1
+     ],
+     [
+      "D21",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D03",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D02",
+      1
+     ],
+     [
+      "D01",
+      1
+     ],
+     [
+      "D21",
+      1
+     ],
+     [
+      "D13",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "trecho_1": "Police officers face specific stressors during patrol duty, such as rotating shift work,\nunpredictable calls, exposure to violent incidents and organizational p"
+   },
+   "hibrido": {
+    "P@5": 0.6,
+    "P@10": 0.4,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D21",
+      1
+     ],
+     [
+      "D02",
+      1
+     ],
+     [
+      "D01",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D03",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D21",
+      1
+     ],
+     [
+      "D02",
+      1
+     ],
+     [
+      "D01",
+      1
+     ],
+     [
+      "D13",
+      1
+     ]
+    ],
+    "faltaram_top10": []
+   }
+  },
+  {
+   "id": "Q04",
+   "consulta": "síndrome de burnout em agentes de segurança",
+   "situacao": "sinônimo (esgotamento profissional)",
+   "relevantes": [
+    [
+     "D03",
+     1
+    ],
+    [
+     "D03",
+     2
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D03",
+      2
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D03",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D03",
+      1
+     ]
+    ]
+   },
+   "semantico": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D03",
+      1
+     ],
+     [
+      "D03",
+      2
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D12",
+      1
+     ],
+     [
+      "D21",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D03",
+      1
+     ],
+     [
+      "D03",
+      2
+     ]
+    ],
+    "faltaram_top10": [],
+    "trecho_1": "O esgotamento profissional caracteriza-se por exaustão emocional, despersonalização no\ntrato com o público e sensação de baixa realização pessoal. Agentes de se"
+   },
+   "hibrido": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D03",
+      2
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D12",
+      1
+     ],
+     [
+      "D21",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D03",
+      2
+     ],
+     [
+      "D03",
+      1
+     ]
+    ],
+    "faltaram_top10": []
+   }
+  },
+  {
+   "id": "Q05",
+   "consulta": "coping strategies",
+   "situacao": "tradução e termo próximo (enfrentamento)",
+   "relevantes": [
+    [
+     "D04",
+     1
+    ],
+    [
+     "D04",
+     2
+    ],
+    [
+     "D05",
+     1
+    ],
+    [
+     "D05",
+     2
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 2,
+    "top5": [
+     [
+      "D04",
+      2
+     ],
+     [
+      "D04",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D04",
+      2
+     ],
+     [
+      "D04",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D05",
+      2
+     ]
+    ]
+   },
+   "semantico": {
+    "P@5": 0.6,
+    "P@10": 0.3,
+    "R@10": 0.75,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D04",
+      1
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D04",
+      2
+     ],
+     [
+      "D20",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D04",
+      1
+     ],
+     [
+      "D04",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D05",
+      2
+     ]
+    ],
+    "trecho_1": "As estratégias de enfrentamento focadas no problema envolvem planejar ações, buscar\ninformações e reorganizar a rotina diante das exigências do serviço. Já o en"
+   },
+   "hibrido": {
+    "P@5": 0.6,
+    "P@10": 0.3,
+    "R@10": 0.75,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D04",
+      2
+     ],
+     [
+      "D05",
+      1
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D20",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D04",
+      2
+     ],
+     [
+      "D05",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D05",
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "Q06",
+   "consulta": "estratégias de enfrentamento do estresse",
+   "situacao": "termo próximo (coping)",
+   "relevantes": [
+    [
+     "D04",
+     1
+    ],
+    [
+     "D04",
+     2
+    ],
+    [
+     "D05",
+     1
+    ],
+    [
+     "D05",
+     2
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D04",
+      2
+     ],
+     [
+      "D05",
+      1
+     ],
+     [
+      "D05",
+      2
+     ]
+    ]
+   },
+   "semantico": {
+    "P@5": 0.4,
+    "P@10": 0.3,
+    "R@10": 0.75,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D04",
+      1
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D01",
+      2
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D04",
+      1
+     ],
+     [
+      "D04",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D05",
+      2
+     ]
+    ],
+    "trecho_1": "As estratégias de enfrentamento focadas no problema envolvem planejar ações, buscar\ninformações e reorganizar a rotina diante das exigências do serviço. Já o en"
+   },
+   "hibrido": {
+    "P@5": 0.4,
+    "P@10": 0.3,
+    "R@10": 0.75,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D04",
+      1
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D01",
+      2
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D04",
+      1
+     ],
+     [
+      "D04",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D05",
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "Q07",
+   "consulta": "psicodinâmica do trabalho, sofrimento e defesas coletivas",
+   "situacao": "conceito teórico, PT e EN",
+   "relevantes": [
+    [
+     "D06",
+     1
+    ],
+    [
+     "D06",
+     2
+    ],
+    [
+     "D20",
+     1
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.333,
+    "MRR": 1.0,
+    "R@todos": 0.333,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D06",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D06",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D06",
+      2
+     ],
+     [
+      "D20",
+      1
+     ]
+    ]
+   },
+   "semantico": {
+    "P@5": 0.6,
+    "P@10": 0.3,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D06",
+      1
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D06",
+      2
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D12",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D06",
+      1
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D06",
+      2
+     ]
+    ],
+    "faltaram_top10": [],
+    "trecho_1": "Na perspectiva da psicodinâmica do trabalho, o sofrimento surge do confronto entre o\ntrabalhador e a organização do trabalho. Quando não há espaço para delibera"
+   },
+   "hibrido": {
+    "P@5": 0.6,
+    "P@10": 0.3,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D06",
+      1
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D06",
+      2
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D12",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D06",
+      1
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D06",
+      2
+     ]
+    ],
+    "faltaram_top10": []
+   }
+  },
+  {
+   "id": "Q08",
+   "consulta": "produção do cuidado e acolhimento em saúde mental",
+   "situacao": "mesmo termo em outro contexto (cuidado com viaturas)",
+   "relevantes": [
+    [
+     "D07",
+     1
+    ],
+    [
+     "D07",
+     2
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D07",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D07",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D07",
+      2
+     ]
+    ]
+   },
+   "semantico": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D07",
+      1
+     ],
+     [
+      "D04",
+      2
+     ],
+     [
+      "D12",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D07",
+      2
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D07",
+      1
+     ],
+     [
+      "D07",
+      2
+     ]
+    ],
+    "faltaram_top10": [],
+    "trecho_1": "A produção do cuidado em saúde mental envolve acolhimento, escuta qualificada e\nconstrução de vínculo entre profissional e usuário. O cuidado não se reduz ao\npr"
+   },
+   "hibrido": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D07",
+      1
+     ],
+     [
+      "D04",
+      2
+     ],
+     [
+      "D12",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D07",
+      2
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D07",
+      1
+     ],
+     [
+      "D07",
+      2
+     ]
+    ],
+    "faltaram_top10": []
+   }
+  },
+  {
+   "id": "Q09",
+   "consulta": "programas institucionais de apoio psicológico aos policiais",
+   "situacao": "práticas institucionais, PT e EN",
+   "relevantes": [
+    [
+     "D07",
+     2
+    ],
+    [
+     "D08",
+     1
+    ],
+    [
+     "D08",
+     2
+    ],
+    [
+     "D11",
+     2
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D07",
+      2
+     ],
+     [
+      "D08",
+      1
+     ],
+     [
+      "D08",
+      2
+     ],
+     [
+      "D11",
+      2
+     ]
+    ]
+   },
+   "semantico": {
+    "P@5": 0.2,
+    "P@10": 0.2,
+    "R@10": 0.5,
+    "MRR": 0.333,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D08",
+      1
+     ],
+     [
+      "D02",
+      2
+     ],
+     [
+      "D09",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D08",
+      1
+     ],
+     [
+      "D07",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D08",
+      2
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "trecho_1": "Coping strategies among law enforcement personnel can be problem-focused, aiming to\nchange the stressful situation, or emotion-focused, aiming to regulate the e"
+   },
+   "hibrido": {
+    "P@5": 0.2,
+    "P@10": 0.2,
+    "R@10": 0.5,
+    "MRR": 0.333,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D08",
+      1
+     ],
+     [
+      "D02",
+      2
+     ],
+     [
+      "D09",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D08",
+      1
+     ],
+     [
+      "D07",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D08",
+      2
+     ],
+     [
+      "D11",
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "Q10",
+   "consulta": "avaliação psicológica de candidatos ao ingresso",
+   "situacao": "conceito central",
+   "relevantes": [
+    [
+     "D09",
+     1
+    ],
+    [
+     "D09",
+     2
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D09",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D09",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D09",
+      2
+     ]
+    ]
+   },
+   "semantico": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D09",
+      1
+     ],
+     [
+      "D08",
+      1
+     ],
+     [
+      "D12",
+      1
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D03",
+      2
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D09",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D09",
+      2
+     ]
+    ],
+    "trecho_1": "A avaliação psicológica de candidatos ao ingresso nas instituições policiais combina\ntestes psicológicos, entrevista e análise de requisitos do cargo. O process"
+   },
+   "hibrido": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D09",
+      1
+     ],
+     [
+      "D08",
+      1
+     ],
+     [
+      "D12",
+      1
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D03",
+      2
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D09",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D09",
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "Q11",
+   "consulta": "validade e fidedignidade dos testes psicológicos",
+   "situacao": "tradução (reliability)",
+   "relevantes": [
+    [
+     "D09",
+     2
+    ],
+    [
+     "D10",
+     1
+    ],
+    [
+     "D10",
+     2
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.333,
+    "MRR": 1.0,
+    "R@todos": 0.333,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D09",
+      2
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D09",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D10",
+      1
+     ],
+     [
+      "D10",
+      2
+     ]
+    ]
+   },
+   "semantico": {
+    "P@5": 0.6,
+    "P@10": 0.3,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D10",
+      1
+     ],
+     [
+      "D09",
+      1
+     ],
+     [
+      "D09",
+      2
+     ],
+     [
+      "D10",
+      2
+     ],
+     [
+      "D03",
+      2
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D10",
+      1
+     ],
+     [
+      "D09",
+      2
+     ],
+     [
+      "D10",
+      2
+     ]
+    ],
+    "faltaram_top10": [],
+    "trecho_1": "Psychometric properties of tests include reliability, estimated by internal consistency\nand test-retest coefficients, and validity, supported by evidence based "
+   },
+   "hibrido": {
+    "P@5": 0.6,
+    "P@10": 0.3,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D09",
+      2
+     ],
+     [
+      "D10",
+      1
+     ],
+     [
+      "D09",
+      1
+     ],
+     [
+      "D10",
+      2
+     ],
+     [
+      "D03",
+      2
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D09",
+      2
+     ],
+     [
+      "D10",
+      1
+     ],
+     [
+      "D10",
+      2
+     ]
+    ],
+    "faltaram_top10": []
+   }
+  },
+  {
+   "id": "Q12",
+   "consulta": "prevenção do suicídio",
+   "situacao": "conceito central",
+   "relevantes": [
+    [
+     "D11",
+     1
+    ],
+    [
+     "D11",
+     2
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D11",
+      1
+     ],
+     [
+      "D11",
+      2
+     ]
+    ]
+   },
+   "semantico": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D11",
+      1
+     ],
+     [
+      "D04",
+      2
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D11",
+      1
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "faltaram_top10": [],
+    "trecho_1": "Entre os fatores de risco para o suicídio em forças policiais citam-se acesso facilitado\nà arma de fogo, conflitos familiares, uso abusivo de álcool e sofriment"
+   },
+   "hibrido": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D11",
+      1
+     ],
+     [
+      "D04",
+      2
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D11",
+      1
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "faltaram_top10": []
+   }
+  },
+  {
+   "id": "Q13",
+   "consulta": "afastamento do trabalho por transtorno mental",
+   "situacao": "variação de número (transtorno/transtornos)",
+   "relevantes": [
+    [
+     "D12",
+     1
+    ],
+    [
+     "D12",
+     2
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D12",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D12",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D12",
+      2
+     ]
+    ]
+   },
+   "semantico": {
+    "P@5": 0.2,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D12",
+      1
+     ],
+     [
+      "D06",
+      1
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D06",
+      2
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D12",
+      1
+     ],
+     [
+      "D12",
+      2
+     ]
+    ],
+    "faltaram_top10": [],
+    "trecho_1": "Os afastamentos do trabalho por transtornos mentais representam parcela crescente das\nlicenças médicas concedidas. Transtornos de ansiedade e episódios depressi"
+   },
+   "hibrido": {
+    "P@5": 0.2,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D12",
+      1
+     ],
+     [
+      "D06",
+      1
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D06",
+      2
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D12",
+      1
+     ],
+     [
+      "D12",
+      2
+     ]
+    ],
+    "faltaram_top10": []
+   }
+  },
+  {
+   "id": "Q14",
+   "consulta": "associação entre tempo de serviço e estresse",
+   "situacao": "negação (o estudo NÃO encontrou associação)",
+   "relevantes": [
+    [
+     "D13",
+     1
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D13",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D13",
+      1
+     ]
+    ],
+    "faltaram_top10": []
+   },
+   "semantico": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.083,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D03",
+      1
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D06",
+      1
+     ],
+     [
+      "D02",
+      1
+     ],
+     [
+      "D01",
+      1
+     ]
+    ],
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D13",
+      1
+     ]
+    ],
+    "trecho_1": "O esgotamento profissional caracteriza-se por exaustão emocional, despersonalização no\ntrato com o público e sensação de baixa realização pessoal. Agentes de se"
+   },
+   "hibrido": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D13",
+      1
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D06",
+      1
+     ],
+     [
+      "D02",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D13",
+      1
+     ]
+    ],
+    "faltaram_top10": []
+   }
+  },
+  {
+   "id": "Q15",
+   "consulta": "fadiga e privação de sono em turnos noturnos",
+   "situacao": "mesmo termo em outro contexto (fadiga de materiais)",
+   "relevantes": [
+    [
+     "D21",
+     1
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D14",
+      1
+     ]
+    ],
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D21",
+      1
+     ]
+    ]
+   },
+   "semantico": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D21",
+      1
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D03",
+      2
+     ],
+     [
+      "D14",
+      1
+     ],
+     [
+      "D01",
+      2
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D21",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "trecho_1": "Night shifts and rotating schedules cause sleep deprivation and chronic fatigue among\npolice officers. Fatigue impairs attention, increases the risk of accident"
+   },
+   "hibrido": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 0.5,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D14",
+      1
+     ],
+     [
+      "D21",
+      1
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D03",
+      2
+     ],
+     [
+      "D01",
+      2
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D21",
+      1
+     ]
+    ],
+    "faltaram_top10": []
+   }
+  },
+  {
+   "id": "Q16",
+   "consulta": "estigma na busca de ajuda psicológica",
+   "situacao": "tradução (stigma, help-seeking)",
+   "relevantes": [
+    [
+     "D08",
+     1
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D08",
+      1
+     ]
+    ]
+   },
+   "semantico": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D08",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D12",
+      1
+     ],
+     [
+      "D05",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D08",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "trecho_1": "Employee assistance programs for first responders offer confidential counseling, but\nstigma remains a major barrier to help-seeking. Officers fear that disclosi"
+   },
+   "hibrido": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D08",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D12",
+      1
+     ],
+     [
+      "D05",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D08",
+      1
+     ]
+    ],
+    "faltaram_top10": []
+   }
+  },
+  {
+   "id": "Q17",
+   "consulta": "sofrimento psíquico",
+   "situacao": "conceito próximo (sofrimento no trabalho)",
+   "relevantes": [
+    [
+     "D01",
+     2
+    ],
+    [
+     "D06",
+     1
+    ],
+    [
+     "D11",
+     1
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 0.667,
+    "MRR": 1.0,
+    "R@todos": 0.667,
+    "devolvidas": 2,
+    "top5": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D06",
+      1
+     ]
+    ]
+   },
+   "semantico": {
+    "P@5": 0.2,
+    "P@10": 0.2,
+    "R@10": 0.667,
+    "MRR": 0.333,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D03",
+      1
+     ],
+     [
+      "D04",
+      2
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D12",
+      1
+     ],
+     [
+      "D20",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D06",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D11",
+      1
+     ]
+    ],
+    "trecho_1": "O esgotamento profissional caracteriza-se por exaustão emocional, despersonalização no\ntrato com o público e sensação de baixa realização pessoal. Agentes de se"
+   },
+   "hibrido": {
+    "P@5": 0.4,
+    "P@10": 0.3,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D04",
+      2
+     ],
+     [
+      "D12",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D06",
+      1
+     ]
+    ],
+    "faltaram_top10": []
+   }
+  },
+  {
+   "id": "Q18",
+   "consulta": "erosão do solo agrícola",
+   "situacao": "documento sem relação com o tema, em inglês",
+   "relevantes": [
+    [
+     "D18",
+     1
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D18",
+      1
+     ]
+    ]
+   },
+   "semantico": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D18",
+      1
+     ],
+     [
+      "D14",
+      2
+     ],
+     [
+      "D15",
+      1
+     ],
+     [
+      "D19",
+      1
+     ],
+     [
+      "D17",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D18",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "trecho_1": "Soil erosion in agricultural areas is accelerated by removal of vegetation cover and\nintensive tillage. Contour planting and terracing reduce runoff and the los"
+   },
+   "hibrido": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 20,
+    "top5": [
+     [
+      "D18",
+      1
+     ],
+     [
+      "D14",
+      2
+     ],
+     [
+      "D15",
+      1
+     ],
+     [
+      "D19",
+      1
+     ],
+     [
+      "D17",
+      1
+     ]
+    ],
+    "acertos_top10": [
+     [
+      "D18",
+      1
+     ]
+    ],
+    "faltaram_top10": []
+   }
+  }
+ ],
+ "aviso": "Corpus sintético pequeno: resultados mostram comportamento nas situações testadas, não validade científica geral."
+}

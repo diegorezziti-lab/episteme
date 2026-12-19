@@ -2,6 +2,31 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões seguem SemVer.
 
+## [0.4.0 — em desenvolvimento] — etapa 006-C — 19/12/2026 — Escala, longevidade e busca semântica local opcional
+
+Etapa sem pacote de distribuição, sem instalador novo, sem IA generativa. Revisão de esquema `0007` (migração testada ida e volta a partir da 0006). Testado só no Linux; nada foi executado no Windows.
+
+### Adicionado
+- Busca semântica local **opcional** (E65–E73): modelo de embeddings `intfloat/multilingual-e5-small` (ONNX, CPU), instalado só por ação explícita do pesquisador (`scripts/ativar-semantica.cmd` ou `python -m episteme.instalar_modelo`), com revisão fixa e SHA-256 conferido; dependências opcionais (extra `semantica`: onnxruntime, tokenizers, numpy).
+- Indexação semântica incremental por escopo (documentos, projeto, coleções, biblioteca), em segundo plano, com pausa, cancelamento, retomada após fechar o programa, erros por documento e progresso real; não começa sozinha e, por padrão, espera o OCR e a indexação de texto.
+- Índice vetorial separado e reconstruível (`indices/semantico/<modelo>/`), int8, lido sob demanda; detecção de modelo/dimensão incompatível e de texto alterado desde a indexação.
+- Mecanismos `semantico` e `hibrido` (fusão RRF) nas estratégias de investigação, com trechos literais, página física/editorial, acesso ao PDF, mecanismos que encontraram a página e similaridade explicada (sem percentual de confiança); a execução registra modelo, revisão, segmentação, parâmetros, cobertura do índice e limite operacional.
+- Configurações → **Desempenho e busca semântica**: ativar/desativar, perfis Econômico/Equilibrado/Alto desempenho (núcleos, tamanho de lote, pausa), liberar a memória do modelo (automático após inatividade ou por botão), escopo e controle da indexação, estado do índice e erros.
+- Ferramentas de medição: `tests/carga/medir_escala.py` (5 mil a 25 mil páginas, com indexação semântica, interrupção e retomada), `tests/qualidade/` (corpus PT/EN sintético com gabarito, comparação P@k/R@k/MRR, velocidade e memória dos modelos).
+
+### Corrigido
+- **Limite de 2.000 páginas por execução** (E63, E64): todas as páginas encontradas ficam acessíveis, com paginação; as que estão além do instantâneo detalhado são montadas ao abrir e marcadas, com aviso se o documento mudou. Classificar e vincular funcionam também para elas. A comparação entre execuções usa os conjuntos completos.
+- Busca simples com documentos selecionados: só os 200 primeiros eram considerados internamente (corte silencioso); agora todos (E75).
+- Encontrado durante a medição: consulta ao estado da busca semântica enquanto a thread de indexação gravava podia falhar (conexão SQLite compartilhada sem trava); corrigido e coberto por teste.
+
+### Alterado
+- `scripts/instalar.ps1`, `atualizar.ps1` e `testar.ps1` mantêm as dependências opcionais quando já há modelo instalado (sem modelo, nada muda).
+- Leitura de resultados da investigação: até 2.000 por pedido (antes também), padrão 100; agrupado pagina por documento com até 50 páginas por documento e indicação das omitidas.
+
+### Testes alterados (mudança de requisito, não para "passar")
+- Revisão de esquema esperada `0006` → `0007` em `test_atualizacao`, `test_sistema`, `test_migracao`, `test_migracao_0003`, `test_006a` e `test_006b`.
+- `test_006b::test_modelos_de_revisao_sao_estruturas_editaveis_sem_julgamentos_automaticos`: a lista de mecanismos agora inclui `semantico` e `hibrido` marcados como indisponíveis; o teste confere que só o lexical está disponível sem modelo.
+
 ## [0.4.0 — em desenvolvimento] — etapa 006-B — 19/12/2026 — Módulo de Investigação
 
 Etapa sem pacote de distribuição, sem instalador, sem IA e sem busca semântica. Revisão de esquema `0006` (migração testada ida e volta a partir de bancos 0005 da etapa 006-A). Testado só no Linux.
