@@ -16,20 +16,20 @@ import hashlib
 import json
 import re
 import time
-from dataclasses import dataclass, field
-from typing import Protocol
+from dataclasses import dataclass
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from episteme import __version__
 from episteme.modelos import ExecucaoBusca, ResultadoExecucao
-from episteme.servicos import busca
-from episteme.servicos.busca import FIM, INICIO, ConsultaFts
+from episteme.servicos import busca, recuperacao
+from episteme.servicos.busca import FIM, INICIO
 from episteme.servicos.consulta_booleana import analisar
 from episteme.servicos.erros import ErroEpisteme
 
-LIMITE_GUARDADOS = 2000  # páginas guardadas por execução (as mais relevantes); o total é sempre registrado
+LIMITE_INSTANTANEO = 2000  # páginas com trecho/contexto gravados na execução; TODAS ficam acessíveis (006-C)
+LIMITE_GUARDADOS = LIMITE_INSTANTANEO  # nome usado na 006-B
 LIMITE_DOCUMENTOS_REGISTRADOS = 20000
 
 # ----------------------------------------------------------------------------- modelos de protocolo
@@ -220,67 +220,16 @@ def assinatura_corpus(s: Session, ids: list[str]) -> dict:
 
 
 # ----------------------------------------------------------------------------- mecanismos de busca
-@dataclass
-class PaginaEncontrada:
-    """Estrutura comum de resultado para qualquer mecanismo (lexical hoje; semântico/híbrido no futuro).
-    ``pontuacao`` só é comparável dentro do mesmo mecanismo."""
-
-    documento_id: str
-    pagina: int
-    pontuacao: float | None
-    rotulo: str | None = None
-    origem_texto: str | None = None
-    estado_pagina: str | None = None
-    pagina_id: int | None = None
+# A interface e os mecanismos ficam na camada de recuperação (servicos/recuperacao.py, 006-C).
+PaginaEncontrada = recuperacao.PaginaEncontrada
+RespostaMecanismo = recuperacao.RespostaMecanismo
+MecanismoBusca = recuperacao.MecanismoBusca
+MecanismoLexical = recuperacao.MecanismoLexical
+MECANISMOS = recuperacao.MECANISMOS
 
 
-@dataclass
-class RespostaMecanismo:
-    expressao_executada: str
-    termos: list[dict]
-    paginas: list[PaginaEncontrada] = field(default_factory=list)
-
-
-class MecanismoBusca(Protocol):
-    nome: str
-    rotulo: str
-
-    def preparar(self, expressao: str) -> ConsultaFts: ...
-
-    def executar(self, s: Session, consulta: ConsultaFts, escopo_ids: list[str]) -> RespostaMecanismo: ...
-
-
-class MecanismoLexical:
-    """Busca lexical sobre o índice FTS5 existente (sem duplicar texto)."""
-
-    nome = "lexical"
-    rotulo = "Lexical (índice de texto completo FTS5, expressão booleana)"
-
-    def preparar(self, expressao: str) -> ConsultaFts:
-        return analisar(expressao)
-
-    def executar(self, s: Session, consulta: ConsultaFts, escopo_ids: list[str]) -> RespostaMecanismo:
-        if not escopo_ids:
-            return RespostaMecanismo(consulta.expressao, consulta.itens, [])
-        try:
-            linhas = s.execute(text(
-                "SELECT p.id, p.documento_id, p.numero, p.rotulo, p.origem, p.estado, bm25(pagina_fts) AS r "
-                "FROM pagina_fts JOIN pagina p ON p.id = pagina_fts.rowid WHERE pagina_fts MATCH :q "
-                "AND p.documento_id IN (SELECT value FROM json_each(:esc)) ORDER BY r, p.documento_id, p.numero"),
-                {"q": consulta.expressao, "esc": json.dumps(escopo_ids)}).all()
-        except Exception as exc:
-            raise ErroEpisteme("O índice não aceitou a expressão. Revise aspas, parênteses e operadores.") from exc
-        return RespostaMecanismo(consulta.expressao, consulta.itens, [
-            PaginaEncontrada(ln.documento_id, ln.numero, ln.r, ln.rotulo, ln.origem, ln.estado, ln.id) for ln in linhas])
-
-
-# Só o mecanismo lexical está registrado. Um mecanismo semântico ou híbrido futuro implementa a mesma
-# interface e passa a constar aqui, com o nome gravado em cada execução.
-MECANISMOS: dict[str, MecanismoBusca] = {"lexical": MecanismoLexical()}
-
-
-def mecanismos_disponiveis() -> list[dict]:
-    return [{"nome": m.nome, "rotulo": m.rotulo} for m in MECANISMOS.values()]
+def mecanismos_disponiveis(ctx=None) -> list[dict]:
+    return recuperacao.mecanismos_disponiveis(ctx)
 
 
 # ----------------------------------------------------------------------------- execução
@@ -314,65 +263,191 @@ def revisao_esquema(s: Session) -> str | None:
         return None
 
 
-def executar(s: Session, investigacao_id: str, projeto_id: str, estrategia, mecanismo: str = "lexical") -> ExecucaoBusca:
-    """Executa a estratégia e grava o registro imutável + instantâneo das páginas encontradas."""
-    if mecanismo not in MECANISMOS:
-        raise ErroEpisteme(f"Mecanismo de busca indisponível: {mecanismo}.")
-    m = MECANISMOS[mecanismo]
-    inicio = time.monotonic()
-    consulta = m.preparar(estrategia.expressao)
-    esc = resolver_escopo(s, projeto_id, estrategia.escopo or {})
-    cob = busca.cobertura(s, escopo_ids=esc.ids)
-    corpus = assinatura_corpus(s, esc.ids)
-    resp = m.executar(s, consulta, esc.ids)
-    guardar = resp.paginas[:LIMITE_GUARDADOS]
+def impressoes_documentos(s: Session, ids: list[str]) -> dict[str, str]:
+    """Identificação de cada documento no momento (arquivo, indexação, número de páginas, regras de
+    normalização e páginas de OCR). Se for igual depois, o texto das páginas é o mesmo."""
+    out: dict[str, str] = {}
+    for i in range(0, len(ids), 900):
+        for ln in s.execute(text(
+            "SELECT d.id, COALESCE(d.arquivo_sha256, ''), COALESCE(i.estado, 'sem_registro'), COALESCE(i.paginas_processadas, 0), "
+            " (SELECT COUNT(*) FROM pagina p WHERE p.documento_id = d.id), "
+            " (SELECT COALESCE(MAX(p.normalizacao), '') FROM pagina p WHERE p.documento_id = d.id), "
+            " (SELECT COUNT(*) FROM pagina p WHERE p.documento_id = d.id AND p.origem = 'ocr') "
+            "FROM documento d LEFT JOIN indexacao i ON i.documento_id = d.id WHERE d.id IN (SELECT value FROM json_each(:ids))"),
+                {"ids": json.dumps(ids[i:i + 900])}).all():
+            out[ln[0]] = hashlib.sha256("|".join(str(x) for x in ln[1:]).encode()).hexdigest()[:16]
+    return out
 
-    # textos só das páginas guardadas, em lotes (nunca o corpus inteiro em memória)
+
+def _segs_segmento(texto: str, seg: dict | None, janela: int = 250) -> list[dict]:
+    """Contexto ao redor de um segmento recuperado, com o próprio segmento marcado."""
+    if not seg or seg.get("inicio") is None:
+        return []
+    a, b = int(seg["inicio"]), int(seg.get("fim") or seg["inicio"])
+    x, y = max(0, a - janela), min(len(texto), b + janela)
+    out = []
+    if x > 0:
+        out.append({"texto": "…", "realce": False})
+    if a > x:
+        out.append({"texto": texto[x:a], "realce": False})
+    out.append({"texto": texto[a:b], "realce": True})
+    if y > b:
+        out.append({"texto": texto[b:y], "realce": False})
+    if y < len(texto):
+        out.append({"texto": "…", "realce": False})
+    return out
+
+
+def detalhar_paginas(s: Session, consulta_fts: str | None, itens: list[dict], paginas: list[PaginaEncontrada]) -> list[dict]:
+    """Trecho, contexto, trecho sugerido, páginas editoriais e título das páginas indicadas, lidos
+    em lotes só dessas páginas (nunca o corpus inteiro em memória)."""
     textos: dict[int, tuple[str, str | None]] = {}
-    ids_pg = [p.pagina_id for p in guardar if p.pagina_id is not None]
+    ids_pg = [p.pagina_id for p in paginas if p.pagina_id is not None]
     for i in range(0, len(ids_pg), 400):
         for pid, t, tx in s.execute(text("SELECT id, texto, texto_extraido FROM pagina WHERE id IN (SELECT value FROM json_each(:i))"),
                                     {"i": json.dumps(ids_pg[i:i + 400])}).all():
             textos[pid] = (t or "", tx)
     trechos: dict[int, str] = {}
-    for i in range(0, len(ids_pg), 400):
-        for rid, tr in s.execute(text(
-            f"SELECT rowid, snippet(pagina_fts, 0, '{INICIO}', '{FIM}', '…', 24) FROM pagina_fts "
-            "WHERE pagina_fts MATCH :q AND rowid IN (SELECT value FROM json_each(:i))"),
-            {"q": consulta.expressao, "i": json.dumps(ids_pg[i:i + 400])}).all():
-            trechos[rid] = tr or ""
-    docs = sorted({p.documento_id for p in guardar})
+    sem_trecho = [p.pagina_id for p in paginas if p.trecho is None and p.pagina_id is not None]
+    if consulta_fts and sem_trecho:
+        for i in range(0, len(sem_trecho), 400):
+            for rid, tr in s.execute(text(
+                f"SELECT rowid, snippet(pagina_fts, 0, '{INICIO}', '{FIM}', '…', 24) FROM pagina_fts "
+                "WHERE pagina_fts MATCH :q AND rowid IN (SELECT value FROM json_each(:i))"),
+                {"q": consulta_fts, "i": json.dumps(sem_trecho[i:i + 400])}).all():
+                trechos[rid] = tr or ""
+    docs = sorted({p.documento_id for p in paginas})
     titulos = busca._titulos(s, docs)
-    editoriais = busca._editoriais(s, [(p.documento_id, p.pagina) for p in guardar])
+    editoriais = busca._editoriais(s, [(p.documento_id, p.pagina) for p in paginas])
     shas = dict(s.execute(text("SELECT id, arquivo_sha256 FROM documento WHERE id IN (SELECT value FROM json_each(:d))"),
                           {"d": json.dumps(docs)}).all()) if docs else {}
+    out = []
+    for p in paginas:
+        t, tx = textos.get(p.pagina_id, ("", None))
+        if p.trecho is not None:
+            trecho = [{"texto": p.trecho, "realce": False}]
+            ctx = _segs_segmento(t, p.segmento)
+            sugerido = p.trecho
+            oc = None
+        else:
+            trecho = busca._segmentos(trechos.get(p.pagina_id, ""))
+            c = busca.contexto(t, itens, janela=250) if t and itens else []
+            ctx = c[0] if c else []
+            sugerido = trecho_sugerido(tx, t, itens) if itens else None
+            oc = busca.contar_ocorrencias(t, itens)["total"] if t and itens else None
+        out.append({
+            "documento_id": p.documento_id, "arquivo_sha256": shas.get(p.documento_id), "titulo": titulos.get(p.documento_id),
+            "pagina": p.pagina, "pagina_editorial": editoriais.get((p.documento_id, p.pagina)) or busca._editorial_rotulo(p.rotulo),
+            "origem_texto": p.origem_texto, "estado_pagina": p.estado_pagina, "pontuacao": p.pontuacao, "ocorrencias": oc,
+            "trecho": trecho, "contexto": ctx, "trecho_sugerido": sugerido,
+        })
+    return out
+
+
+def executar(s: Session, investigacao_id: str, projeto_id: str, estrategia, mecanismo: str | None = None, ctx=None) -> ExecucaoBusca:
+    """Executa a estratégia e grava o registro imutável: TODAS as páginas encontradas (compactas) e o
+    instantâneo detalhado das ``LIMITE_INSTANTANEO`` mais bem posicionadas."""
+    nome = mecanismo or getattr(estrategia, "mecanismo", None) or "lexical"
+    m = recuperacao.obter(nome)
+    ok, motivo = m.disponibilidade(ctx)
+    if not ok:
+        raise ErroEpisteme(f"{m.rotulo}: indisponível ({motivo}). A busca lexical continua disponível.")
+    inicio = time.monotonic()
+    consulta = m.preparar(estrategia.expressao, ctx, dict(getattr(estrategia, "parametros", None) or {}))
+    esc = resolver_escopo(s, projeto_id, estrategia.escopo or {})
+    cob = busca.cobertura(s, escopo_ids=esc.ids)
+    corpus = assinatura_corpus(s, esc.ids)
+    resp = m.executar(s, consulta, esc.ids, ctx)
+    guardar = resp.paginas[:LIMITE_INSTANTANEO]
+    detalhes = detalhar_paginas(s, consulta.fts, consulta.itens, guardar)
+    blob, docs_resultado = recuperacao.compactar(resp.paginas)
 
     desc = dict(esc.descricao)
     desc["documentos_resolvidos"] = esc.ids[:LIMITE_DOCUMENTOS_REGISTRADOS]
+    parametros = dict(consulta.parametros or {})
+    if resp.limite_operacional:
+        parametros["limite_operacional"] = resp.limite_operacional
     ex = ExecucaoBusca(
         investigacao_id=investigacao_id, estrategia_id=estrategia.id, estrategia_nome=estrategia.nome,
         estrategia_versao=estrategia.versao, expressao=estrategia.expressao, expressao_fts=consulta.expressao,
         mecanismo=m.nome, escopo=desc, projeto_id=projeto_id, total_paginas=len(resp.paginas),
         total_documentos=len({p.documento_id for p in resp.paginas}), resultados_guardados=len(guardar),
-        truncada=len(resp.paginas) > len(guardar), cobertura=cob, corpus=corpus, versao_episteme=__version__,
-        revisao_esquema=revisao_esquema(s),
+        truncada=False,  # 006-C: todas as páginas ficam acessíveis (paginas_compactadas)
+        cobertura=cob, corpus=corpus, versao_episteme=__version__, revisao_esquema=revisao_esquema(s),
+        paginas_compactadas=blob, documentos_resultado=docs_resultado,
+        impressoes=impressoes_documentos(s, docs_resultado), parametros=parametros,
     )
     s.add(ex)
     s.flush()
-    for ordem, p in enumerate(guardar):
-        t, tx = textos.get(p.pagina_id, ("", None))
-        ctx = busca.contexto(t, consulta.itens, janela=250) if t else []
-        oc = busca.contar_ocorrencias(t, consulta.itens)["total"] if t else None
+    for ordem, (p, d) in enumerate(zip(guardar, detalhes, strict=True)):
         s.add(ResultadoExecucao(
-            execucao_id=ex.id, ordem=ordem, documento_id=p.documento_id, arquivo_sha256=shas.get(p.documento_id),
-            titulo=titulos.get(p.documento_id), pagina=p.pagina,
-            pagina_editorial=editoriais.get((p.documento_id, p.pagina)) or busca._editorial_rotulo(p.rotulo),
-            origem_texto=p.origem_texto, estado_pagina=p.estado_pagina, pontuacao=p.pontuacao, ocorrencias=oc,
-            trecho=busca._segmentos(trechos.get(p.pagina_id, "")), contexto=ctx[0] if ctx else [],
-            trecho_sugerido=trecho_sugerido(tx, t, consulta.itens),
+            execucao_id=ex.id, ordem=ordem, documento_id=d["documento_id"], arquivo_sha256=d["arquivo_sha256"], titulo=d["titulo"],
+            pagina=d["pagina"], pagina_editorial=d["pagina_editorial"], origem_texto=d["origem_texto"], estado_pagina=d["estado_pagina"],
+            pontuacao=d["pontuacao"], ocorrencias=d["ocorrencias"], trecho=d["trecho"], contexto=d["contexto"],
+            trecho_sugerido=d["trecho_sugerido"],
+            recuperacao={"origens": p.origens, "segmento": p.segmento} if (p.segmento or p.origens != ["lexical"]) else None,
         ))
     ex.duracao_ms = int((time.monotonic() - inicio) * 1000)
     return ex
+
+
+# parâmetros de estratégia aceitos (o resto é descartado) e os que uma reexecução reaproveita
+PARAMETROS_ESTRATEGIA = {"consulta_semantica": 2000, "k": None}
+PARAMETROS_REEXECUCAO = {"consulta_semantica", "k"}
+
+
+def limpar_parametros(p: dict | None) -> dict:
+    out: dict = {}
+    for k, v in (p or {}).items():
+        if k == "consulta_semantica" and isinstance(v, str) and v.strip():
+            out[k] = v.strip()[:2000]
+        elif k == "k" and isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 2000:
+            out[k] = v
+    return out
+
+
+def entradas(s: Session, x: ExecucaoBusca) -> list[tuple[str, int, float | None]]:
+    """Todas as páginas da execução, na ordem original. Execuções da 006-B (sem a lista compacta)
+    só têm as páginas do instantâneo; ``x.truncada`` indica isso."""
+    if x.paginas_compactadas is not None:
+        return recuperacao.descompactar(x.paginas_compactadas, x.documentos_resultado or [])
+    return [(d, p, sc) for d, p, sc in s.execute(text(
+        "SELECT documento_id, pagina, pontuacao FROM resultado_execucao WHERE execucao_id = :x ORDER BY ordem"), {"x": x.id}).all()]
+
+
+def montar_fora_do_instantaneo(s: Session, x: ExecucaoBusca, chaves: list[tuple[str, int, float | None]]) -> list[dict]:
+    """Detalhes de páginas da execução que ficaram fora do instantâneo, montados AGORA a partir do
+    texto atual, com a indicação de se o documento ainda é o mesmo da execução."""
+    if not chaves:
+        return []
+    linhas = {}
+    for i in range(0, len(chaves), 400):
+        lote = chaves[i:i + 400]
+        for ln in s.execute(text(
+            "SELECT p.id, p.documento_id, p.numero, p.rotulo, p.origem, p.estado FROM pagina p "
+            "JOIN json_each(:k) j ON p.documento_id = json_extract(j.value, '$[0]') AND p.numero = json_extract(j.value, '$[1]')"),
+                {"k": json.dumps([[d, pg] for d, pg, _ in lote])}).all():
+            linhas[(ln.documento_id, ln.numero)] = ln
+    itens = []
+    fts = None
+    if x.mecanismo in ("lexical", "hibrido"):
+        try:
+            c = analisar(x.expressao)
+            itens, fts = c.itens, c.expressao
+        except ErroEpisteme:
+            pass
+    paginas = []
+    for d, pg, sc in chaves:
+        ln = linhas.get((d, pg))
+        paginas.append(PaginaEncontrada(d, pg, sc, ln.rotulo if ln else None, ln.origem if ln else None,
+                                        ln.estado if ln else "removida", ln.id if ln else None))
+    det = detalhar_paginas(s, fts, itens, paginas)
+    atuais = impressoes_documentos(s, sorted({d for d, _, _ in chaves}))
+    for item in det:
+        antes = (x.impressoes or {}).get(item["documento_id"])
+        item["instantaneo"] = False
+        item["texto_igual_ao_da_execucao"] = (antes == atuais.get(item["documento_id"])) if antes else None
+    return det
 
 
 def aviso_cobertura(cob: dict) -> str | None:

@@ -9,7 +9,7 @@ $inicio = Get-Date
 Push-Location $Backend
 try {
     Escrever-Titulo 'Dependências de teste'
-    uv sync --frozen
+    uv sync --frozen @(Extras-Semantica)
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao instalar dependências de teste.' }
 
     $so = Get-CimInstance Win32_OperatingSystem

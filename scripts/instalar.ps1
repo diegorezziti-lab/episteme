@@ -14,7 +14,7 @@ Write-Host ("uv: " + (uv --version))
 Escrever-Titulo 'Python e bibliotecas (versões fixadas em backend\uv.lock)'
 Push-Location $Backend
 try {
-    uv sync --frozen --no-dev
+    uv sync --frozen --no-dev @(Extras-Semantica)
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao instalar as dependências Python (uv sync).' }
 } finally { Pop-Location }
 

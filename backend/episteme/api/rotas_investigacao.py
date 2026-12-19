@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Callable
 from datetime import datetime
+from types import SimpleNamespace
 
 from fastapi import Depends, FastAPI, Query, Response
 from pydantic import BaseModel, Field
@@ -72,6 +73,7 @@ ROTULOS_NOTA = {
     "contradicao": "Contradição", "lacuna": "Lacuna", "interpretacao_alternativa": "Interpretação alternativa",
 }
 SELECIONADAS = ("relevante", "aprofundar", "contextual")
+LIMITE_LISTA_COMPARACAO = 500
 AVISO_CONTAGENS = ("Contagens de páginas, documentos ou classificações são informativas: não indicam relevância, "
                    "robustez nem qualidade das evidências.")
 MODELOS_VINCULO = {
@@ -113,12 +115,17 @@ class InvestigacaoAtualizacao(BaseModel):
     motivo: str | None = Field(default=None, max_length=200)
 
 
+_PAD_MECANISMO = "^(lexical|semantico|hibrido)$"
+
+
 class EstrategiaEntrada(BaseModel):
     nome: str = Field(min_length=1, max_length=200)
     expressao: str = Field(default="", max_length=2000)
     termos: dict = Field(default_factory=dict)
     escopo: dict = Field(default_factory=dict)
     notas: str | None = Field(default=None, max_length=20000)
+    mecanismo: str = Field(default="lexical", pattern=_PAD_MECANISMO)
+    parametros: dict | None = None
 
 
 class EstrategiaAtualizacao(BaseModel):
@@ -127,6 +134,8 @@ class EstrategiaAtualizacao(BaseModel):
     termos: dict | None = None
     escopo: dict | None = None
     notas: str | None = Field(default=None, max_length=20000)
+    mecanismo: str | None = Field(default=None, pattern=_PAD_MECANISMO)
+    parametros: dict | None = None
     motivo: str | None = Field(default=None, max_length=200)
 
 
@@ -141,12 +150,17 @@ class ClassificacaoEntrada(BaseModel):
     justificativa: str | None = Field(default=None, max_length=10000)
     nota: str | None = Field(default=None, max_length=10000)
     resultado_id: str | None = None
+    execucao_id: str | None = None  # 006-C: página fora do instantâneo detalhado
 
 
 class VinculoEntrada(BaseModel):
     tipo: str = Field(pattern="^(" + "|".join(TIPOS_VINCULO) + ")$")
     registro_id: str = Field(min_length=1, max_length=36)
     resultado_id: str | None = None
+    # 006-C: página fora do instantâneo detalhado (sem resultado_id): execução + documento + página
+    execucao_id: str | None = None
+    documento_id: str | None = None
+    pagina: int | None = Field(default=None, ge=1)
     nota: str | None = Field(default=None, max_length=5000)
 
 
@@ -197,17 +211,23 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
     def _inv(s: Session, iid: str) -> Investigacao:
         return _obter(s, Investigacao, iid, "Investigação")
 
+    def _ctx():
+        """Contexto da camada de recuperação semântica (None quando o recurso opcional não existe)."""
+        return getattr(app.state, "semantica", None)
+
     def _versao(s: Session, entidade: str, oid: str, versao: int, dados: dict, motivo: str | None) -> None:
         s.add(RegistroVersao(entidade=entidade, entidade_id=oid, versao=versao, dados=_j(dados), motivo=motivo))
 
     # ------------------------------------------------------------------ saídas
     def _estrategia_saida(e: EstrategiaBusca, ultima: ExecucaoBusca | None = None) -> dict:
-        v = validar(e.expressao) if e.expressao.strip() else {"valida": False, "erro": "Expressão ainda não escrita.", "posicao": None}
+        v = (validar(e.expressao) if (e.mecanismo or "lexical") != "semantico"
+             else {"valida": True, "erro": None, "posicao": None, "termos": []}) if e.expressao.strip() else {"valida": False, "erro": "Expressão ainda não escrita.", "posicao": None}
         esc = inv.limpar_escopo(e.escopo)
         return {
             "id": e.id, "investigacao_id": e.investigacao_id, "nome": e.nome, "expressao": e.expressao,
             "termos": inv.limpar_termos(e.termos or {}), "escopo": esc, "escopo_texto": inv.descrever_escopo(esc),
-            "notas": e.notas, "versao": e.versao, "validacao": v, "criado_em": e.criado_em, "atualizado_em": e.atualizado_em,
+            "notas": e.notas, "versao": e.versao, "validacao": v,
+            "mecanismo": e.mecanismo or "lexical", "parametros": e.parametros or {}, "criado_em": e.criado_em, "atualizado_em": e.atualizado_em,
             "ultima_execucao": _execucao_resumo(ultima) if ultima else None,
         }
 
@@ -219,6 +239,9 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             "mecanismo": x.mecanismo, "escopo_texto": esc.get("texto"), "escopo": {k: v for k, v in esc.items() if k != "documentos_resolvidos"},
             "documentos_no_escopo": esc.get("documentos_no_escopo"), "total_paginas": x.total_paginas,
             "total_documentos": x.total_documentos, "resultados_guardados": x.resultados_guardados, "truncada": x.truncada,
+            "paginas_acessiveis": x.total_paginas if x.paginas_compactadas is not None else x.resultados_guardados,
+            "instantaneo_parcial": x.paginas_compactadas is not None and x.total_paginas > x.resultados_guardados,
+            "parametros": x.parametros or {},
             "cobertura": x.cobertura, "aviso_cobertura": inv.aviso_cobertura(x.cobertura or {}), "corpus": x.corpus,
             "versao_episteme": x.versao_episteme, "revisao_esquema": x.revisao_esquema, "duracao_ms": x.duracao_ms,
             "criado_em": x.criado_em, "reexecucao_de": esc.get("reexecucao_de"),
@@ -263,11 +286,11 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
     # ------------------------------------------------------------------ catálogo e validação
     @app.get("/api/investigacoes/modelos")
     def modelos_investigacao():
-        return {
+        return {  # "mecanismos": disponibilidade real de cada mecanismo agora (006-C)
             "modelos": [{"id": k, "nome": v["nome"], "campos": v["campos"]} for k, v in inv.MODELOS.items()],
             "campos_protocolo": inv.CAMPOS_PROTOCOLO, "listas_termos": inv.LISTAS_TERMOS, "aviso_modelo": inv.AVISO_MODELO,
             "estados": ROTULOS_ESTADO, "classes": ROTULOS_CLASSE, "tipos_nota": ROTULOS_NOTA,
-            "mecanismos": inv.mecanismos_disponiveis(), "aviso_contagens": AVISO_CONTAGENS,
+            "mecanismos": inv.mecanismos_disponiveis(_ctx()), "aviso_contagens": AVISO_CONTAGENS,
         }
 
     @app.post("/api/investigacoes/validar-expressao")
@@ -375,7 +398,8 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
         i = _inv(s, iid)
         ordem = (s.scalar(select(func.max(EstrategiaBusca.ordem)).where(EstrategiaBusca.investigacao_id == iid)) or 0) + 1
         e = EstrategiaBusca(investigacao_id=i.id, nome=dados.nome.strip(), expressao=dados.expressao.strip(),
-                            termos=inv.limpar_termos(dados.termos), escopo=inv.limpar_escopo(dados.escopo), notas=dados.notas, ordem=ordem)
+                            termos=inv.limpar_termos(dados.termos), escopo=inv.limpar_escopo(dados.escopo), notas=dados.notas, ordem=ordem,
+                            mecanismo=dados.mecanismo, parametros=inv.limpar_parametros(dados.parametros))
         s.add(e)
         s.commit()
         return _estrategia_saida(e)
@@ -387,7 +411,8 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
         if not campos:
             return _estrategia_saida(e)
         _versao(s, "estrategia", e.id, e.versao, {"nome": e.nome, "expressao": e.expressao, "termos": e.termos,
-                                                   "escopo": e.escopo, "notas": e.notas}, dados.motivo or "estratégia editada")
+                                                   "escopo": e.escopo, "notas": e.notas, "mecanismo": e.mecanismo,
+                                                   "parametros": e.parametros}, dados.motivo or "estratégia editada")
         e.versao += 1
         if dados.nome is not None:
             e.nome = dados.nome.strip()
@@ -399,6 +424,10 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             e.escopo = inv.limpar_escopo(dados.escopo)
         if "notas" in campos:
             e.notas = dados.notas
+        if dados.mecanismo is not None:
+            e.mecanismo = dados.mecanismo
+        if "parametros" in campos:
+            e.parametros = inv.limpar_parametros(dados.parametros)
         s.commit()
         return _estrategia_saida(e, _ultimas(s, e.investigacao_id).get(e.id))
 
@@ -434,7 +463,7 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
         i = _inv(s, e.investigacao_id)
         if not e.expressao.strip():
             raise ErroEpisteme("Escreva a expressão de busca antes de executar.")
-        x = inv.executar(s, i.id, i.projeto_id, e)
+        x = inv.executar(s, i.id, i.projeto_id, e, ctx=_ctx())
         auditoria.registrar(s, "estrategia_executada", "execucao_busca", x.id, f"{x.total_paginas} página(s)")
         s.commit()
         return _execucao_resumo(x)
@@ -464,14 +493,11 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
         x = _obter(s, ExecucaoBusca, xid, "Execução")
         i = _inv(s, x.investigacao_id)
 
-        class _Estr:  # estratégia como estava naquela execução
-            id = x.estrategia_id
-            nome = x.estrategia_nome
-            versao = x.estrategia_versao
-            expressao = x.expressao
-            escopo = (x.escopo or {}).get("definicao") or {}
-
-        n = inv.executar(s, i.id, i.projeto_id, _Estr)
+        estr = SimpleNamespace(  # estratégia como estava naquela execução
+            id=x.estrategia_id, nome=x.estrategia_nome, versao=x.estrategia_versao, expressao=x.expressao,
+            escopo=(x.escopo or {}).get("definicao") or {}, mecanismo=x.mecanismo or "lexical",
+            parametros={k: v for k, v in (x.parametros or {}).items() if k in inv.PARAMETROS_REEXECUCAO})
+        n = inv.executar(s, i.id, i.projeto_id, estr, ctx=_ctx())
         n.escopo = {**(n.escopo or {}), "reexecucao_de": x.id}
         auditoria.registrar(s, "estrategia_reexecutada", "execucao_busca", n.id, f"reexecução de {x.id}")
         s.commit()
@@ -493,38 +519,73 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             "arquivo_sha256": r.arquivo_sha256, "pagina": r.pagina, "pagina_editorial": r.pagina_editorial,
             "origem_texto": r.origem_texto, "estado_pagina": r.estado_pagina, "pontuacao": r.pontuacao,
             "ocorrencias": r.ocorrencias, "trecho": r.trecho, "contexto": r.contexto, "trecho_sugerido": r.trecho_sugerido,
-            "classificacao": _classificacao_saida(c),
+            "classificacao": _classificacao_saida(c), "recuperacao": r.recuperacao,
         }
+
+    def _detalhes(s: Session, x: ExecucaoBusca, chaves: list[tuple[str, int, float | None]], cls) -> list[dict]:
+        """Saída das páginas pedidas: do instantâneo gravado quando existe; senão montadas agora do
+        texto atual (marcadas como tal, com a indicação de se o documento continua o mesmo)."""
+        if not chaves:
+            return []
+        alvo = {(d, p) for d, p, _ in chaves}
+        docs = sorted({d for d, _ in alvo})
+        snap = {}
+        for i in range(0, len(docs), 500):
+            for r in s.execute(select(ResultadoExecucao).where(ResultadoExecucao.execucao_id == x.id,
+                                                               ResultadoExecucao.documento_id.in_(docs[i:i + 500]))).scalars():
+                if (r.documento_id, r.pagina) in alvo:
+                    snap[(r.documento_id, r.pagina)] = r
+        faltam = [(d, p, sc) for d, p, sc in chaves if (d, p) not in snap]
+        vivos = {(o["documento_id"], o["pagina"]): o for o in inv.montar_fora_do_instantaneo(s, x, faltam)}
+        out = []
+        for d, p, _ in chaves:
+            c = cls.get((d, p))
+            if (d, p) in snap:
+                o = _resultado_saida(snap[(d, p)], c)
+                o["instantaneo"] = True
+            else:
+                o = {**vivos[(d, p)], "id": None, "execucao_id": x.id, "classificacao": _classificacao_saida(c)}
+            out.append(o)
+        return out
 
     @app.get("/api/execucoes/{xid}/resultados")
     def resultados_execucao(xid: str, agrupar: bool = False, classe: str | None = None, documento_id: str | None = None,
                             limite: int = Query(default=100, ge=1, le=2000), deslocamento: int = Query(default=0, ge=0),
-                            s: Session = Depends(sessao)):
+                            paginas_por_documento: int = Query(default=50, ge=1, le=500), s: Session = Depends(sessao)):
+        """Paginação sobre TODAS as páginas encontradas (006-C). Agrupado, a paginação conta documentos
+        e cada grupo traz até ``paginas_por_documento`` páginas, com o total do documento."""
         x = _obter(s, ExecucaoBusca, xid, "Execução")
         cls = _classes(s, x.investigacao_id)
-        q = select(ResultadoExecucao).where(ResultadoExecucao.execucao_id == xid)
-        if documento_id:
-            q = q.where(ResultadoExecucao.documento_id == documento_id)
-        linhas = s.execute(q.order_by(ResultadoExecucao.ordem)).scalars().all()
-        if classe:
-            linhas = [r for r in linhas if (cls.get((r.documento_id, r.pagina)).classe if cls.get((r.documento_id, r.pagina)) else "pendente") == classe]
+        todas = inv.entradas(s, x)
         contagem = defaultdict(int)
-        for r in s.execute(select(ResultadoExecucao).where(ResultadoExecucao.execucao_id == xid)).scalars():
-            c = cls.get((r.documento_id, r.pagina))
+        for d, p, _ in todas:
+            c = cls.get((d, p))
             contagem[c.classe if c else "pendente"] += 1
-        base = {"execucao": _execucao_resumo(x), "total": len(linhas), "contagem_classes": dict(contagem), "aviso_contagens": AVISO_CONTAGENS}
+        linhas = todas
+        if documento_id:
+            linhas = [e for e in linhas if e[0] == documento_id]
+        if classe:
+            linhas = [e for e in linhas if ((cls[(e[0], e[1])].classe if (e[0], e[1]) in cls else "pendente") == classe)]
+        base = {"execucao": _execucao_resumo(x), "total": len(linhas), "contagem_classes": dict(contagem), "aviso_contagens": AVISO_CONTAGENS,
+                "deslocamento": deslocamento, "limite": limite}
         if agrupar:
-            grupos: dict[str, dict] = {}
-            for r in linhas:
-                g = grupos.setdefault(r.documento_id, {"documento_id": r.documento_id, "titulo": r.titulo, "paginas": []})
-                g["paginas"].append(r)
-            ordem = list(grupos.values())
+            grupos: dict[str, list] = {}
+            for e in linhas:
+                grupos.setdefault(e[0], []).append(e)
+            ordem = list(grupos.items())
             visiveis = ordem[deslocamento: deslocamento + limite]
-            return {**base, "total_documentos": len(ordem), "grupos": [
-                {"documento_id": g["documento_id"], "titulo": g["titulo"], "paginas_encontradas": len(g["paginas"]),
-                 "paginas": [_resultado_saida(r, cls.get((r.documento_id, r.pagina))) for r in sorted(g["paginas"], key=lambda r: r.pagina)]}
-                for g in visiveis]}
-        return {**base, "resultados": [_resultado_saida(r, cls.get((r.documento_id, r.pagina))) for r in linhas[deslocamento: deslocamento + limite]]}
+            pedir = []
+            for _, es in visiveis:
+                pedir += sorted(es, key=lambda e: e[1])[:paginas_por_documento]
+            det = {(o["documento_id"], o["pagina"]): o for o in _detalhes(s, x, pedir, cls)}
+            saida = []
+            for did, es in visiveis:
+                pags = sorted(es, key=lambda e: e[1])
+                mostradas = [det[(d, p)] for d, p, _ in pags[:paginas_por_documento]]
+                saida.append({"documento_id": did, "titulo": mostradas[0].get("titulo") if mostradas else None,
+                              "paginas_encontradas": len(pags), "paginas_omitidas": max(0, len(pags) - len(mostradas)), "paginas": mostradas})
+            return {**base, "total_documentos": len(ordem), "grupos": saida}
+        return {**base, "resultados": _detalhes(s, x, linhas[deslocamento: deslocamento + limite], cls)}
 
     @app.get("/api/investigacoes/{iid}/comparar")
     def comparar_execucoes(iid: str, a: str, b: str, s: Session = Depends(sessao)):
@@ -535,22 +596,25 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             raise ErroEpisteme("As execuções precisam ser da mesma investigação.")
 
         def _pags(x):
-            return {(r.documento_id, r.pagina): r for r in s.execute(select(ResultadoExecucao).where(ResultadoExecucao.execucao_id == x.id)).scalars()}
+            return {(d, p): sc for d, p, sc in inv.entradas(s, x)}
 
         pa, pb = _pags(xa), _pags(xb)
         cls = _classes(s, iid)
 
-        def _lista(chaves, fonte):
-            return [_resultado_saida(fonte[k], cls.get(k)) for k in sorted(chaves, key=lambda k: (fonte[k].titulo or "", k[1]))][:500]
+        def _lista(chaves, fonte, x):
+            ordem = sorted(chaves, key=lambda k: (k[0], k[1]))[:LIMITE_LISTA_COMPARACAO]
+            return _detalhes(s, x, [(d, p, fonte[(d, p)]) for d, p in ordem], cls)
 
         da, db = {k[0] for k in pa}, {k[0] for k in pb}
         return {
             "a": _execucao_resumo(xa), "b": _execucao_resumo(xb),
             "paginas": {"ambas": len(pa.keys() & pb.keys()), "so_a": len(pa.keys() - pb.keys()), "so_b": len(pb.keys() - pa.keys())},
             "documentos": {"ambas": len(da & db), "so_a": len(da - db), "so_b": len(db - da)},
-            "so_a": _lista(pa.keys() - pb.keys(), pa), "so_b": _lista(pb.keys() - pa.keys(), pb), "ambas": _lista(pa.keys() & pb.keys(), pa),
-            "aviso": "Comparação apenas de conjuntos de páginas guardadas. Encontrar mais páginas não torna uma estratégia melhor."
-                     + (" Ao menos uma execução guardou só parte das páginas (limite de armazenamento)." if xa.truncada or xb.truncada else ""),
+            "so_a": _lista(pa.keys() - pb.keys(), pa, xa), "so_b": _lista(pb.keys() - pa.keys(), pb, xb),
+            "ambas": _lista(pa.keys() & pb.keys(), pa, xa), "limite_lista": LIMITE_LISTA_COMPARACAO,
+            "aviso": "Comparação de conjuntos de páginas. Encontrar mais páginas não torna uma estratégia melhor."
+                     + (f" As listas mostram até {LIMITE_LISTA_COMPARACAO} páginas de cada grupo; as contagens consideram todas." )
+                     + (" Ao menos uma execução é anterior à 006-C e guardou só parte das páginas." if xa.truncada or xb.truncada else ""),
         }
 
     # ------------------------------------------------------------------ classificação
@@ -574,7 +638,14 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
         if "nota" in dados.model_fields_set:
             c.nota = (dados.nota or "").strip() or None
         if dados.resultado_id:
+            r = s.get(ResultadoExecucao, dados.resultado_id)
             c.resultado_id = dados.resultado_id
+            c.execucao_id = r.execucao_id if r else c.execucao_id
+        elif dados.execucao_id:
+            x = _obter(s, ExecucaoBusca, dados.execucao_id, "Execução")
+            if x.investigacao_id != iid:
+                raise ErroEpisteme("A execução não pertence a esta investigação.")
+            c.execucao_id = x.id
         s.commit()
         return {"documento_id": c.documento_id, "pagina": c.pagina, **_classificacao_saida(c)}
 
@@ -633,6 +704,16 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
                 raise ErroEpisteme("O resultado não pertence a esta investigação.")
             v.resultado_id, v.execucao_id, v.estrategia_id = r.id, x.id, x.estrategia_id
             v.documento_id, v.pagina = r.documento_id, r.pagina
+        elif dados.execucao_id:
+            x = _obter(s, ExecucaoBusca, dados.execucao_id, "Execução")
+            if x.investigacao_id != iid:
+                raise ErroEpisteme("A execução não pertence a esta investigação.")
+            if not dados.documento_id or not dados.pagina:
+                raise ErroEpisteme("Informe o documento e a página do resultado.")
+            if (dados.documento_id, dados.pagina) not in {(d, p) for d, p, _ in inv.entradas(s, x)}:
+                raise ErroEpisteme("Essa página não está entre os resultados da execução.")
+            v.execucao_id, v.estrategia_id = x.id, x.estrategia_id
+            v.documento_id, v.pagina = dados.documento_id, dados.pagina
         s.add(v)
         s.commit()
         return _vinculo_saida(s, v)
@@ -687,7 +768,13 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             r = s.execute(select(ResultadoExecucao).join(ExecucaoBusca, ExecucaoBusca.id == ResultadoExecucao.execucao_id)
                           .where(ExecucaoBusca.investigacao_id == iid, ResultadoExecucao.documento_id == c.documento_id,
                                  ResultadoExecucao.pagina == c.pagina).order_by(ExecucaoBusca.criado_em.desc()).limit(1)).scalar_one_or_none()
-            item = _resultado_saida(r, c) if r else {"documento_id": c.documento_id, "pagina": c.pagina, "classificacao": _classificacao_saida(c)}
+            if r:
+                item = _resultado_saida(r, c)
+            else:  # página classificada fora do instantâneo (006-C): montada agora, marcada como tal
+                x = s.get(ExecucaoBusca, c.execucao_id) if c.execucao_id else None
+                viv = inv.montar_fora_do_instantaneo(s, x, [(c.documento_id, c.pagina, None)]) if x else []
+                item = ({**viv[0], "id": None, "classificacao": _classificacao_saida(c)} if viv
+                        else {"documento_id": c.documento_id, "pagina": c.pagina, "classificacao": _classificacao_saida(c)})
             out.append(item)
         out.sort(key=lambda d: ((d.get("titulo") or "").casefold(), d["pagina"]))
         return out
@@ -793,7 +880,10 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             B.append(("subsecao", "Histórico de execuções"))
             linhas = []
             for x in execs:
-                linhas.append([f"{x.criado_em:%d/%m/%Y %H:%M}", x.estrategia_nome, x.expressao, x.mecanismo, (x.escopo or {}).get("texto", ""),
+                pm = x.parametros or {}
+                mec_txt = x.mecanismo + (f" ({pm['modelo']}, revisão {str(pm.get('revisao_modelo') or '')[:12]}, k = {pm.get('k')}"
+                                         + (f", fusão {pm['fusao']['metodo']}" if pm.get("fusao") else "") + ")" if pm.get("modelo") else "")
+                linhas.append([f"{x.criado_em:%d/%m/%Y %H:%M}", x.estrategia_nome, x.expressao, mec_txt, (x.escopo or {}).get("texto", ""),
                                f"{x.total_paginas} pág. / {x.total_documentos} doc." + (" (guardadas só as mais relevantes)" if x.truncada else ""),
                                inv.aviso_cobertura(x.cobertura or {}) or "corpus do escopo pesquisável",
                                (x.corpus or {}).get("assinatura", "")[:12]])
@@ -834,6 +924,9 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             ed_txt = (ed.get("inicio") or "—") + (f"–{ed['fim']}" if ed.get("fim") else "")
             B.append(p_(seg(f"{r['classificacao']['rotulo']} · página física {r['pagina']} · página editorial {ed_txt} "
                             f"({ROTULOS_EDITORIAL.get(ed.get('origem'), ed.get('origem') or '')}) · origem do texto: {r.get('origem_texto') or '—'}", True)))
+            if r.get("instantaneo") is False:
+                limitacoes.append(f"{r.get('titulo') or r['documento_id']}, p. física {r['pagina']}: trecho montado na exportação a partir do texto "
+                                  "atual (fora do instantâneo da execução)" + ("; o documento mudou desde a execução." if r.get("texto_igual_ao_da_execucao") is False else "."))
             if r.get("trecho_sugerido"):
                 B.append(("rotulo", "Trecho localizado pela busca no texto extraído (não é citação conferida)"))
                 B.append(("citacao", r["trecho_sugerido"]))

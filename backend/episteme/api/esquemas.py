@@ -338,7 +338,7 @@ class BuscaEntrada(BaseModel):
     consulta: str = Field(min_length=1, max_length=500)
     escopo: str = "biblioteca"  # biblioteca | projeto | documentos
     projeto_id: str | None = None
-    documentos: list[str] | None = Field(default=None, max_length=200)
+    documentos: list[str] | None = Field(default=None, max_length=10000)  # 006-C: era 200
     deslocamento: int = Field(default=0, ge=0)
     limite: int = Field(default=50, ge=1, le=200)
     agrupar: bool = False  # agrupa por documento (a paginação passa a contar documentos)

@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from episteme import __version__
 from episteme.api import esquemas as E
-from episteme.api import rotas_b, rotas_c, rotas_d, rotas_evidencias, rotas_fichamentos, rotas_investigacao
+from episteme.api import rotas_b, rotas_c, rotas_d, rotas_evidencias, rotas_fichamentos, rotas_investigacao, rotas_semantica
 from episteme.api.listagem import documentos_saida, filtrar_ordenar
 from episteme.banco import criar_engine, fabrica_sessoes, fts5_disponivel, revisao_atual
 from episteme.config import Configuracao, parece_pasta_sincronizada
@@ -64,7 +64,7 @@ class MiddlewarePrioridade:
     """Marca requisições interativas em andamento, para o trabalho em segundo plano ceder a vez
     (SIS-002). A consulta periódica de progresso não conta como interação."""
 
-    IGNORAR = ("/api/indexacao", "/api/tarefas")
+    IGNORAR = ("/api/indexacao", "/api/tarefas", "/api/semantica")
 
     def __init__(self, app, prioridade: Prioridade):
         self.app = app
@@ -95,14 +95,28 @@ def criar_app(
     indexador = Indexador(cfg, engine, ao_concluir=lambda s, did: sugestoes.gerar(s, cfg, did), prioridade=prioridade)
     executor = ExecutorTarefas(cfg, engine, prioridade, caminho_tesseract=lambda: cfg.extras.get("caminho_tesseract"))
 
+    def _ocupado() -> str | None:
+        """Por padrão, a indexação semântica espera o OCR e a indexação de texto (006-C, §12)."""
+        if executor.atual:
+            return "aguardando o OCR terminar"
+        if indexador.atual:
+            return "aguardando a indexação de texto terminar"
+        return None
+
+    from episteme.servicos.semantica import ServicoSemantico  # noqa: PLC0415 - registra os mecanismos opcionais
+
+    semantica = ServicoSemantico(cfg, engine, prioridade, ocupado_externo=_ocupado)
+
     @asynccontextmanager
     async def ciclo(_app: FastAPI):
         if indexacao_automatica:
             indexador.iniciar()
             executor.iniciar()
+            semantica.iniciar()  # só trabalha se o pesquisador ativou e pediu a indexação
         try:
             yield
         finally:
+            semantica.parar()
             executor.parar()
             indexador.parar()
 
@@ -111,6 +125,7 @@ def criar_app(
     )
     app.state.indexador = indexador
     app.state.tarefas = executor
+    app.state.semantica = semantica
     app.state.cfg = cfg
     app.state.engine = engine
     app.state.encerrar = encerrar
@@ -574,6 +589,7 @@ def criar_app(
     rotas_fichamentos.registrar(app, cfg, sessao)
     rotas_evidencias.registrar(app, cfg, sessao)
     rotas_investigacao.registrar(app, cfg, sessao)
+    rotas_semantica.registrar(app, cfg, sessao, semantica)
 
     # ---------- Interface ----------
     if PASTA_INTERFACE.exists():

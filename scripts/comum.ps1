@@ -19,6 +19,19 @@ function Escrever-Titulo([string]$texto) {
     Write-Host "== $texto ==" -ForegroundColor Cyan
 }
 
+# Busca semântica opcional (006-C): se o pesquisador já instalou um modelo local, os scripts
+# mantêm as dependências opcionais ao sincronizar; caso contrário, nada a mais é instalado.
+function Extras-Semantica {
+    $base = if ($env:EPISTEME_HOME) { $env:EPISTEME_HOME } else { Join-Path $env:LOCALAPPDATA 'Episteme' }
+    $modelos = Join-Path $base 'modelos'
+    if (Test-Path $modelos) {
+        $ok = Get-ChildItem -Path $modelos -Directory -ErrorAction SilentlyContinue |
+            Where-Object { Test-Path (Join-Path $_.FullName 'episteme-modelo.json') }
+        if ($ok) { return @('--extra', 'semantica') }
+    }
+    return @()
+}
+
 function Exigir-Uv {
     if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
         Write-Host ''

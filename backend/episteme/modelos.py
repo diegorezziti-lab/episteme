@@ -22,6 +22,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -795,6 +796,9 @@ class EstrategiaBusca(Base):
     versao: Mapped[int] = mapped_column(Integer, default=1)
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+    # 006-C: mecanismo de recuperação ("lexical", "semantico", "hibrido") e seus parâmetros
+    mecanismo: Mapped[str] = mapped_column(String(20), default="lexical", server_default="lexical")
+    parametros: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
 
 class ExecucaoBusca(Base):
@@ -823,6 +827,11 @@ class ExecucaoBusca(Base):
     revisao_esquema: Mapped[str | None] = mapped_column(String(20), nullable=True)
     duracao_ms: Mapped[int] = mapped_column(Integer, default=0)
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    # rev. 0007 (006-C): todas as páginas encontradas, de forma compacta, e parâmetros do mecanismo
+    paginas_compactadas: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    documentos_resultado: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    impressoes: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    parametros: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
 
 class ResultadoExecucao(Base):
@@ -845,6 +854,8 @@ class ResultadoExecucao(Base):
     trecho: Mapped[list] = mapped_column(JSON, default=list)  # segmentos {texto, realce}
     contexto: Mapped[list] = mapped_column(JSON, default=list)
     trecho_sugerido: Mapped[str | None] = mapped_column(Text, nullable=True)  # recorte EXATO do texto extraído
+    # 006-C: como a página foi recuperada (mecanismos que a encontraram; segmento semântico e similaridade)
+    recuperacao: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
 
 class ClassificacaoResultado(Base):
@@ -862,6 +873,7 @@ class ClassificacaoResultado(Base):
     justificativa: Mapped[str | None] = mapped_column(Text, nullable=True)
     nota: Mapped[str | None] = mapped_column(Text, nullable=True)
     resultado_id: Mapped[str | None] = mapped_column(String(36), nullable=True)  # de onde foi classificada
+    execucao_id: Mapped[str | None] = mapped_column(String(36), nullable=True)  # 006-C: execução de origem
     versao: Mapped[int] = mapped_column(Integer, default=1)
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
 

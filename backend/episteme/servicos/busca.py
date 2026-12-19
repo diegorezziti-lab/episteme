@@ -203,11 +203,11 @@ def _filtro_escopo(projeto_id: str | None, documentos: list[str] | None, params:
         sql += " AND p.documento_id IN (SELECT documento_id FROM projeto_documento WHERE projeto_id = :pid)"
         params["pid"] = projeto_id
     if documentos:
-        nomes = []
-        for i, d in enumerate(documentos[:200]):
-            params[f"d{i}"] = d
-            nomes.append(f":d{i}")
-        sql += f" AND p.documento_id IN ({', '.join(nomes)})"
+        # 006-C: antes só os 200 primeiros documentos selecionados eram considerados, sem aviso
+        import json  # noqa: PLC0415
+
+        sql += " AND p.documento_id IN (SELECT value FROM json_each(:docsel))"
+        params["docsel"] = json.dumps(list(documentos))
     return sql
 
 

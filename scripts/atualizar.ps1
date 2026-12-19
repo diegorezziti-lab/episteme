@@ -59,7 +59,7 @@ Get-ChildItem -Path $Nova -Recurse -File -ErrorAction SilentlyContinue | Unblock
 Escrever-Titulo '5. Dependências da versão nova (versões fixadas)'
 Exigir-Uv
 Push-Location (Join-Path $Nova 'backend')
-try { uv sync --frozen --no-dev; $codigo = $LASTEXITCODE } finally { Pop-Location }
+try { uv sync --frozen --no-dev @(Extras-Semantica); $codigo = $LASTEXITCODE } finally { Pop-Location }
 if ($codigo -ne 0) { Falhar "Falha ao instalar as dependências da versão nova. A pasta $Nova pode ser apagada." }
 $ExeNovo = Join-Path $Nova 'backend\.venv\Scripts\episteme.exe'
 
