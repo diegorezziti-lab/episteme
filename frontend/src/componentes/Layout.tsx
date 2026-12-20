@@ -152,7 +152,7 @@ export function Layout({ rota, children, direita, semMargem }: { rota: Rota; chi
         <span title={estado?.pasta_dados}>Dados: {estado?.pasta_dados ?? "—"}</span>
         <span>Último backup: {estado?.ultimo_backup ? formatarData(estado.ultimo_backup.modificado_em) : "nenhum"}</span>
         <StatusIndexacao aoAbrir={() => setFilaAberta(true)} />
-        <span><span className="ponto inativo" aria-hidden />IA local: não incluída nesta versão</span>
+        <span><span className="ponto inativo" aria-hidden />IA generativa: não incluída nesta versão</span>
       </footer>
       {filaAberta && <FilaTrabalho aoFechar={() => setFilaAberta(false)} />}
     </div>

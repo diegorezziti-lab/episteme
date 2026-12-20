@@ -85,7 +85,7 @@ def test_fluxo_completo_incremento_a(tmp_path, capturas):
 
             p.goto(f"{base}/entrar?t={token}")
             expect(p.get_by_role("heading", name="Visão geral")).to_be_visible()
-            expect(p.get_by_text("IA local: não incluída nesta versão")).to_be_visible()
+            expect(p.get_by_text("IA generativa: não incluída nesta versão")).to_be_visible()
             expect(p.get_by_text("Planejado").first).to_be_visible()
             capturas(p, "01-visao-geral-vazia")
 

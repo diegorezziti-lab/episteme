@@ -18,6 +18,7 @@ Fecha a v0.4.0 (etapas 006-A, 006-B, 006-C e 006-D). Revisão de esquema `0008`.
 ### Corrigido
 - A grade da matriz voltava ao início ao navegar: posição de rolagem, célula aberta e modo expandido agora são preservados (E82).
 - Rolagem horizontal em janela estreita (400 px) na barra da tela Busca e nas abas da Investigação.
+- Rodapé dizia "IA local: não incluída nesta versão", ambíguo agora que existe a busca semântica local opcional; passa a dizer "IA generativa: não incluída nesta versão" (teste de navegador ajustado).
 
 ### Alterado
 - Versão 0.4.0 em `pyproject.toml`, `episteme/__init__.py` e `package.json` (fecha a E53).
