@@ -53,7 +53,7 @@ export function App() {
         </Layout>
       );
     case "busca":
-      return <Layout rota={rota}><Busca q={rota.q} escopo={rota.escopo} docs={rota.docs} agrupar={rota.agrupar} ordem={rota.ordem} grupos={rota.grupos} /></Layout>;
+      return <Layout rota={rota}><Busca q={rota.q} escopo={rota.escopo} docs={rota.docs} agrupar={rota.agrupar} ordem={rota.ordem} grupos={rota.grupos} mecanismo={rota.mecanismo} k={rota.k} /></Layout>;
     case "configuracoes":
       return <Layout rota={rota}><Configuracoes /></Layout>;
     case "fichamentos":

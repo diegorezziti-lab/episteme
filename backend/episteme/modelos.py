@@ -547,6 +547,8 @@ class FonteDocumental(Base):
     conferencia_verificacao: Mapped[str | None] = mapped_column(String(30), nullable=True)
     versao: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     origem_fonte_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    # rev. 0008 (006-D, E80): curta/longa decidida pelo pesquisador; NULL = critério automático
+    formato_citacao: Mapped[str | None] = mapped_column(String(10), nullable=True)
 
 
 class ModeloRegistro(Base):

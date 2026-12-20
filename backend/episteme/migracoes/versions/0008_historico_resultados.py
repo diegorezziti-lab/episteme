@@ -8,6 +8,9 @@
   o pesquisador classifica ou vincula uma página que ficou fora do instantâneo das 2.000 primeiras,
   o trecho é preservado nesse momento, marcado como tal (nunca se passa por trecho da execução).
 
+- fonte_documental.formato_citacao: "curta" ou "longa" quando o pesquisador decide o formato da
+  citação direta (NULL = critério automático com faixa limítrofe; ver DECISIONS E80).
+
 O formato da lista compacta de páginas (execucao_busca.paginas_compactadas) ganhou uma versão 2
 (mecanismos, segmento semântico e impressão por página), gravada só nas execuções novas; a versão 1
 continua legível. Nada é apagado.
@@ -29,6 +32,8 @@ depends_on = None
 
 def upgrade() -> None:
     op.add_column("pagina", sa.Column("impressao", sa.String(16), nullable=True))
+    with op.batch_alter_table("fonte_documental") as b:
+        b.add_column(sa.Column("formato_citacao", sa.String(10), nullable=True))
     with op.batch_alter_table("resultado_execucao") as b:
         b.add_column(sa.Column("impressao_pagina", sa.String(16), nullable=True))
         b.add_column(sa.Column("preservado_apos_execucao", sa.Boolean(), nullable=False, server_default=sa.false()))
@@ -51,4 +56,6 @@ def downgrade() -> None:
         b.drop_column("preservado_em")
         b.drop_column("preservado_apos_execucao")
         b.drop_column("impressao_pagina")
+    with op.batch_alter_table("fonte_documental") as b:
+        b.drop_column("formato_citacao")
     op.drop_column("pagina", "impressao")

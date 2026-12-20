@@ -2,11 +2,11 @@
 
 Documento persistente para retomar o trabalho em outra sessão. Atualize ao fim de cada etapa.
 
-- **Estado:** etapas **006-A** (18/12/2026), **006-B** e **006-C** (19/12/2026) **concluídas no Linux**. Aguardando a próxima autorização do PO. A 006-D **não** foi iniciada; IA generativa **não** existe.
-- **Não há pacote** (ZIP, instalador) nem pedido de nova instalação. A versão instalável continua sendo a 0.3.0. O número de versão no código continua `0.3.0` até o fechamento da v0.4.0 (E53).
-- **Esquema do banco:** revisão `0007` (`backend/episteme/migracoes/versions/0007_escala_resultados.py`), sobre a `0006` da 006-B. Migração 0006 → 0007 testada ida e volta.
-- **Commits:** 006-A: `1894cef`, `b33b2c6` e documentação; 006-B: ver `git log` (mensagens "006-B"), todos em `main`.
-- **Windows:** nada das etapas 006-A, 006-B e 006-C foi executado no Windows. Nenhum item abaixo está "validado".
+- **Estado:** etapas **006-A** (18/12/2026), **006-B**, **006-C** (19/12/2026) e **006-D** (20/12/2026) **concluídas no Linux**. A v0.4.0 está fechada no código e empacotada; aguarda a homologação do PO no Windows. A v0.5.0 **não** foi iniciada; IA generativa **não** existe.
+- **Pacote:** `Episteme-v0.4.0.zip` (+ `.sha256` + manifesto), sem modelos. Número de versão no código: `0.4.0` (E83).
+- **Esquema do banco:** revisão `0008` (`backend/episteme/migracoes/versions/0008_historico_resultados.py`). Atualização real 0.3.0 → 0.4.0 (0004 → 0005 → 0006 → 0007 → 0008) testada com o código da v0.3.0 (commit `6d71098`).
+- **Commits:** 006-A: `1894cef`, `b33b2c6`; 006-B, 006-C e 006-D: ver `git log` (mensagens com o nome da etapa), todos em `main`.
+- **Windows:** nada da v0.4.0 foi executado no Windows. Nenhum item abaixo está "validado".
 
 Legenda: **I** = implementado; **T** = coberto por teste automatizado executado no Linux; **V** = validado pelo PO (nenhum ainda).
 
@@ -114,33 +114,42 @@ Testes direcionados exigidos pelo §13 da 006-A e onde estão (os da 006-B estã
 
 Testes antigos alterados por mudança de requisito: ver CHANGELOG, seção "Testes alterados".
 
+## O que a etapa 006-D entregou (consolidação e distribuição)
+
+| § | Item | Estado | Onde |
+|---|---|---|---|
+| 2 | Tudo o que é tradicional funciona sem o extra `semantica`, sem modelo e sem internet; nenhum import obrigatório de biblioteca opcional | I, T (processo com numpy/onnxruntime/tokenizers bloqueados; suíte em ambiente novo sem o extra e sem rede) | `test_006d::test_programa_inicia_sem_nenhuma_biblioteca_opcional` |
+| 3 | int8 × AVX2: emulação Zen 3 (qemu `EPYC-Milan`); autoverificação ao carregar com recomendação da fp32; nunca baixa dois modelos | I, T (emulado; Windows pendente) | `semantica.autoverificar`, `referencia_semantica.json`, E77, `docs/carga/006D/` |
+| 3 | Falha do modelo: mensagem, estado "falha do modelo", "Tentar novamente", documentos não marcados como erro | I, T | `ErroModelo`, `DesempenhoSemantica.tsx`, E76 |
+| 4 | Memória residual: processo auxiliar (principal ~61 MB do início ao fim; filho ~624 MB e devolvido ao sistema) | I, T, medido | `semantica.CodificadorProcesso`, `semantica_processo.py`, E76 |
+| 5 | Histórico além das 2.000: lista compacta v2, impressão por página, trecho preservado/recuperado, aviso de texto alterado, mecanismos da híbrida | I, T | `recuperacao.py`, `investigacao.montar_fora_do_instantaneo`, `preservar_resultado`, migração 0008, E78 |
+| 6 | Semântica e híbrida na tela Busca, lexical padrão, k ajustável, aviso, sem limiar | I, T (API e navegador com o modelo real) | `busca_mecanismos.py`, `Busca.tsx`, E79 |
+| 7 | Histórico da célula (tela), posição da matriz, vínculos resultado → célula e → definição, histórico e restauração de estratégia, faixa limítrofe curta/longa, exportações abertas no LibreOffice, responsividade, OCR girado, Ruff | I, T | `Evidencias.tsx`, `Investigacao.tsx`, `FonteInfo.tsx`, `abnt.formato_citacao`, E80–E82 |
+| 9 | Atualização 0.3.0 → 0.4.0 com backup antes; restauração isolada sem índice semântico | T (teste cruzado com o código real da v0.3.0) | `tests/carga/cruzado_v030_v040.py` |
+| 11 | Versão 0.4.0, pacote, manifesto e SHA-256, documentos de entrega | I | `scripts/empacotar.sh`, `docs/ATUALIZACAO_v0.4.0.md`, `docs/HOMOLOGACAO_WINDOWS_v0.4.0.md`, `docs/RELATORIO_v0.4.0.md` |
+
 ## Limitações e pendências reais
 
-- Não testado no Windows; exportações com os novos estilos não foram abertas no Word/Excel.
-- OCR com rotação testado só na função auxiliar e na passagem do parâmetro; o OCR real continua dependendo do Tesseract instalado pelo pesquisador (não instalado no ambiente de homologação).
-- Histórico de versões da célula da matriz existe na API, mas não há tela para consultá-lo.
-- Posição de rolagem da matriz é preservada só enquanto a tela está aberta.
+- **Nada validado no Windows.** A compatibilidade int8 × AVX2 foi verificada por emulação (Zen 3) e é conferida pela autoverificação no próprio computador.
+- OCR real com rotação testado só no Linux (Tesseract 5.3.4): a 90° o Tesseract ainda lê; a 180° e 270° só com a rotação de visualização. Sem Tesseract no Windows do PO, o OCR continua não homologado.
+- Exportações conferidas por estrutura e abertas no LibreOffice; não abertas no Word/Excel.
+- Posição da matriz preservada na sessão do navegador (volta ao início ao fechar o navegador).
+- Faixa limítrofe curta/longa (201–319 caracteres) depende da decisão do pesquisador; a estimativa provisória continua 240.
 - Equivalência de metadados além de autores ainda é textual (sem distinção de maiúsculas).
-- Limite curta/longa da citação é heurístico (240 caracteres).
-- Ruff acusa cerca de 230 avisos anteriores a esta etapa; não é critério de aceite.
-- **006-B:** destaque não é criado diretamente a partir do resultado (os retângulos dependem do visualizador): abre-se a página no visualizador, cria-se o destaque e depois ele é vinculado.
-- **006-B:** a leitura agrupada de uma execução com 2.000 páginas guardadas leva cerca de 2 s (carrega o instantâneo inteiro para agrupar); a execução guarda no máximo 2.000 páginas (o total é sempre registrado e a truncagem sinalizada).
-- **006-B:** filtro de período usa só o ano aprovado; documentos sem ano ficam fora e são contados à parte.
-- **006-B:** histórico de versões da estratégia só pela API; restaurar versões anteriores é manual.
-- **006-B:** a interface não tem teste de navegador para cada tipo de registro derivado (fichamento coberto no e2e; os demais pela API).
-- **006-B:** as expressões booleanas só reconhecem operadores em MAIÚSCULAS (E54); em minúsculas são palavras.
-
-- **006-C:** nada validado no Windows; a variante int8 do modelo foi publicada para AVX-512 VNNI e o Ryzen 5800H tem AVX2 (alternativa: precisão completa).
-- **006-C:** semântica e híbrida só na Investigação; a tela Busca continua lexical (E73).
-- **006-C:** a execução de uma estratégia lexical com milhares de páginas encontradas leva de 1,5 a 3,0 s no Linux (o instantâneo detalhado das 2.000 primeiras é a maior parte); a busca simples fica abaixo de 1 s.
-- **006-C:** na híbrida, páginas além das 2.000 primeiras são montadas com o trecho lexical; o segmento semântico só fica no instantâneo.
-- **006-C:** corpus de validação pequeno e sintético; resultados não provam validade científica geral.
+- Destaque não é criado diretamente a partir do resultado (os retângulos dependem do visualizador): abre-se a página, cria-se o destaque e depois ele é vinculado.
+- Filtro de período usa só o ano aprovado; documentos sem ano ficam fora e são contados à parte.
+- Operadores booleanos só em MAIÚSCULAS (E54); em minúsculas são palavras.
+- Estratégia lexical com milhares de páginas: 1,5–3,0 s no Linux com 25 mil páginas (meta de 2 s não atendida em todos os casos; reduzir o instantâneo é decisão de produto pendente).
+- Corpus de validação semântica pequeno e sintético; não prova validade científica geral.
+- A busca rápida semântica/híbrida (tela Busca) não é registrada; para registro reprodutível, usar a Investigação.
+- Ruff: os avisos restantes são de estilo ou falsos positivos (ex.: `Depends` do FastAPI, SQL montado só com constantes).
+- Backlog de longo prazo (não antecipado): backup incremental, paginação da biblioteca, compactação de vetores, desempenho acima de 100 mil páginas, exportação integral e portabilidade.
 
 ## Como retomar
 
-1. `git pull` em `main`; ler este documento, `DECISIONS.md` (E45–E75) e o CHANGELOG.
-2. Servidor: `cd backend && uv sync --extra semantica && uv run pytest -q -p no:cacheprovider` (esperado: 301 aprovados; sem o extra, os testes que exigem numpy são ignorados).
-3. Interface: `cd frontend && npm ci && npm run build`; navegador: `cd backend && uv run pytest -q -p no:cacheprovider -m e2e` (esperado: 8).
-4. Nova mudança de esquema → nova revisão `0008` (nunca editar a 0007 depois de publicada).
-5. Não gerar pacote nem iniciar a 006-D ou IA local sem autorização explícita do PO. Mecanismos de busca ficam em `servicos/recuperacao.py` (lexical) e `servicos/semantica.py` (semântico e híbrido).
+1. `git pull` em `main`; ler este documento, `DECISIONS.md` (E45–E83) e o CHANGELOG.
+2. Servidor: `cd backend && uv sync --extra semantica && uv run pytest -q -p no:cacheprovider` (esperado: 319 aprovados; sem o extra, os testes que exigem numpy são ignorados).
+3. Interface: `cd frontend && npm ci && npm run build`; navegador: `cd backend && uv run pytest -q -p no:cacheprovider -m e2e` (esperado: 9; o da 006-D usa o modelo real se `EPISTEME_MODELO_SEMANTICO` apontar para ele).
+4. Nova mudança de esquema → nova revisão `0009` (nunca editar a 0008 depois de publicada).
+5. Não iniciar a v0.5.0 nem IA local sem autorização explícita do PO. Mecanismos de busca ficam em `servicos/recuperacao.py` (lexical) e `servicos/semantica.py` (semântico e híbrido).
 6. Medições: `tests/carga/medir_escala.py` (com `--semantica PASTA_DO_MODELO`), `tests/carga/medir_vetores.py`, `tests/qualidade/avaliar_qualidade.py` e `medir_modelos.py`.

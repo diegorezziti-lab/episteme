@@ -114,7 +114,6 @@ def _isbn_norm(v: str | None) -> str | None:
 def documentos_saida(s: Session, docs: list[Documento]) -> list[E.DocumentoSaida]:
     if not docs:
         return []
-    ids = [d.id for d in docs]
     # Metadados atuais (maior versão) de todos os documentos de uma vez.
     sub = (
         select(MetadadoDocumento.documento_id, func.max(MetadadoDocumento.versao).label("v"))

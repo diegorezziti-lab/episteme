@@ -383,3 +383,241 @@ def test_busca_rapida_semantica_e_hibrida(cliente, varios, sem):
     h2 = cliente.post("/api/busca", json={"consulta": "estresse OR stress", "mecanismo": "hibrido", "limite": 3, "deslocamento": 3}).json()
     assert not set(chaves) & {(o["documento_id"], o["pagina"]) for o in h2["resultados"]}
     assert cliente.post("/api/busca", json={"consulta": "x", "mecanismo": "outro"}).status_code == 422
+
+
+# ------------------------------------------------------------------ §7 vínculos a partir de resultados da investigação
+def _resultado_inv(cliente, varios, expressao="officers"):
+    iid = cliente.post(f"/api/projetos/{varios['P']}/investigacoes", json={"titulo": "I"}).json()["id"]
+    e = cliente.post(f"/api/investigacoes/{iid}/estrategias", json={"nome": "E", "expressao": expressao}).json()
+    x = cliente.post(f"/api/estrategias/{e['id']}/executar").json()
+    rs = cliente.get(f"/api/execucoes/{x['id']}/resultados").json()
+    r = next(r for r in (rs["resultados"] if isinstance(rs, dict) else rs) if r["documento_id"] == varios["B"] and r["pagina"] == 1)
+    return iid, x, r
+
+
+def test_resultado_da_investigacao_vira_fonte_de_celula_com_rastreabilidade(cliente, varios):
+    iid, x, r = _resultado_inv(cliente, varios)
+    m = cliente.post(f"/api/projetos/{varios['P']}/matrizes", json={"titulo": "M", "modelo": "caracterizacao_estudos"}).json()
+    m = cliente.post(f"/api/matrizes/{m['id']}/linhas", json={"documento_id": varios["B"]}).json()
+    lid, col = m["linhas"][0]["id"], m["colunas"][-1]["id"]
+    literal = "Police officers report stress"
+    m = cliente.post(f"/api/matrizes/linhas/{lid}/celulas/{col}/fontes",
+                     json={"fonte": {"documento_id": varios["B"], "pagina": 1, "trecho": literal}}).json()
+    cel = m["linhas"][0]["celulas"][col]
+    fo = cel["fontes"][0]
+    assert fo["documento_id"] == varios["B"] and fo["pagina"] == 1 and fo["trecho"] == literal
+    assert fo["verificacao"].startswith("localizada")
+    v = cliente.post(f"/api/investigacoes/{iid}/vinculos", json={"tipo": "celula", "registro_id": cel["id"], "resultado_id": r["id"]})
+    assert v.status_code == 201
+    v = v.json()
+    assert v["execucao_id"] == x["id"] and (v["documento_id"], v["pagina"]) == (varios["B"], 1)
+    assert v["registro"]["matriz_id"] == m["id"] and v["registro"]["coluna_id"] == col
+    # trecho adulterado na célula continua bloqueado, mesmo vindo de um resultado
+    m = cliente.post(f"/api/matrizes/linhas/{lid}/celulas/{col}/fontes",
+                     json={"fonte": {"documento_id": varios["B"], "pagina": 1, "trecho": "Police officers never report stress"}}).json()
+    adult = next(f for f in m["linhas"][0]["celulas"][col]["fontes"] if "never" in f["trecho"])
+    assert adult["verificacao"] == "nao_localizada", adult
+
+
+def test_resultado_vira_definicao_preservando_natureza_documental_e_autoral(cliente, varios):
+    iid, x, r = _resultado_inv(cliente, varios)
+    c = cliente.post(f"/api/projetos/{varios['P']}/conceitos", json={"nome": "Estresse policial"}).json()
+    fonte = {"documento_id": varios["B"], "pagina": 1, "trecho": "report stress and mental health problems"}
+    c = cliente.post(f"/api/conceitos/{c['id']}/definicoes", json={"natureza": "citacao_direta", "texto": fonte["trecho"], "fonte": fonte}).json()
+    c = cliente.post(f"/api/conceitos/{c['id']}/definicoes", json={"natureza": "parafrase", "texto": "Os policiais relatam estresse.",
+                                                                   "fonte": {**fonte, "trecho": ""}}).json()
+    c = cliente.post(f"/api/conceitos/{c['id']}/definicoes", json={"natureza": "autoral", "texto": "Minha leitura do conjunto."}).json()
+    d = {x["natureza"]: x for x in c["definicoes"]}
+    assert d["citacao_direta"]["integridade"]["estado"] == "valida"
+    assert d["parafrase"]["integridade"]["estado"] == "nao_se_aplica" and d["parafrase"]["fonte"]["pagina"] == 1
+    assert d["autoral"]["fonte"] is None
+    for nat in ("citacao_direta", "parafrase", "autoral"):
+        v = cliente.post(f"/api/investigacoes/{iid}/vinculos", json={"tipo": "definicao", "registro_id": d[nat]["id"], "resultado_id": r["id"]}).json()
+        assert v["registro"]["natureza"] == nat and v["resultado_id"] == r["id"]
+    # editar a natureza documental para autoral e de volta não perde a fonte nem os vínculos
+    c = cliente.put(f"/api/definicoes/{d['parafrase']['id']}", json={"natureza": "sintese"}).json()
+    sint = next(x for x in c["definicoes"] if x["id"] == d["parafrase"]["id"])
+    assert sint["natureza"] == "sintese" and sint["fonte"]["pagina"] == 1
+    area = cliente.get(f"/api/investigacoes/{iid}/area").json()["vinculos"]
+    assert {v["registro"]["natureza"] for v in area["conceitos"] if v["tipo"] == "definicao"} == {"citacao_direta", "sintese", "autoral"}
+
+
+def test_restaurar_estrategia_cria_nova_versao_sem_apagar_historico(cliente, varios):
+    iid = cliente.post(f"/api/projetos/{varios['P']}/investigacoes", json={"titulo": "I"}).json()["id"]
+    e = cliente.post(f"/api/investigacoes/{iid}/estrategias", json={"nome": "Original", "expressao": "officers"}).json()
+    x1 = cliente.post(f"/api/estrategias/{e['id']}/executar").json()
+    cliente.put(f"/api/estrategias/{e['id']}", json={"nome": "Revista", "expressao": "policiais AND estresse"})
+    v = cliente.get(f"/api/estrategias/{e['id']}/versoes").json()
+    assert v["versao_atual"] == 2 and v["versoes"][0]["dados"]["expressao"] == "officers"
+    r = cliente.post(f"/api/estrategias/{e['id']}/restaurar?versao=1")
+    assert r.status_code == 200
+    r = r.json()
+    assert r["versao"] == 3 and r["expressao"] == "officers" and r["nome"] == "Original"
+    v = cliente.get(f"/api/estrategias/{e['id']}/versoes").json()
+    assert [x["versao"] for x in v["versoes"]] == [2, 1] and v["versoes"][0]["dados"]["expressao"] == "policiais AND estresse"
+    assert "restauração da versão 1" in v["versoes"][0]["motivo"]
+    assert cliente.get(f"/api/execucoes/{x1['id']}").json()["expressao"] == "officers"  # execução antiga intacta
+    assert cliente.post(f"/api/estrategias/{e['id']}/restaurar?versao=9").status_code == 404
+
+
+# ------------------------------------------------------------------ §7 citação curta/longa (NBR 10520:2023)
+def test_formato_da_citacao_faixa_limitrofe_e_decisao_do_pesquisador(cliente):
+    from episteme.servicos import abnt
+
+    assert abnt.formato_citacao("x" * 150, None)["longa"] is False and not abnt.formato_citacao("x" * 150, None)["limitrofe"]
+    assert abnt.formato_citacao("x" * 400, None)["longa"] is True
+    lim = abnt.formato_citacao("x" * 260, None)
+    assert lim["limitrofe"] and lim["criterio"] != "pesquisador"
+    assert abnt.formato_citacao("x" * 260, "curta")["longa"] is False and abnt.formato_citacao("x" * 400, "curta")["longa"] is False
+    # fonte com trecho limítrofe: aviso, escolha versionada, conferência preservada
+    frase = ("Os policiais militares relatam estresse ocupacional persistente, associado a jornadas longas, a eventos criticos "
+             "frequentes e a escassez de apoio institucional, o que compromete a saude mental das equipes ao longo da carreira toda.")
+    assert 201 <= len(frase) <= 319
+    did = importar(cliente, "c.pdf", gerar_pdf([[frase]]))["documento_id"]
+    indexar(cliente)
+    pid = cliente.post("/api/projetos", json={"titulo": "P", "tipo": "livre"}).json()["id"]
+    f = cliente.post("/api/fichamentos", json={"projeto_id": pid, "modalidade": "conteudo", "documento_id": did, "trechos": [
+        {"tipo": "citacao_direta", "fonte": {"documento_id": did, "pagina": 1, "trecho": frase}}]}).json()
+    fid = f["trechos"][0]["fonte"]["id"]
+    fo = cliente.get(f"/api/fontes/{fid}").json()
+    assert fo["formato"]["limitrofe"] and fo["formato_citacao"] is None
+    cit = cliente.get(f"/api/fontes/{fid}/citacao").json()
+    assert any("limítrofe" in a or "confirmar" in a for a in cit["avisos"])
+    v0 = cliente.get(f"/api/fontes/{fid}/versoes").json()["versao_atual"]
+    integ0 = cliente.get(f"/api/fichamentos/{f['id']}").json()["trechos"][0]["integridade"]["estado"]
+    fo = cliente.put(f"/api/fontes/{fid}", json={"formato_citacao": "longa"}).json()
+    assert fo["formato_citacao"] == "longa" and fo["formato"]["longa"] and fo["formato"]["criterio"] == "pesquisador"
+    assert cliente.get(f"/api/fontes/{fid}/versoes").json()["versao_atual"] == v0 + 1
+    assert cliente.get(f"/api/fichamentos/{f['id']}").json()["trechos"][0]["integridade"]["estado"] == integ0
+    cit = cliente.get(f"/api/fontes/{fid}/citacao").json()
+    assert not any("limítrofe" in a for a in cit["avisos"])
+    fo = cliente.put(f"/api/fontes/{fid}", json={"formato_citacao": ""}).json()
+    assert fo["formato_citacao"] is None and fo["formato"]["limitrofe"]
+
+
+# ------------------------------------------------------------------ §7 estrutura das exportações DOCX/XLSX/MD
+def _validar_ooxml(conteudo: bytes) -> dict[str, str]:
+    """Pacote OOXML coerente: todo XML bem-formado, todo alvo de relação existe, tipos de conteúdo cobrem as partes,
+    e (DOCX) todo estilo de parágrafo usado está definido."""
+    import io
+    import posixpath
+    import re
+    import zipfile
+    from xml.etree import ElementTree as ET
+
+    with zipfile.ZipFile(io.BytesIO(conteudo)) as z:
+        assert z.testzip() is None
+        partes = {n: z.read(n).decode("utf-8") for n in z.namelist()}
+    for nome, xml in partes.items():
+        if nome.endswith((".xml", ".rels")):
+            ET.fromstring(xml.encode("utf-8"))
+    ct = partes["[Content_Types].xml"]
+    padroes = set(re.findall(r'Extension="([^"]+)"', ct))
+    explicitos = set(re.findall(r'PartName="/([^"]+)"', ct))
+    for nome in partes:
+        assert nome in explicitos or nome.rsplit(".", 1)[-1] in padroes, f"sem tipo de conteúdo: {nome}"
+    for nome, xml in partes.items():
+        if nome.endswith(".rels"):
+            base = posixpath.dirname(posixpath.dirname(nome))
+            for alvo in re.findall(r'Target="([^"]+)"', xml):
+                caminho = alvo.lstrip("/") if alvo.startswith("/") else posixpath.normpath(posixpath.join(base, alvo))
+                assert caminho in partes, f"{nome} aponta para parte inexistente {caminho}"
+    if "word/document.xml" in partes:
+        usados = set(re.findall(r'<w:pStyle w:val="([^"]+)"', partes["word/document.xml"]))
+        definidos = set(re.findall(r'w:styleId="([^"]+)"', partes["word/styles.xml"]))
+        assert usados <= definidos, usados - definidos
+    return partes
+
+
+def test_exportacoes_docx_xlsx_md_estruturalmente_validas(cliente, varios):
+    iid, x, r = _resultado_inv(cliente, varios)
+    cliente.put(f"/api/investigacoes/{iid}/classificacoes", json={"documento_id": varios["B"], "pagina": 1, "classe": "relevante",
+                                                                 "justificativa": "Trata do tema <central> & atual."})
+    f = cliente.post("/api/fichamentos", json={"projeto_id": varios["P"], "modalidade": "conteudo", "documento_id": varios["B"], "trechos": [
+        {"tipo": "citacao_direta", "fonte": {"documento_id": varios["B"], "pagina": 1, "trecho": "Police officers report stress"}},
+        {"tipo": "interpretacao", "texto": "Leitura do pesquisador: \"aspas\", <sinais> & acentuação."}]}).json()
+    m = cliente.post(f"/api/projetos/{varios['P']}/matrizes", json={"titulo": "Matriz: estudos/2026", "modelo": "caracterizacao_estudos"}).json()
+    cliente.post(f"/api/matrizes/{m['id']}/linhas", json={"documento_id": varios["B"]})
+    c = cliente.post(f"/api/projetos/{varios['P']}/conceitos", json={"nome": "Estresse"}).json()
+    cliente.post(f"/api/conceitos/{c['id']}/definicoes", json={"natureza": "autoral", "texto": "Definição minha."})
+    a = cliente.post(f"/api/projetos/{varios['P']}/argumentos", json={"enunciado": "O estresse é frequente."}).json()
+    cliente.post(f"/api/argumentos/{a['id']}/evidencias", json={"relacao": "favoravel",
+                 "fonte": {"documento_id": varios["B"], "pagina": 1, "trecho": "report stress"}})
+    urls = {
+        "fichamento": f"/api/fichamentos/{f['id']}/exportar",
+        "fichamentos": f"/api/projetos/{varios['P']}/fichamentos/exportar",
+        "investigacao": f"/api/investigacoes/{iid}/exportar",
+        "conceitos": f"/api/projetos/{varios['P']}/conceitos/exportar",
+        "argumentos": f"/api/projetos/{varios['P']}/argumentos/exportar",
+    }
+    for nome, url in urls.items():
+        d = cliente.get(url + "?formato=docx&modo=rascunho")
+        assert d.status_code == 200, (nome, d.text[:300])
+        assert d.headers["content-type"].startswith("application/vnd.openxmlformats-officedocument.wordprocessingml")
+        assert "attachment" in d.headers.get("content-disposition", "")
+        partes = _validar_ooxml(d.content)
+        assert "<w:pStyle w:val=\"Title\"/>" in partes["word/document.xml"], nome
+        md = cliente.get(url + "?formato=md&modo=rascunho")
+        assert md.status_code == 200 and md.text.lstrip().startswith("# "), (nome, md.text[:120])
+        assert "\x00" not in md.text and "<sinais>" not in md.text  # caracteres especiais não viram marcação
+    for modo in ("rascunho", "final"):
+        xl = cliente.get(f"/api/matrizes/{m['id']}/exportar?formato=xlsx&modo={modo}")
+        assert xl.status_code == 200
+        partes = _validar_ooxml(xl.content)
+        abas = [n for n in partes if n.startswith("xl/worksheets/sheet")]
+        assert len(abas) >= 2 and "Matriz" in partes["xl/workbook.xml"]
+    assert cliente.get(f"/api/matrizes/{m['id']}/exportar?formato=md").text.lstrip().startswith("# ")
+
+
+# ------------------------------------------------------------------ §7 OCR de página digitalizada girada (Tesseract real)
+def _digitalizado_girado(linhas: list[str], dpi: int = 200) -> bytes:
+    """Página digitalizada de cabeça para baixo (imagem girada 180°), como livros escaneados invertidos. Sem camada
+    de texto. Observado no Tesseract 5.3.4 com segmentação automática: texto a 90° ainda é lido, mas a 180° e a
+    270° sai ilegível (confiança ~40–48) sem a rotação de visualização."""
+    import pypdfium2 as pdfium
+    from corpus_sintetico import _fluxo_coluna, _pdf
+
+    fonte = _pdf([_fluxo_coluna(linhas, 60, 780, 14, 20)])
+    pdf = pdfium.PdfDocument(fonte)
+    try:
+        pg = pdf[0]
+        bmp = pg.render(scale=dpi / 72, grayscale=True, rotation=180)
+        w, h, st, buf = bmp.width, bmp.height, bmp.stride, bytes(bmp.buffer)
+        px = b"".join(buf[r * st: r * st + w] for r in range(h))
+        bmp.close()
+        pg.close()
+    finally:
+        pdf.close()
+    return _pdf([b"q 595 0 0 842 0 0 cm /Im1 Do Q"], [(w, h, px)])
+
+
+def test_ocr_de_pagina_girada_usa_a_rotacao_de_visualizacao(cliente, cfg):
+    import hashlib
+
+    from episteme.servicos import ocr
+
+    ocr._cache.clear()
+    diag = ocr.diagnosticar(renovar=True)
+    if not (diag.disponivel and "por" in diag.idiomas):
+        pytest.skip("Tesseract com idioma por não instalado neste ambiente")
+    conteudo = _digitalizado_girado(["A saude mental dos policiais militares depende de apoio",
+                                     "institucional continuo e de acompanhamento psicologico."])
+    did = importar(cliente, "deitado.pdf", conteudo)["documento_id"]
+    indexar(cliente)
+    sha = cliente.get(f"/api/documentos/{did}").json()["sha256"]
+    caminho = next(p for p in cfg.raiz.rglob("*.pdf") if hashlib.sha256(p.read_bytes()).hexdigest() == sha)
+    # controle: sem girar, o OCR não reconhece o texto invertido
+    sem_girar = ocr.reconhecer(diag.caminho, ocr.renderizar_pgm(caminho, 1, rotacao=0), "por")
+    assert "mental" not in sem_girar.texto.lower()
+    # o pesquisador gira a visualização (o PDF não muda) e pede OCR considerando a rotação
+    cliente.put(f"/api/documentos/{did}/leitura", json={"pagina": 1, "zoom": "largura", "rotacao": 180})
+    t = cliente.post(f"/api/documentos/{did}/ocr", json={"modo": "sem_texto", "idioma": "por", "considerar_rotacao": True}).json()
+    assert t["total"] == 1
+    cliente.app.state.tarefas.processar_pendentes()
+    texto = cliente.get(f"/api/documentos/{did}/ocr/1").json()["texto"].lower()
+    assert "saude mental dos policiais" in texto
+    info = cliente.get(f"/api/documentos/{did}/ocr").json()["paginas"][0]
+    assert info["parametros"].get("rotacao") == 180
+    assert cliente.get(f"/api/documentos/{did}").json()["sha256"] == sha
+    assert hashlib.sha256(caminho.read_bytes()).hexdigest() == sha  # original preservado
+    assert cliente.post("/api/busca", json={"consulta": "policiais"}).json()["total"] == 1

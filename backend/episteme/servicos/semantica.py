@@ -113,9 +113,9 @@ def salvar_configuracao(cfg: Configuracao, **mudancas) -> dict:
 
 def dependencias() -> tuple[bool, str | None]:
     try:
-        import numpy
-        import onnxruntime
-        import tokenizers
+        import numpy  # noqa: F401 (verifica se o extra opcional está instalado)
+        import onnxruntime  # noqa: F401 (verifica se o extra opcional está instalado)
+        import tokenizers  # noqa: F401 (verifica se o extra opcional está instalado)
     except ImportError as exc:
         return False, f"dependências opcionais não instaladas ({exc.name})"
     return True, None

@@ -2,12 +2,10 @@
 
 Estação de trabalho científica pessoal e local, usada pelo navegador do Windows e escrita em português brasileiro.
 
-**Versão atual: 0.3.0 (biblioteca consolidada, OCR local sob demanda, fichamentos e matriz de evidências).** Inclui projetos com notas; biblioteca central de PDFs com originais preservados por SHA-256; extração e busca no texto com página física e editorial; coleções, etiquetas, destaques e anotações; OCR local opcional com o Tesseract instalado por você; fichamentos em seis modalidades com conferência das citações no texto do documento; matrizes de evidências com fonte por célula; bancos de conceitos e de argumentos; referências ABNT só com metadados aprovados; exportação para Word (DOCX), Excel (XLSX) e Markdown.
-Ela **não** inclui inteligência artificial, modelos de linguagem, importação de DOCX/TXT/RIS/BibTeX nem consultas automáticas a bases externas (a consulta ao Crossref só acontece quando você pede). Veja [BACKLOG.md](BACKLOG.md).
+**Versão atual: 0.4.0 (investigação, busca semântica local opcional, integridade das citações e consolidação).** Inclui projetos com notas; biblioteca central de PDFs com originais preservados por SHA-256; extração e busca no texto com página física e editorial; coleções, etiquetas, destaques e anotações; OCR local opcional com o Tesseract instalado por você; fichamentos em seis modalidades com conferência das citações no texto do documento; matrizes de evidências com fonte por célula; bancos de conceitos e de argumentos; módulo de Investigação com estratégias booleanas, escopo documental, execuções registradas e classificação manual; busca semântica e híbrida **opcionais**, com modelo local instalado só por pedido seu; referências ABNT só com metadados aprovados; exportação para Word (DOCX), Excel (XLSX) e Markdown.
+Ela **não** inclui IA generativa, modelos de linguagem, importação de DOCX/TXT/RIS/BibTeX nem consultas automáticas a bases externas (a consulta ao Crossref só acontece quando você pede). Sem o modelo opcional, tudo funciona com a busca lexical. Veja [BACKLOG.md](BACKLOG.md).
 
-**Em desenvolvimento: v0.4.0.** As etapas 006-A (integridade das citações, edição de conceitos e argumentos, revisão dos formulários, rotação de visualização) e 006-B (módulo de Investigação: estratégias de busca booleanas, escopo documental, execuções registradas, classificação manual dos resultados, área de trabalho e exportação) estão no código-fonte, sem pacote de distribuição. A versão instalável continua sendo a 0.3.0. Progresso: [docs/PROGRESSO_v0.4.0.md](docs/PROGRESSO_v0.4.0.md).
-
-**Já usa a v0.2.1?** Siga [docs/ATUALIZACAO_v0.3.0.md](docs/ATUALIZACAO_v0.3.0.md): instale a 0.3.0 em outra pasta; o primeiro início faz backup e atualiza o banco sozinho. Versões anteriores à 0.2.1 devem passar primeiro pela 0.2.1.
+**Já usa a v0.3.0?** Siga [docs/ATUALIZACAO_v0.4.0.md](docs/ATUALIZACAO_v0.4.0.md): `scripts\atualizar.cmd` faz backup, instala a 0.4.0 em outra pasta e o primeiro início atualiza o banco sozinho. Versões anteriores à 0.3.0 devem passar primeiro pela 0.3.0. Roteiro de homologação: [docs/HOMOLOGACAO_WINDOWS_v0.4.0.md](docs/HOMOLOGACAO_WINDOWS_v0.4.0.md).
 
 Os dados ficam no seu computador. Nenhum documento é enviado à internet: o serviço escuta somente em `127.0.0.1`.
 
@@ -26,7 +24,7 @@ Requisitos: Windows 10 ou 11 de 64 bits e cerca de 500 MB livres. Não é precis
    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
    ```
    Depois, feche e abra o PowerShell de novo.
-2. **Desbloqueie e extraia o pacote.** Clique com o botão direito em `Episteme-v0.3.0.zip`, vá em **Propriedades**, marque **Desbloquear** e clique em **OK**. Sem isso, o Controle de Aplicativo Inteligente do Windows 11 bloqueia os scripts. Depois, extraia em uma pasta local, como `C:\Programas\Episteme`. Não use uma pasta do OneDrive.
+2. **Desbloqueie e extraia o pacote.** Clique com o botão direito em `Episteme-v0.4.0.zip`, vá em **Propriedades**, marque **Desbloquear** e clique em **OK**. Sem isso, o Controle de Aplicativo Inteligente do Windows 11 bloqueia os scripts. Depois, extraia em uma pasta local, como `C:\Programas\Episteme`. Não use uma pasta do OneDrive.
 3. **Execute** `scripts\instalar.cmd` com um duplo clique. O script:
    - baixa o Python 3.14 e as bibliotecas com as versões fixadas em `backend/uv.lock`;
    - registra as versões instaladas em `versoes-instaladas.txt`;
@@ -80,13 +78,13 @@ A pasta pode ser alterada em **Configurações → Pasta de dados**. A mudança 
 - **Importação:** antes de importar, você escolhe o destino (padrão: só a biblioteca central).
 - **Rodapé:** clique no estado da indexação para ver a fila, pausar ou continuar.
 
-### Investigação (v0.4.0 em desenvolvimento, etapa 006-B)
+### Investigação (v0.4.0)
 
 - Em **Investigação**, crie uma investigação no projeto (questão, objetivo, hipóteses, protocolo do modelo escolhido). O modelo organiza o registro; não certifica metodologia.
 - Em **Estratégias de busca**, escreva a expressão com `AND`/`OR`/`NOT` (ou `E`/`OU`/`NÃO`, sempre em maiúsculas), aspas para frase exata, parênteses para agrupar e `*` para prefixo, por exemplo `("saúde mental" OR "mental health") AND (policial OR police)`. Erros aparecem com a posição. Defina o escopo (projeto ou biblioteca, coleções, etiquetas, documentos, tipos, período) e clique em **Executar e registrar**. No mecanismo lexical, sinônimos e traduções entram só se você os escrever; veja a busca semântica opcional abaixo. Todas as páginas encontradas ficam acessíveis, com paginação (não há mais o limite de 2.000).
 - Cada execução fica registrada e não muda depois. Em **Resultados**, classifique cada página (excluir exige justificativa) e use **Usar este resultado…** para criar fichamento, definição, evidência, fonte de matriz ou anotação sem redigitar. Em **Área de trabalho**, reúna selecionados, vínculos, dúvidas, contrapontos e lacunas. Exporte em DOCX ou Markdown.
 
-### Busca semântica local (opcional; v0.4.0 em desenvolvimento, etapa 006-C)
+### Busca semântica local (opcional; v0.4.0)
 
 Recurso opcional que encontra trechos próximos da consulta mesmo com outras palavras ou em outro idioma (por exemplo, "coping" encontra "estratégias de enfrentamento"). Complementa a busca lexical, que continua igual. Roda só neste computador, na CPU, sem internet depois de instalado. Proximidade não é prova, causalidade, qualidade metodológica nem grau de confiança.
 
@@ -97,13 +95,14 @@ Recurso opcional que encontra trechos próximos da consulta mesmo com outras pal
    - Sem internet neste computador: baixe antes `onnx/model_qint8_avx512_vnni.onnx` e `tokenizer.json` da revisão indicada e use `scripts\ativar-semantica.cmd -DePasta D:\pasta\com\os\arquivos` (mesma conferência).
    - Se a variante quantizada não funcionar neste processador, instale a de precisão completa: `scripts\ativar-semantica.cmd -Modelo multilingual-e5-small` (487 MB, usa mais memória).
 3. Abra o Episteme, vá a **Configurações → Desempenho e busca semântica**, marque **Busca semântica ativada**, escolha o perfil (Econômico, Equilibrado ou Alto desempenho) e peça a indexação de um projeto, coleções, documentos ou da biblioteca inteira. A indexação roda em segundo plano, pode ser pausada, cancelada e retomada, e não começa sozinha.
-4. Em **Investigação → Estratégias de busca**, escolha o mecanismo **Semântico** (consulta em linguagem natural) ou **Híbrido** (expressão booleana + consulta semântica). Cada execução registra modelo, revisão e parâmetros.
+4. Em **Investigação → Estratégias de busca**, escolha o mecanismo **Semântico** (consulta em linguagem natural) ou **Híbrido** (expressão booleana + consulta semântica). Cada execução registra modelo, revisão, parâmetros e processador. Na tela **Busca no conteúdo**, a modalidade também pode ser trocada para Semântica ou Híbrida (lexical é o padrão); essa busca rápida não fica registrada.
+5. Ao carregar, o modelo é conferido com vetores de referência (autoverificação). Se a variante quantizada não for fiel neste processador, a semântica é recusada com a recomendação da variante de precisão completa. O modelo roda num processo separado: "Liberar memória" devolve toda a memória dele ao sistema.
 
 **Para desativar:** desmarque em Configurações. O índice semântico pode ser apagado lá mesmo ("Apagar e reconstruir índice"); documentos, fichamentos, investigações e execuções antigas não são afetados. O backup não inclui o índice nem o modelo (são reconstruíveis).
 
 ### Atualizar para uma nova versão
 
-A partir da v0.2.1, execute `scripts\atualizar.cmd` da pasta da versão instalada e escolha o ZIP da nova versão. Detalhes e a atualização da v0.2.0 para a v0.2.1 em [docs/ATUALIZACAO_v0.2.1.md](docs/ATUALIZACAO_v0.2.1.md).
+A partir da v0.2.1, execute `scripts\atualizar.cmd` da pasta da versão instalada e escolha o ZIP da nova versão. Da 0.3.0 para a 0.4.0: [docs/ATUALIZACAO_v0.4.0.md](docs/ATUALIZACAO_v0.4.0.md).
 
 ### Backup
 
@@ -121,7 +120,10 @@ Execute `scripts\testar.cmd`. O script instala as dependências de teste (pytest
 | [BACKLOG.md](BACKLOG.md) | o que falta, por incremento |
 | [DECISIONS.md](DECISIONS.md) | decisões do Product Owner e da engenharia |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | arquitetura técnica implementada |
-| [docs/PROGRESSO_v0.4.0.md](docs/PROGRESSO_v0.4.0.md) | progresso da v0.4.0 em desenvolvimento (etapas 006-A em diante) e como retomar |
+| [docs/RELATORIO_v0.4.0.md](docs/RELATORIO_v0.4.0.md) | relatório de entrega da v0.4.0: escopo, testes, medições, limitações |
+| [docs/ATUALIZACAO_v0.4.0.md](docs/ATUALIZACAO_v0.4.0.md) | atualização da v0.3.0 para a v0.4.0 e procedimento de volta |
+| [docs/HOMOLOGACAO_WINDOWS_v0.4.0.md](docs/HOMOLOGACAO_WINDOWS_v0.4.0.md) | roteiro de homologação no Windows (13 passos) |
+| [docs/PROGRESSO_v0.4.0.md](docs/PROGRESSO_v0.4.0.md) | progresso da v0.4.0 (etapas 006-A a 006-D) e como retomar |
 | [docs/RELATORIO_v0.3.0.md](docs/RELATORIO_v0.3.0.md) | relatório de entrega da v0.3.0: escopo, testes, medições, limitações |
 | [docs/ATUALIZACAO_v0.3.0.md](docs/ATUALIZACAO_v0.3.0.md) | atualização da v0.2.1 para a v0.3.0 e procedimento de volta |
 | [docs/HOMOLOGACAO_WINDOWS_v0.3.0.md](docs/HOMOLOGACAO_WINDOWS_v0.3.0.md) | roteiro de homologação manual no Windows |
@@ -153,6 +155,6 @@ npm ci
 npm run build                  # gera backend/episteme/static/interface
 ```
 
-Para gerar o pacote de distribuição, execute `scripts/empacotar.sh`, que produz `dist/Episteme-v0.3.0.zip`.
+Para gerar o pacote de distribuição, execute `scripts/empacotar.sh`, que produz `dist/Episteme-v0.4.0.zip`.
 
 Somente dados públicos ou sintéticos devem ser usados nesta fase. Não coloque documentos institucionais restritos, dados de participantes ou credenciais no repositório.

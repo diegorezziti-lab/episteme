@@ -1,6 +1,6 @@
 // Evidências do projeto ativo (EVI-001..007): matrizes com rastreabilidade por célula, banco de
 // conceitos e banco de argumentos. Nada é consolidado ou pontuado automaticamente.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowLeft, Copy, History, Maximize2, Minimize2, Pencil, Plus, Trash2 } from "lucide-react";
 import { api, formatarData } from "../api";
 import { useEpisteme } from "../contexto";
@@ -118,11 +118,40 @@ function EditorMatriz({ id, projeto }: { id: string; projeto: Projeto }) {
   const [addLinha, setAddLinha] = useState(false);
   const [editandoColunas, setEditandoColunas] = useState(false);
   const [reutilizando, setReutilizando] = useState(false);
-  const [expandida, setExpandida] = useState(false);
+  // 006-D: posição de rolagem, célula aberta e modo expandido preservados ao sair e voltar à matriz
+  const chaveVista = `episteme.matriz.vista:${id}`;
+  const vistaSalva = useMemo(() => { try { return JSON.parse(sessionStorage.getItem(chaveVista) ?? "null") as { x: number; y: number; janela: number; celula: { linha: string; coluna: string } | null } | null; } catch { return null; } }, [chaveVista]);
+  const [expandida, setExpandidaEstado] = useState(() => localStorage.getItem(`episteme.matriz.expandida:${id}`) === "1");
+  const setExpandida = (v: boolean) => { setExpandidaEstado(v); localStorage.setItem(`episteme.matriz.expandida:${id}`, v ? "1" : "0"); };
+  const rolagem = useRef<HTMLDivElement | null>(null);
+  const restaurada = useRef(false);
+  const vistaPronta = useRef(false); // só grava a posição depois de restaurar a anterior
   const [larguras, setLarguras] = useState<Record<string, number>>({});
   const [versoes, setVersoes] = useState<{ versao: number; motivo: string | null; criado_em: string }[] | null>(null);
   const carregar = useCallback(() => api.get<Matriz>(`/api/matrizes/${id}`).then(setM).catch(avisarErro), [id, avisarErro]);
   useEffect(() => { void carregar(); }, [carregar]);
+  useEffect(() => {
+    if (!m || restaurada.current) return;
+    restaurada.current = true;
+    if (vistaSalva) {
+      requestAnimationFrame(() => {
+        if (rolagem.current) { rolagem.current.scrollLeft = vistaSalva.x; rolagem.current.scrollTop = vistaSalva.y; }
+        window.scrollTo(0, vistaSalva.janela);
+        vistaPronta.current = true;
+      });
+      if (vistaSalva.celula && m.linhas.some((l) => l.id === vistaSalva.celula!.linha)) setCelulaAberta(vistaSalva.celula);
+    } else vistaPronta.current = true;
+  }, [m, vistaSalva]);
+  useEffect(() => {
+    if (!m) return; // antes de carregar não há grade: não sobrescreve a posição guardada
+    const salvar = () => { if (vistaPronta.current) sessionStorage.setItem(chaveVista, JSON.stringify({
+      x: rolagem.current?.scrollLeft ?? 0, y: rolagem.current?.scrollTop ?? 0, janela: window.scrollY, celula: celulaAberta })); };
+    const el = rolagem.current;
+    el?.addEventListener("scroll", salvar, { passive: true });
+    window.addEventListener("scroll", salvar, { passive: true });
+    salvar();
+    return () => { el?.removeEventListener("scroll", salvar); window.removeEventListener("scroll", salvar); };
+  }, [chaveVista, celulaAberta, m]);
   if (!m) return <p className="subtitulo">Carregando…</p>;
 
   const salvarCelula = async (lid: string, col: ColunaMatriz, dados: { valor?: unknown; natureza?: string; observacao?: string; estado_preenchimento?: string }, atual?: CelulaMatriz) => {
@@ -183,7 +212,7 @@ function EditorMatriz({ id, projeto }: { id: string; projeto: Projeto }) {
         }}><Trash2 aria-hidden size={15} /></button>
       </div>
       <p className="subtitulo"><AlertTriangle aria-hidden size={12} /> Células marcadas “sem fonte” têm conteúdo sem suporte documental registrado. Clique numa célula para editar; arraste a borda do cabeçalho para ajustar a largura.</p>
-      <div className="grade-matriz-rolagem">
+      <div className="grade-matriz-rolagem" ref={rolagem}>
         <table className="grade-matriz" style={{ tableLayout: "fixed", width: 44 + m.colunas.reduce((t, c) => t + largura(c), 0) }}>
           <colgroup><col style={{ width: 44 }} />{m.colunas.map((c) => <col key={c.id} style={{ width: largura(c) }} />)}</colgroup>
           <thead><tr><th className="col-acoes" />{m.colunas.map((c, i) => (
@@ -259,7 +288,7 @@ function EditorMatriz({ id, projeto }: { id: string; projeto: Projeto }) {
   );
 }
 
-type VersaoCelula = { versao: number; dados: { valor: unknown; natureza?: string; observacao?: string | null; estado_preenchimento?: string }; criado_em: string };
+type VersaoCelula = { versao: number; motivo?: string | null; dados: { valor: unknown; natureza?: string; observacao?: string | null; estado_preenchimento?: string }; criado_em: string };
 
 function EditorCelula({ linhaId, coluna, celula, documentoLinha, aoSalvar, aoMudarMatriz, aoRecarregar, aoFechar }: {
   linhaId: string; coluna: ColunaMatriz; celula?: CelulaMatriz; documentoLinha: string | null;
@@ -318,9 +347,31 @@ function EditorCelula({ linhaId, coluna, celula, documentoLinha, aoSalvar, aoMud
         <button className="botao primario" onClick={() => aoSalvar({ valor: valor === "" ? null : valor, observacao: obs })}>Salvar célula</button>
         {celula && <button className="botao discreto" onClick={() => api.get<{ versoes: VersaoCelula[] }>(`/api/matrizes/celulas/${celula.id}/versoes`).then((r) => setVersoes(r.versoes)).catch(avisarErro)}><History aria-hidden size={13} /> Versões da célula</button>}
       </div>
-      {versoes && <ul className="lista-compacta">{versoes.length === 0 ? <li>Nenhuma versão anterior.</li> : versoes.map((v) => (
-        <li key={v.versao}>v{v.versao} · {formatarData(v.criado_em)} · {v.dados?.estado_preenchimento && v.dados.estado_preenchimento !== "preenchida" && v.dados.estado_preenchimento !== "vazia"
-          ? ROTULOS_PREENCHIMENTO[v.dados.estado_preenchimento] : String(v.dados?.valor ?? "(vazio)")}</li>))}</ul>}
+      {versoes && (
+        <section className="historico-celula" aria-label="Histórico de versões da célula">
+          <div className="grupo-botoes"><strong style={{ flex: 1 }}>Histórico da célula</strong><button className="botao pequeno discreto" onClick={() => setVersoes(null)}>Fechar histórico</button></div>
+          <p className="subtitulo">Cada edição guarda a versão anterior. Para voltar a um conteúdo, use “Copiar para o editor” e salve: a célula ganha uma nova versão e o histórico é mantido.</p>
+          {versoes.length === 0 ? <p className="subtitulo">Nenhuma versão anterior.</p> : (
+            <ol className="lista-versoes">
+              {versoes.map((v) => {
+                const est = v.dados?.estado_preenchimento;
+                const especial = est && est !== "preenchida" && est !== "vazia";
+                return (
+                  <li key={v.versao}>
+                    <div><strong>Versão {v.versao}</strong> · {formatarData(v.criado_em)}{v.motivo ? ` · ${v.motivo}` : ""}</div>
+                    <dl className="propriedades compacta">
+                      <dt>Valor</dt><dd className="quebra">{especial ? ROTULOS_PREENCHIMENTO[est] : v.dados?.valor == null || v.dados.valor === "" ? "(vazio)" : String(v.dados.valor)}</dd>
+                      <dt>Natureza</dt><dd>{ROTULOS_NATUREZA[v.dados?.natureza ?? "nao_informada"] ?? v.dados?.natureza ?? "—"}</dd>
+                      {v.dados?.observacao && <><dt>Observação</dt><dd className="quebra">{v.dados.observacao}</dd></>}
+                    </dl>
+                    {!especial && <button className="botao pequeno discreto" onClick={() => { setValor(v.dados?.valor == null ? "" : String(v.dados.valor)); setObs(v.dados?.observacao ?? ""); }}>Copiar para o editor</button>}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </section>
+      )}
       {celula?.sem_suporte_documental && <div className="aviso atencao">Conteúdo sem fonte documental registrada. Vincule uma fonte ou classifique como autoral.</div>}
       <h3>Fontes ({celula?.fontes.length ?? 0})</h3>
       {(celula?.fontes ?? []).map((f) => (

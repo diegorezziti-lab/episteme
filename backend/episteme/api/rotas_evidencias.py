@@ -24,7 +24,6 @@ from episteme.api.rotas_fichamentos import (
     FonteEntrada,
     cabecalho_rascunho,
     fonte_de_entrada,
-    sincronizar_textos,
     verificar_exportacao,
 )
 from episteme.config import Configuracao
@@ -656,7 +655,7 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
         c = _obter(s, MatrizCelula, celid, "Célula")
         regs = s.execute(select(RegistroVersao).where(RegistroVersao.entidade == "celula", RegistroVersao.entidade_id == celid)
                          .order_by(RegistroVersao.versao.desc())).scalars().all()
-        return {"versao_atual": c.versao, "versoes": [{"versao": r.versao, "criado_em": r.criado_em, "dados": r.dados} for r in regs]}
+        return {"versao_atual": c.versao, "versoes": [{"versao": r.versao, "motivo": r.motivo, "criado_em": r.criado_em, "dados": r.dados} for r in regs]}
 
     def _texto_celula(cel: dict | None, col: dict) -> str:
         if not cel:
@@ -1119,7 +1118,7 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
                     if df["integridade"]["estado"] == "bloqueada":
                         pend.append({"conceito": c.nome, "definicao_id": df["id"], "trecho": df["texto"][:160], "motivos": df["integridade"]["motivos"]})
                         B.append(("alerta", "CITAÇÃO NÃO VERIFICADA — não usar como citação acadêmica: " + "; ".join(df["integridade"]["motivos"]) + "."))
-                    B += exportacao.citacao_abnt(df["texto"], _chamada_fonte(s, df["fonte"]))
+                    B += exportacao.citacao_abnt(df["texto"], _chamada_fonte(s, df["fonte"]), (df["fonte"] or {}).get("formato_citacao"))
                 else:
                     B += [("rotulo", ROTULOS_NATUREZA_DEF.get(df["natureza"], df["natureza"])), exportacao.p(df["texto"])]
                 if df["referencial"]:
@@ -1152,7 +1151,7 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
                             pend.append({"argumento": a.enunciado[:120], "evidencia_id": e["id"], "trecho": e["fonte"]["trecho"][:160],
                                          "motivos": e["integridade"]["motivos"]})
                             B.append(("alerta", "CITAÇÃO NÃO VERIFICADA — não usar como citação acadêmica: " + "; ".join(e["integridade"]["motivos"]) + "."))
-                        B += exportacao.citacao_abnt(e["fonte"]["trecho"], _chamada_fonte(s, e["fonte"]))
+                        B += exportacao.citacao_abnt(e["fonte"]["trecho"], _chamada_fonte(s, e["fonte"]), e["fonte"].get("formato_citacao"))
                     B.append(("nota", _local(e["fonte"])))
                     if e["nota"]:
                         B += [("rotulo", "Justificativa do pesquisador para a relação"), exportacao.p(e["nota"])]

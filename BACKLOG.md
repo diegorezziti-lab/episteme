@@ -1,43 +1,44 @@
 # Backlog
 
-Atualizado em 19/12/2026, após a etapa 006-C da v0.4.0 (em desenvolvimento). A ordem e o escopo seguem o ROADMAP aprovado; nada aqui está autorizado sem aprovação do Product Owner.
+Atualizado em 20/12/2026, com a v0.4.0 fechada (etapas 006-A a 006-D) e empacotada. A ordem e o escopo seguem o ROADMAP aprovado; nada aqui está autorizado sem aprovação do Product Owner.
 
-## v0.4.0 — etapas 006-A, 006-B e 006-C concluídas no Linux; próximas etapas
+## v0.4.0 — concluída no Linux; aguarda homologação no Windows
 
-Progresso detalhado e como retomar: `docs/PROGRESSO_v0.4.0.md`.
+Progresso detalhado e como retomar: `docs/PROGRESSO_v0.4.0.md`. Não iniciar a v0.5.0 sem autorização.
 
-- [ ] Aguardar a próxima autorização do PO (não iniciar a 006-D nem IA local sem ela; não gerar pacote).
+### Homologação (PO, no Windows)
+- [ ] Seguir `docs/HOMOLOGACAO_WINDOWS_v0.4.0.md` (13 passos): backup, `atualizar.cmd`, dados, busca sem IA, correções visuais, citações e exportações, Investigação, ativação semântica, indexação de poucos documentos, comparação lexical × semântica × híbrida, CPU e memória, interrupção e retomada, reinício.
+- [ ] `scripts\testar.cmd`: esperado 319 de backend (os que exigem numpy e os de OCR real são pulados sem o extra e sem o Tesseract) + 9 de navegador.
+- [ ] Confirmar a autoverificação da variante int8 no Ryzen 5800H (AVX2); se reprovar, instalar a fp32.
+- [ ] Abrir no Word e no Excel os arquivos exportados (no Linux: estrutura OOXML validada e abertos no LibreOffice).
+- [ ] OCR no Windows só se o pesquisador instalar o Tesseract.
 
-### Reservado para a 006-D (PROMPT 006-C §18; não iniciado)
-- [ ] Interface do histórico de versões da célula da matriz.
-- [ ] Consulta e restauração de versões anteriores da estratégia pela interface.
-- [ ] Heurística da citação longa (hoje 240 caracteres, E48).
-- [ ] Testes adicionais dos vínculos com conceitos e matrizes.
-- [ ] Validação real do OCR com Tesseract.
-- [ ] Homologação visual no Windows.
-- [ ] Conferência das exportações no Word e no Excel.
-- [ ] Posição de rolagem da matriz.
-- [ ] Avisos de qualidade de código (ruff, cerca de 230 anteriores).
+### Concluído na 006-D (antes reservado)
+- [x] Histórico de versões da célula na interface; posição de rolagem e célula aberta da matriz preservadas entre telas (E82).
+- [x] Consulta e restauração de versões da estratégia pela interface (E81).
+- [x] Citação curta/longa: faixa limítrofe com decisão do pesquisador (E80).
+- [x] Testes dos vínculos de resultados com células e definições (natureza documental × autoral preservada).
+- [x] OCR real com Tesseract (Linux) em página invertida, usando a rotação de visualização.
+- [x] Busca semântica e híbrida na tela Busca (E79); híbrida além das 2.000 primeiras com mecanismos e trecho semântico (E78).
+- [x] Ruff: riscos reais revisados (nenhum).
 
-### Pendências da 006-C (busca semântica e escala)
-- [ ] Validar no Windows (Ryzen 5800H, AVX2): instalação pelo `ativar-semantica.cmd`, execução da variante int8 (publicada para AVX-512 VNNI), velocidade e memória reais, responsividade com navegador/Word/Excel abertos; metas de 2 s (textual), 5 s (semântica) e +2 GB.
-- [ ] Revisão científica do corpus de validação e das consultas com gabarito (sintéticos, escritos pela engenharia).
-- [ ] Busca semântica na tela Busca da biblioteca (hoje só na Investigação, E73).
-- [ ] Híbrida: páginas além das 2.000 primeiras são montadas com o trecho lexical (o segmento semântico só fica gravado no instantâneo).
+### Decisões de produto pendentes
+- [ ] Meta de 2 s para estratégia lexical com milhares de páginas (25 mil páginas: 2,3–3,0 s no Linux): reduzir o instantâneo detalhado de 2.000 páginas?
+- [ ] Operadores booleanos só em MAIÚSCULAS (E54) e destaque criado no visualizador e vinculado depois: escolhas de engenharia a confirmar.
+
+### Longo prazo (PROMPT 006-D §8; não antecipar)
+- [ ] Backup incremental (hoje compacta todos os originais a cada backup).
+- [ ] Paginação da biblioteca (a listagem carrega todos os documentos; medir e paginar acima de ~10 mil).
 - [ ] Compactação do arquivo de vetores (trechos desativados ocupam espaço até "Apagar e reconstruir").
-- [ ] Listagem da biblioteca carrega todos os documentos e conta páginas de OCR por agrupamento a cada pedido; medir e paginar se passar de ~10 mil documentos.
-- [ ] Backup compacta todos os originais a cada execução (tempo cresce com a biblioteca); avaliar backup incremental.
-- [ ] Investigação: destaque criado no visualizador e vinculado depois (não há criação direta do destaque a partir do resultado, porque os retângulos dependem do visualizador).
-- [ ] Investigação: restaurar uma versão anterior da delimitação ou da estratégia pela interface (o histórico da delimitação aparece na aba Histórico; o da estratégia só pela API `GET /api/estrategias/{id}/versoes`; restaurar é manual).
-- [ ] Investigação: filtro de período usa só o ano aprovado; documentos sem ano ficam fora e são contados à parte (sem opção de incluí-los).
-- [ ] Investigação: ordem dos resultados por bm25 apenas; ordenar por documento/página dentro da execução.
-- [ ] Investigação: comparação lista até 500 páginas por grupo.
-- [ ] Validar no Windows, quando houver entrega: formulários em telas reais, rotação do Bardin digitalizado, exportações abertas no Word/Excel com os novos estilos (alerta, citação longa, larguras do XLSX).
-- [ ] Editor de células: histórico de versões da célula na interface (a API `GET /api/matrizes/celulas/{id}/versoes` existe; a tela mostra só o estado atual).
-- [ ] Reordenar colunas da matriz por arrastar (hoje pelo editor de colunas).
-- [ ] Posição de rolagem da matriz preservada ao trocar de tela (preservada só enquanto a tela está aberta).
-- [ ] Equivalência de metadados além de autores (títulos com subtítulo, editoras abreviadas): hoje a comparação é textual sem distinção de maiúsculas.
-- [ ] Limite curta/longa da citação por linhas reais (hoje 240 caracteres, E48).
+- [ ] Desempenho acima de 100 mil páginas.
+- [ ] Exportação integral do acervo e portabilidade (nenhum projeto pode depender de um único modelo de embeddings: os índices são reconstruíveis e as execuções registram modelo e revisão).
+
+### Outras pendências
+- [ ] Revisão científica do corpus de validação semântica (sintético, escrito pela engenharia).
+- [ ] Investigação: filtro de período sem opção de incluir documentos sem ano; ordem só por relevância dentro da execução; comparação lista até 500 páginas por grupo.
+- [ ] Reordenar colunas da matriz por arrastar.
+- [ ] Equivalência de metadados além de autores (hoje textual).
+- [ ] Aviso de OCR de baixa confiança (no teste, páginas invertidas sem correção deram confiança ~40–48).
 
 ## Pendências da v0.3.0
 

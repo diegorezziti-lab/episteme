@@ -2,6 +2,32 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões seguem SemVer.
 
+## [0.4.0] — 20/12/2026 — Consolidação, estabilidade e distribuição (etapa 006-D)
+
+Fecha a v0.4.0 (etapas 006-A, 006-B, 006-C e 006-D). Revisão de esquema `0008`. Atualização direta da 0.3.0 (revisões 0005 a 0008 em sequência, com backup automático antes). Pacote `Episteme-v0.4.0.zip` sem modelos de IA. Testado no Linux; **nada foi executado no Windows** (homologação em `docs/HOMOLOGACAO_WINDOWS_v0.4.0.md`).
+
+### Adicionado
+- Busca **semântica** e **híbrida** opcionais também na tela **Busca no conteúdo** (E79): lexical continua o padrão; k ajustável; mesmos escopos, agrupamento e paginação; mecanismo que encontrou cada página e similaridade; aviso de que similaridade não é confiabilidade científica; sem limiar.
+- Modelo de embeddings em **processo auxiliar** (E76): ao liberar o modelo, a memória volta ao sistema (o processo principal fica em ~61 MB); falha do modelo vira mensagem e estado "falha do modelo" com "Tentar novamente", sem derrubar o programa nem marcar documentos como erro.
+- **Autoverificação** do modelo ao carregar (E77), com vetores de referência de precisão completa; se a variante int8 não for fiel neste processador, a semântica é recusada com a recomendação da variante fp32. O processador fica registrado em cada execução semântica. "Modelo em uso" pode ser escolhido quando há mais de um instalado.
+- Histórico de resultados além das 2.000 páginas (E78): mecanismos da híbrida e trecho semântico preservados para todas as páginas; trecho **preservado na execução**, **preservado depois** (ao classificar ou vincular) e **recuperado agora** diferenciados na tela e na exportação; comparação do texto por página com aviso quando mudou.
+- Histórico de versões da **estratégia** com "Restaurar como nova versão" (E81).
+- Histórico detalhado da **célula** (valor, natureza, observação, motivo, "Copiar para o editor").
+- Formato da citação direta com **faixa limítrofe** (201–319 caracteres) marcada "a confirmar" e decisão do pesquisador curta/longa, versionada sem invalidar a conferência (E80).
+
+### Corrigido
+- A grade da matriz voltava ao início ao navegar: posição de rolagem, célula aberta e modo expandido agora são preservados (E82).
+- Rolagem horizontal em janela estreita (400 px) na barra da tela Busca e nas abas da Investigação.
+
+### Alterado
+- Versão 0.4.0 em `pyproject.toml`, `episteme/__init__.py` e `package.json` (fecha a E53).
+- Ruff: só riscos reais revisados; nenhum encontrado. Removidas 3 importações e 1 variável sem uso.
+
+### Testes
+- Novos: `tests/test_006d.py` (18 testes: independência da IA em processo com as bibliotecas opcionais bloqueadas, processo auxiliar, falhas do modelo, autoverificação, histórico além do instantâneo, lista compacta v1/v2, migração 0008, busca rápida semântica/híbrida, vínculos de resultado → célula e → definição com natureza preservada, restauração de estratégia, formato limítrofe, estrutura das exportações DOCX/XLSX/MD, OCR de página invertida com Tesseract real) e `tests/e2e/test_fluxo_006d.py` (navegador; usa o modelo real quando configurado).
+- Teste cruzado real com o código da v0.3.0 (`tests/carga/cruzado_v030_v040.py`).
+- Alterados por mudança de requisito: revisão esperada `0007` → `0008`; em `test_006c`, a página fora do instantâneo selecionada passa a ser preservada e a alteração de texto é feita pelo ORM (para atualizar a impressão da página).
+
 ## [0.4.0 — em desenvolvimento] — etapa 006-C — 19/12/2026 — Escala, longevidade e busca semântica local opcional
 
 Etapa sem pacote de distribuição, sem instalador novo, sem IA generativa. Revisão de esquema `0007` (migração testada ida e volta a partir da 0006). Testado só no Linux; nada foi executado no Windows.

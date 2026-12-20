@@ -74,12 +74,17 @@ function ChipEditorial({ r }: { r: ResultadoBusca }) {
   return <span className="chip" title="Paginação editorial ainda não cadastrada para este documento">editorial não identificada</span>;
 }
 
+const ROTULO_ORIGEM: Record<string, string> = { lexical: "lexical", semantico: "semântico" };
+
 function LinhaResultado({ r, q, mostrarTitulo }: { r: ResultadoBusca; q: string; mostrarTitulo: boolean }) {
   return (
     <li>
       {mostrarTitulo && <a className="resultado-titulo" href={linkDocumento(r.documento_id, r.pagina, q)}>{r.titulo ?? "(sem título)"}</a>}
       <a className="chip" href={linkDocumento(r.documento_id, r.pagina, q)} title="Página física: posição no arquivo PDF">pág. física {r.pagina}</a>
       <ChipEditorial r={r} />
+      {r.origens && <span className="chip" title="Mecanismo(s) que encontraram esta página">encontrada por: {r.origens.map((o) => ROTULO_ORIGEM[o] ?? o).join(" + ")}</span>}
+      {r.similaridade != null && <span className="chip" title="Similaridade de cosseno do trecho com a consulta. Indica só a ordem de proximidade segundo o modelo; não é grau de confiança nem relevância científica.">similaridade {r.similaridade.toFixed(3)}</span>}
+      {r.continua_na_pagina != null && <span className="chip" title="O trecho começa nesta página e termina na seguinte">continua na pág. {r.continua_na_pagina}</span>}
       {r.ocorrencias != null && <span className="chip">{r.ocorrencias} ocorrência(s)</span>}
       {r.sequencia_exata != null && r.sequencia_exata > 0 && <span className="chip acento" title="Além das palavras, a página contém a sequência exata digitada">contém a sequência exata</span>}
       {r.origem_texto === "ocr" && <span className="chip atencao" title="Texto reconhecido por OCR: pode conter erros. Confira citações no original.">texto de OCR</span>}
@@ -90,8 +95,19 @@ function LinhaResultado({ r, q, mostrarTitulo }: { r: ResultadoBusca; q: string;
   );
 }
 
-export function Busca({ q, escopo: escopoRota, docs, agrupar = false, ordem = "relevancia", grupos = "relevancia" }: { q: string; escopo?: string; docs?: string[]; agrupar?: boolean; ordem?: string; grupos?: string }) {
+const ROTULO_MECANISMO: Record<string, string> = {
+  lexical: "Lexical (palavras escritas)",
+  semantico: "Semântica (modelo local)",
+  hibrido: "Híbrida (lexical + semântica)",
+};
+
+export function Busca({ q, escopo: escopoRota, docs, agrupar = false, ordem = "relevancia", grupos = "relevancia", mecanismo = "lexical", k }: { q: string; escopo?: string; docs?: string[]; agrupar?: boolean; ordem?: string; grupos?: string; mecanismo?: string; k?: number }) {
   const { avisarErro, projetos, projetoAtivoId } = useEpisteme();
+  const [mec, setMec] = useState(mecanismo);
+  const [kTexto, setKTexto] = useState(k ? String(k) : "");
+  const [semantica, setSemantica] = useState<{ disponivel: boolean; motivo: string | null } | null>(null);
+  useEffect(() => { api.get<{ disponivel: boolean; motivo: string | null }>("/api/semantica").then(setSemantica).catch(() => setSemantica(null)); }, []);
+  useEffect(() => { setMec(mecanismo); setKTexto(k ? String(k) : ""); }, [mecanismo, k]);
   const [consulta, setConsulta] = useState(q);
   const escopoInicial = docs?.length ? "documentos" : escopoRota ?? (projetoAtivoId ? "projeto" : "biblioteca");
   const [escopo, setEscopo] = useState(escopoInicial);
@@ -116,23 +132,26 @@ export function Busca({ q, escopo: escopoRota, docs, agrupar = false, ordem = "r
     api.post<RespostaBusca>("/api/busca", {
       consulta: q, escopo, projeto_id: escopo === "projeto" ? projetoAtivoId : null,
       documentos: escopo === "documentos" ? docs : null, deslocamento, limite: POR_PAGINA, agrupar, ordem, ordenar_grupos: grupos,
+      mecanismo, k: mecanismo !== "lexical" && k ? k : null,
     }).then(
       (r) => { if (vivo) setResp(r); },
       (e) => { if (vivo) { setResp(null); setErro((e as Error).message); } },
     ).finally(() => { if (vivo) setCarregando(false); });
     return () => { vivo = false; };
-  }, [q, escopo, projetoAtivoId, docs?.join(","), deslocamento, agrupar, ordem, grupos, avisarErro]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [q, escopo, projetoAtivoId, docs?.join(","), deslocamento, agrupar, ordem, grupos, mecanismo, k, avisarErro]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Opções de exibição ficam no endereço (preservadas ao voltar de um documento)
   const mudarExibicao = (o: { agrupar?: boolean; ordem?: string; grupos?: string }) => {
     setDeslocamento(0);
-    irPara(linkBusca(q, escopo, escopo === "documentos" ? docs : undefined, { agrupar, ordem, grupos, ...o }).slice(1));
+    irPara(linkBusca(q, escopo, escopo === "documentos" ? docs : undefined, { agrupar, ordem, grupos, mecanismo, k, ...o }).slice(1));
   };
 
+  const kNum = kTexto ? Math.min(2000, Math.max(1, Number(kTexto))) : undefined;
   const enviar = (e: FormEvent) => {
     e.preventDefault();
-    if (consulta.trim()) irPara(linkBusca(consulta.trim(), escopo, escopo === "documentos" ? docs : undefined, { agrupar, ordem, grupos }).slice(1));
+    if (consulta.trim()) irPara(linkBusca(consulta.trim(), escopo, escopo === "documentos" ? docs : undefined, { agrupar, ordem, grupos, mecanismo: mec, k: kNum }).slice(1));
   };
+  const semanticaPedida = mec !== "lexical";
 
   const cob = resp?.cobertura;
   return (
@@ -141,7 +160,7 @@ export function Busca({ q, escopo: escopoRota, docs, agrupar = false, ordem = "r
         <div style={{ flex: 1 }}>
           <h1>Busca no conteúdo</h1>
           <div className="subtitulo">
-            Pesquisa no texto extraído dos PDFs (não filtra a lista de documentos: para isso, use o filtro da Biblioteca). Não é busca semântica: encontra as palavras escritas, ignorando acentos e maiúsculas. Use aspas para a frase exata.
+            Pesquisa no texto extraído dos PDFs (não filtra a lista de documentos: para isso, use o filtro da Biblioteca). A busca lexical, padrão, encontra as palavras escritas, ignorando acentos e maiúsculas; use aspas para a frase exata. As buscas semântica e híbrida são opcionais e dependem do modelo local.
           </div>
         </div>
       </div>
@@ -154,8 +173,29 @@ export function Busca({ q, escopo: escopoRota, docs, agrupar = false, ordem = "r
           <option value="projeto" disabled={!projetoAtivoId}>Projeto ativo{projetoAtivo ? ` (${projetoAtivo.nome_curto ?? projetoAtivo.titulo})` : ""}</option>
           {docs?.length ? <option value="documentos">{docs.length} documento(s) selecionado(s)</option> : null}
         </select>
+        <label htmlFor="mecanismo-busca" className="visualmente-oculto">Modalidade de busca</label>
+        <select id="mecanismo-busca" className="entrada" value={mec} onChange={(e) => setMec(e.target.value)} title="Modalidade de busca">
+          {Object.entries(ROTULO_MECANISMO).map(([v, r]) => (
+            <option key={v} value={v}>{r}{v !== "lexical" && semantica && !semantica.disponivel ? " (indisponível)" : ""}</option>
+          ))}
+        </select>
+        {semanticaPedida && (
+          <>
+            <label htmlFor="k-busca" className="visualmente-oculto">Trechos semânticos recuperados</label>
+            <input id="k-busca" className="entrada" style={{ width: 110 }} inputMode="numeric" placeholder="k = 200" title="Quantos trechos mais próximos a parte semântica recupera (1 a 2000). Padrão: 200."
+              value={kTexto} onChange={(e) => setKTexto(e.target.value.replace(/\D/g, "").slice(0, 4))} />
+          </>
+        )}
         <button type="submit" className="botao primario"><TextSearch aria-hidden /> Buscar</button>
       </form>
+      {semanticaPedida && semantica && !semantica.disponivel && (
+        <div className="aviso atencao" role="note">Busca semântica indisponível ({semantica.motivo}). A busca lexical continua disponível. Veja Configurações → Desempenho e busca semântica.</div>
+      )}
+      {semanticaPedida && (
+        <p className="subtitulo" role="note">
+          A busca semântica devolve os trechos mais próximos da consulta segundo o modelo local, inclusive trechos pouco relevantes. Similaridade indica só a ordem de proximidade: não representa confiabilidade científica. Na híbrida, a expressão também é usada na busca lexical.
+        </p>
+      )}
       <details className="ajuda-sintaxe">
         <summary>Como escrever a busca</summary>
         <ul>
@@ -194,12 +234,20 @@ export function Busca({ q, escopo: escopoRota, docs, agrupar = false, ordem = "r
       {resp && (
         <div style={carregando ? { opacity: 0.6 } : undefined}>
           {resp.total > 0 && ROTULO_MODO[resp.modo] && <p className="subtitulo">{ROTULO_MODO[resp.modo]}.</p>}
+          {resp.mecanismo && (
+            <div className="aviso" role="status">
+              <strong>{ROTULO_MECANISMO[resp.mecanismo]}</strong>: {resp.limite_operacional}.
+              {resp.parametros?.modelo && <> Modelo {resp.parametros.modelo} (revisão {resp.parametros.revisao_modelo?.slice(0, 10)}), k = {resp.parametros.k}{resp.parametros.fusao ? `, fusão ${resp.parametros.fusao.metodo} (k = ${resp.parametros.fusao.k})` : ""}.</>}
+              {resp.cobertura_semantica && <> Cobertura semântica: {resp.cobertura_semantica.documentos_indexados} de {resp.cobertura_semantica.documentos_no_escopo} documento(s) do escopo indexados{resp.cobertura_semantica.documentos_indexados < resp.cobertura_semantica.documentos_no_escopo ? " (os demais não entram na parte semântica)" : ""}{resp.cobertura_semantica.trechos_divergentes_ignorados ? `; ${resp.cobertura_semantica.trechos_divergentes_ignorados} trecho(s) ignorado(s) porque o texto da página mudou depois da indexação` : ""}.</>}
+              {" "}Esta busca rápida não fica registrada; para registro histórico, use uma estratégia na Investigação.
+            </div>
+          )}
           <div className="totais-busca" aria-live="polite">
             {resp.total === 0 ? <span>Nenhuma página encontrada.</span> : (
               <>
                 <span><strong>{resp.total_documentos}</strong> documento(s)</span>
                 <span><strong>{resp.total_paginas}</strong> página(s)</span>
-                <span><strong>{resp.total_ocorrencias}</strong> ocorrência(s){resp.contagem_parcial ? " (contagem parcial)" : ""}</span>
+                {resp.total_ocorrencias != null && <span><strong>{resp.total_ocorrencias}</strong> ocorrência(s){resp.contagem_parcial ? " (contagem parcial)" : ""}</span>}
               </>
             )}
           </div>
@@ -207,7 +255,7 @@ export function Busca({ q, escopo: escopoRota, docs, agrupar = false, ordem = "r
             <div className="grupo-botoes" style={{ marginBottom: 8 }}>
               <label className="caixa"><input type="checkbox" checked={agrupar} onChange={(e) => mudarExibicao({ agrupar: e.target.checked })} /> Agrupar por documento</label>
               <label className="caixa" htmlFor="ordem-busca">Ordenar
-                <select id="ordem-busca" className="entrada" style={{ width: "auto" }} value={ordem} onChange={(e) => mudarExibicao({ ordem: e.target.value })} disabled={agrupar}>
+                <select id="ordem-busca" className="entrada" style={{ width: "auto" }} value={ordem} onChange={(e) => mudarExibicao({ ordem: e.target.value })} disabled={agrupar || !!resp.mecanismo}>
                   <option value="relevancia">por relevância</option>
                   <option value="pagina">por documento e página</option>
                 </select>
@@ -219,7 +267,7 @@ export function Busca({ q, escopo: escopoRota, docs, agrupar = false, ordem = "r
                       <option value="relevancia">por relevância</option>
                       <option value="titulo">por título</option>
                       <option value="ano">por ano</option>
-                      <option value="ocorrencias">por nº de ocorrências</option>
+                      {!resp.mecanismo && <option value="ocorrencias">por nº de ocorrências</option>}
                     </select>
                   </label>
                   <button className="botao discreto" onClick={() => salvarRecolhidos(new Set())}>Expandir todos</button>
@@ -239,7 +287,7 @@ export function Busca({ q, escopo: escopoRota, docs, agrupar = false, ordem = "r
                       {recolhidos.has(g.documento_id) ? <ChevronRight aria-hidden size={15} /> : <ChevronDown aria-hidden size={15} />}
                     </button>
                     <a className="resultado-titulo" href={linkDocumento(g.documento_id, g.paginas[0]?.pagina, resp.consulta)}>{g.titulo ?? "(sem título)"}</a>
-                    <span className="subtitulo">{g.paginas_encontradas} página(s) · {g.ocorrencias} ocorrência(s)</span>
+                    <span className="subtitulo">{g.paginas_encontradas} página(s){g.ocorrencias != null ? ` · ${g.ocorrencias} ocorrência(s)` : ""}</span>
                   </header>
                   {!recolhidos.has(g.documento_id) && (
                     <>

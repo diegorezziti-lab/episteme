@@ -10,8 +10,12 @@
 - Chamada autor-data conforme a NBR 10520:2023: sobrenome em maiúsculas e minúsculas, dentro
   ou fora dos parênteses — ex.: (Silva, 2020, p. 45). Citação direta de até três linhas fica no
   texto, entre aspas duplas; com mais de três linhas, em parágrafo recuado (4 cm), sem aspas.
-  Como o número de linhas depende da diagramação final, usa-se o limite aproximado
-  ``LIMITE_CITACAO_CURTA`` caracteres (≈ três linhas em A4, Times 12, margens de 3 cm e 2 cm).
+  Como o número de linhas depende da diagramação final (fonte, corpo, margens), a 006-D (E80)
+  substituiu o limite único de 240 caracteres por um procedimento transparente: até
+  ``LIMITE_SEGURO_CURTA`` caracteres a citação é curta em qualquer formatação usual; a partir de
+  ``LIMITE_SEGURO_LONGA`` é longa; entre os dois é LIMÍTROFE e a decisão é do pesquisador (enquanto
+  não decidir, usa-se a estimativa de ``LIMITE_CITACAO_CURTA`` e o item é marcado "a confirmar").
+  A escolha do pesquisador, quando registrada na fonte, sempre prevalece.
 - Responsáveis pela obra (organizador, editor) entram como "(org.)"/"(ed.)" quando não há autor.
 """
 
@@ -24,12 +28,35 @@ from episteme.modelos import Documento, MetadadoDocumento
 from episteme.servicos import autores as A
 
 Segmento = dict  # {"texto": str, "negrito": bool}
-LIMITE_CITACAO_CURTA = 240
+LIMITE_CITACAO_CURTA = 240  # estimativa para a faixa limítrofe: A4, margens 3 cm/2 cm (16 cm), Times 12 ≈ 80–95 caracteres/linha
+# Faixa segura (006-D, E80): 200 caracteres cabem em 3 linhas mesmo com ~67 caracteres/linha (fontes
+# largas, corpo 12); 320 caracteres passam de 3 linhas mesmo com ~106 caracteres/linha.
+LIMITE_SEGURO_CURTA = 200
+LIMITE_SEGURO_LONGA = 320
 _PARTICULAS = {"de", "da", "do", "das", "dos", "e", "di", "del", "van", "von", "der", "la", "le"}
 
 
-def citacao_longa(trecho: str) -> bool:
-    return len(" ".join((trecho or "").split())) > LIMITE_CITACAO_CURTA
+def formato_citacao(trecho: str, escolha: str | None = None) -> dict:
+    """Curta ou longa (NBR 10520:2023: até três linhas no texto, entre aspas; mais de três, em
+    parágrafo recuado, sem aspas), com o critério usado. ``escolha`` é a decisão do pesquisador."""
+    n = len(" ".join((trecho or "").split()))
+    if escolha in ("curta", "longa"):
+        return {"longa": escolha == "longa", "criterio": "pesquisador", "limitrofe": False, "caracteres": n,
+                "descricao": f"citação {escolha} por decisão do pesquisador"}
+    if n <= LIMITE_SEGURO_CURTA:
+        return {"longa": False, "criterio": "automatico", "limitrofe": False, "caracteres": n,
+                "descricao": f"citação curta: {n} caracteres cabem em até três linhas em qualquer formatação usual"}
+    if n >= LIMITE_SEGURO_LONGA:
+        return {"longa": True, "criterio": "automatico", "limitrofe": False, "caracteres": n,
+                "descricao": f"citação longa: {n} caracteres passam de três linhas em qualquer formatação usual"}
+    longa = n > LIMITE_CITACAO_CURTA
+    return {"longa": longa, "criterio": "estimativa", "limitrofe": True, "caracteres": n,
+            "descricao": (f"formato a confirmar pelo pesquisador: {n} caracteres podem ocupar três linhas ou mais, conforme a "
+                          f"fonte e as margens do trabalho; apresentada provisoriamente como {'longa' if longa else 'curta'}")}
+
+
+def citacao_longa(trecho: str, escolha: str | None = None) -> bool:
+    return formato_citacao(trecho, escolha)["longa"]
 
 
 def _caixa_mista(nome: str) -> str:

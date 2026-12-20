@@ -216,9 +216,9 @@ button.link { background: none; border: none; padding: 0; font: inherit; color: 
 .busca-global input { background: transparent; border: none; color: var(--cor-barra-texto); padding: 5px 0; width: 260px; font-size: var(--escala-sm); }
 .busca-global input::placeholder { color: var(--cor-barra-suave); }
 .busca-global:focus-within { border-color: var(--cor-acento); }
-.barra-busca { display: flex; gap: var(--espaco-2); margin-bottom: var(--espaco-2); }
-.barra-busca input { flex: 1; }
-.barra-busca select { width: auto; }
+.barra-busca { display: flex; flex-wrap: wrap; gap: var(--espaco-2); margin-bottom: var(--espaco-2); }
+.barra-busca input[type="search"] { flex: 1 1 260px; min-width: 0; }
+.barra-busca select { width: auto; max-width: 100%; min-width: 0; }
 .ajuda-sintaxe { margin-bottom: var(--espaco-3); font-size: var(--escala-sm); color: var(--cor-texto-suave); }
 .ajuda-sintaxe ul { margin: 6px 0; }
 .resultados-busca { list-style: none; padding: 0; margin: 0; }
@@ -306,7 +306,7 @@ button.link { background: none; border: none; padding: 0; font: inherit; color: 
 .contexto-titulo { font-family: var(--fonte-leitura); font-weight: 600; }
 
 /* ---------- v0.2.1: abas do painel, paginação editorial, busca ---------- */
-.abas.painel { margin: var(--espaco-2) 0 var(--espaco-3); }
+.abas.painel { margin: var(--espaco-2) 0 var(--espaco-3); flex-wrap: wrap; }
 .abas.painel .aba { flex: 0 1 auto; padding: 8px 10px; }
 .tabela-paginacao { width: 100%; border-collapse: collapse; font-size: var(--escala-sm); }
 .tabela-paginacao th, .tabela-paginacao td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--cor-borda); }
@@ -493,3 +493,10 @@ progress { display: block; width: 100%; max-width: 360px; height: 6px; accent-co
 .textLayer[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
 .textLayer[data-main-rotation="180"] { transform: rotate(180deg) translate(-100%, -100%); }
 .textLayer[data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }
+
+/* 006-D: históricos de versões (estratégia, célula) */
+.lista-versoes { list-style: none; padding-left: 0; margin: 8px 0; display: grid; gap: 8px; }
+.lista-versoes > li { border-left: 3px solid var(--cor-borda, #ccc); padding: 4px 0 4px 10px; min-width: 0; }
+.quebra { overflow-wrap: anywhere; white-space: pre-wrap; }
+.propriedades.compacta { margin: 4px 0; }
+.historico-celula { margin-top: 8px; }

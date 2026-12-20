@@ -15,6 +15,8 @@ interface EstadoSemantica {
   indice: { documentos: Record<string, number>; segmentos_ativos: number; segmentos_inativos: number; fila: number; bytes_vetores: number;
     bytes_metadados: number; bytes_por_segmento: number | null; compativel: boolean } | null;
   erros?: { documento_id: string; erro: string }[]; erro_indice?: string; documentos_biblioteca: number; requisitos: Record<string, string>;
+  falha_modelo?: string | null; processo_modelo?: number | null;
+  autoverificacao?: { executada: boolean; motivo?: string; cosseno_minimo?: number; limiar?: number; aprovada?: boolean } | null;
 }
 
 const ESPERA: Record<string, string> = { inativa: "busca semântica desativada", pausada: "pausada pelo pesquisador" };
@@ -71,10 +73,13 @@ export function DesempenhoSemantica() {
         disponível. Proximidade não é prova, causalidade, qualidade metodológica nem grau de confiança.
       </p>
       <dl className="propriedades">
-        <dt>Situação</dt><dd>{e.disponivel ? "disponível nas estratégias de investigação" : `indisponível (${e.motivo})`}</dd>
+        <dt>Situação</dt><dd>{e.disponivel ? "disponível na Busca no conteúdo e nas estratégias de investigação" : `indisponível (${e.motivo})`}</dd>
         <dt>Dependências opcionais</dt><dd>{e.dependencias ? "instaladas" : `não instaladas (${e.motivo_dependencias})`}</dd>
         <dt>Modelo</dt><dd>{e.modelo ? <>{e.modelo.nome} — <span className="mono">{e.modelo.repositorio}</span>, revisão <span className="mono">{e.modelo.revisao.slice(0, 12)}</span>, licença {e.modelo.licenca}, {e.modelo.dimensao} dimensões</> : "nenhum instalado"}</dd>
-        <dt>Modelo na memória</dt><dd>{e.modelo_carregado ? "carregado" : "não carregado"}</dd>
+        <dt>Modelo na memória</dt><dd>{e.modelo_carregado ? `carregado em processo auxiliar${e.processo_modelo ? ` (nº ${e.processo_modelo})` : ""}; ao liberar, a memória volta ao sistema` : "não carregado"}</dd>
+        {e.autoverificacao && <><dt>Verificação neste processador</dt><dd>{e.autoverificacao.executada
+          ? `${e.autoverificacao.aprovada ? "aprovada" : "reprovada"}: vetores de frases de teste comparados com a referência de precisão completa (cosseno mínimo ${e.autoverificacao.cosseno_minimo}, limiar ${e.autoverificacao.limiar}). Verificação técnica do funcionamento, não de qualidade científica.`
+          : `não executada (${e.autoverificacao.motivo})`}</dd></>}
         <dt>Requisitos</dt><dd>{Object.values(e.requisitos).join("; ")}.</dd>
       </dl>
       {!e.modelo && (
@@ -82,6 +87,20 @@ export function DesempenhoSemantica() {
           O Episteme não baixa modelos sozinho. Para ativar, siga o procedimento “Busca semântica local (opcional)” do README:
           instalar as dependências opcionais e o modelo com o comando indicado, que mostra procedência, licença, revisão e tamanho e confere o SHA-256 de cada arquivo.
         </div>
+      )}
+      {e.falha_modelo && (
+        <div className="aviso erro secao-compacta" role="alert">
+          Falha do modelo semântico: {e.falha_modelo}. Nenhum documento foi marcado com erro; a fila foi mantida. A busca lexical e o restante do Episteme continuam funcionando.
+          {" "}<button className="botao pequeno" onClick={() => void acao("retomar", "Nova tentativa solicitada.")}>Tentar novamente</button>
+        </div>
+      )}
+      {e.modelos_instalados.length > 1 && (
+        <label className="campo secao-compacta"><span>Modelo em uso (variantes instaladas)</span>
+          <select className="entrada" aria-label="Modelo em uso" value={c.modelo ?? ""} onChange={(ev) => void mudar({ modelo: ev.target.value })}>
+            {e.modelos_instalados.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+          </select>
+          <span className="subtitulo">Cada modelo tem índice próprio: trocar de modelo exige indexar de novo; o índice do outro modelo é mantido.</span>
+        </label>
       )}
       <div className="grupo-botoes secao-compacta">
         <label className="caixa"><input type="checkbox" checked={c.ativa} disabled={!e.modelo && !c.ativa} onChange={(ev) => void mudar({ ativa: ev.target.checked })} /> Busca semântica ativada</label>

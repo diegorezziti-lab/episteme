@@ -8,7 +8,6 @@ import json
 import time
 import urllib.error
 
-import pytest
 from conftest import importar, indexar
 from pdf_sintetico import gerar_pdf
 

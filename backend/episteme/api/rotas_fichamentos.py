@@ -127,6 +127,8 @@ class FonteAlteracao(BaseModel):
     trecho: str | None = Field(default=None, max_length=20000)
     pagina_editorial: str | None = Field(default=None, max_length=40)
     motivo: str | None = Field(default=None, max_length=200)
+    # 006-D (E80): formato da citação direta decidido pelo pesquisador ("" volta ao critério automático)
+    formato_citacao: str | None = Field(default=None, pattern="^(curta|longa|)$")
 
 
 class ReutilizarEntrada(BaseModel):
@@ -624,6 +626,8 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
         if mudou:
             sincronizar_textos(s, fo)
             auditoria.registrar(s, "fonte_alterada", "fonte", fo.id, f"versão {fo.versao}")
+        if "formato_citacao" in campos and (dados.formato_citacao or None) != fo.formato_citacao:
+            fontes.registrar_formato(s, fo, dados.formato_citacao or None)
         s.commit()
         return fontes.fonte_saida(fo, _titulos(s, [fo.documento_id] if fo.documento_id else []))
 
@@ -682,12 +686,15 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             )
         if fo.origem_texto == "ocr":
             avisos.append("trecho de OCR: confira a transcrição no original")
-        longa = abnt.citacao_longa(fo.trecho)
+        fmt = abnt.formato_citacao(fo.trecho, fo.formato_citacao)
+        longa = fmt["longa"]
+        if fmt["limitrofe"]:
+            avisos.append(fmt["descricao"])
         texto = f"{fo.trecho} {ch['texto']}." if longa else f"“{fo.trecho}” {ch['texto']}."
         rascunho = integ["estado"] == "bloqueada"
         if rascunho:
             texto = "[RASCUNHO — CITAÇÃO NÃO VERIFICADA: " + "; ".join(integ["motivos"]) + "] " + texto
-        return {**base, "citacao": texto, "longa": longa, "avisos": avisos + integ["motivos"], "integridade": integ,
+        return {**base, "citacao": texto, "longa": longa, "formato": fmt, "avisos": avisos + integ["motivos"], "integridade": integ,
                 "rascunho": rascunho}
 
     # ---------- exportação ----------
@@ -730,7 +737,7 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
                     pend.append({"fichamento": f.titulo, "item_id": t["id"], "fonte_id": fo["id"] if fo else None,
                                  "trecho": t["texto"][:160], "motivos": integ["motivos"]})
                     B.append(("alerta", "CITAÇÃO NÃO VERIFICADA — não usar como citação acadêmica: " + "; ".join(integ["motivos"]) + "."))
-                B += exportacao.citacao_abnt(t["texto"], t.get("chamada", {}).get("texto", ""))
+                B += exportacao.citacao_abnt(t["texto"], t.get("chamada", {}).get("texto", ""), (fo or {}).get("formato_citacao"))
             else:
                 B.append(exportacao.p(t["texto"]))
             if fo:

@@ -438,6 +438,31 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
                          .order_by(RegistroVersao.versao.desc())).scalars().all()
         return {"versao_atual": e.versao, "versoes": [{"versao": r.versao, "motivo": r.motivo, "criado_em": r.criado_em, "dados": r.dados} for r in regs]}
 
+    @app.post("/api/estrategias/{eid}/restaurar")
+    def restaurar_estrategia(eid: str, versao: int = Query(ge=1), s: Session = Depends(sessao)):
+        """Restaura o conteúdo de uma versão anterior como uma NOVA versão (006-D). O histórico não é
+        apagado: a versão atual vai para o histórico, e as execuções antigas continuam como estão."""
+        e = _estr(s, eid)
+        r = s.execute(select(RegistroVersao).where(RegistroVersao.entidade == "estrategia", RegistroVersao.entidade_id == eid,
+                                                   RegistroVersao.versao == versao)).scalar_one_or_none()
+        if r is None:
+            raise NaoEncontrado("Versão da estratégia não encontrada no histórico.")
+        d = r.dados or {}
+        _versao(s, "estrategia", e.id, e.versao, {"nome": e.nome, "expressao": e.expressao, "termos": e.termos,
+                                                   "escopo": e.escopo, "notas": e.notas, "mecanismo": e.mecanismo,
+                                                   "parametros": e.parametros}, f"restauração da versão {versao}")
+        e.versao += 1
+        e.nome = d.get("nome") or e.nome
+        e.expressao = d.get("expressao") or e.expressao
+        e.termos = d.get("termos") if d.get("termos") is not None else e.termos
+        e.escopo = d.get("escopo") if d.get("escopo") is not None else e.escopo
+        e.notas = d.get("notas")
+        e.mecanismo = d.get("mecanismo") or "lexical"  # versões da 006-B não tinham mecanismo: eram lexicais
+        e.parametros = inv.limpar_parametros(d.get("parametros"))
+        auditoria.registrar(s, "estrategia_restaurada", "estrategia_busca", e.id, f"versão {versao} restaurada como versão {e.versao}")
+        s.commit()
+        return _estrategia_saida(e, _ultimas(s, e.investigacao_id).get(e.id))
+
     @app.delete("/api/estrategias/{eid}")
     def excluir_estrategia(eid: str, s: Session = Depends(sessao)):
         """As execuções já registradas permanecem no histórico (com o nome e a expressão gravados)."""
@@ -971,7 +996,7 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
                         pend.append({"investigacao": i.titulo, "fonte_id": fo.id, "trecho": (fo.trecho or "")[:160], "motivos": integ["motivos"]})
                         B.append(("alerta", "CITAÇÃO NÃO VERIFICADA — não usar como citação acadêmica: " + "; ".join(integ["motivos"]) + "."))
                     ch = abnt.chamada(s, fo.documento_id, fo.pagina_editorial, fo.pagina_editorial_origem, fo.pagina)
-                    B += exportacao.citacao_abnt(fo.trecho, ch["texto"])
+                    B += exportacao.citacao_abnt(fo.trecho, ch["texto"], fo.formato_citacao)
                     if ch["pendencias"]:
                         B.append(("nota", "Pendências da citação: " + "; ".join(ch["pendencias"]) + "."))
                 elif fo.trecho:

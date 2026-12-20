@@ -1,4 +1,4 @@
-# Arquitetura técnica — Episteme v0.3.0 (com as etapas 006-A, 006-B e 006-C da v0.4.0 em desenvolvimento)
+# Arquitetura técnica — Episteme v0.4.0
 
 O documento conceitual original está em [docs/especificacao/ARCHITECTURE.md](docs/especificacao/ARCHITECTURE.md). Este arquivo descreve **o que está implementado** e as regras para os próximos incrementos.
 
@@ -12,6 +12,8 @@ Navegador (React + PDF.js)  ⇄  FastAPI/Uvicorn (127.0.0.1)  ⇄  SQLite (WAL)
                                         ├─ indexador (thread única: PDFium → páginas → FTS5, gravação em lotes curtos)
                                         ├─ executor de tarefas (thread única: OCR local por página, sob demanda)
                                         ├─ Tesseract (opcional, instalado pelo pesquisador; chamado como subprocesso)
+                                        ├─ fila semântica (opcional; thread própria) ⇄ processo auxiliar do modelo
+                                        │     (python -m episteme.semantica_processo; stdin/stdout, sem rede; E76)
                                         ├─ originais/ (PDFs somente leitura, nomeados por SHA-256)
                                         ├─ backups/   (.zip com manifesto)
                                         └─ logs/      (sem conteúdo de documentos)
@@ -162,6 +164,15 @@ Componentes: `servicos/consulta_booleana.py` (analisador recursivo → FTS5, E54
 | `classificacao_resultado.execucao_id` | execução de onde a página foi classificada (páginas fora do instantâneo, E64) |
 | `resultado_execucao.recuperacao` | mecanismos que encontraram a página, segmento semântico e similaridade |
 
+### Revisão 0008 (v0.4.0, etapa 006-D: histórico além do instantâneo e formato da citação)
+
+| Tabela / coluna | Finalidade |
+|---|---|
+| `pagina.impressao` | 16 hex do SHA-256 do texto da página, mantida por evento do ORM em `Pagina.texto` e preenchida pela migração em lotes; permite dizer, página a página, se o texto mudou desde a execução sem guardar o texto (E78) |
+| `execucao_busca.paginas_compactadas` (formato v2, `EPC2`) | além de documento, página e pontuação: mecanismos (lexical/semântico), posição do trecho semântico, similaridade e impressão da página; o formato v1 continua legível |
+| `resultado_execucao.impressao_pagina`, `preservado_apos_execucao`, `preservado_em`, `texto_igual_ao_da_execucao` | trecho de página fora do instantâneo guardado quando o pesquisador classifica ou vincula; diferencia "preservado na execução", "preservado depois" e "recuperado agora" |
+| `fonte_documental.formato_citacao` | decisão do pesquisador entre citação curta e longa (NULL = critério automático; E80) |
+
 ### Camadas (006-C, E65)
 
 1. **Permanente** — `episteme.db` (documentos, páginas e textos, metadados, projetos, fontes, anotações, fichamentos, matrizes, conceitos, argumentos, investigações, execuções) e `originais/`. Vai inteiro para o backup. Não depende de nenhum índice nem de modelo.
@@ -177,6 +188,14 @@ Componentes: `servicos/consulta_booleana.py` (analisador recursivo → FTS5, E54
 - **Fila** (`ServicoSemantico`): thread própria, um documento por vez, lotes do perfil, pausa persistente, cancelamento, espera OCR e indexação de texto por padrão, cede a vez à interface (`Prioridade`), refaz documento cujo texto mudou.
 - **Consulta**: k trechos mais próximos → páginas (melhor trecho); híbrido por RRF; trechos recortados do texto atual e conferidos.
 - **Rotas**: `api/rotas_semantica.py` (`/api/semantica…`); interface em `componentes/DesempenhoSemantica.tsx` (Configurações) e no editor de estratégia da Investigação.
+
+### Consolidação (006-D, E76–E82)
+
+- **Processo auxiliar do modelo** (`semantica.CodificadorProcesso` ↔ `episteme/semantica_processo.py`): o `Codificador` roda num processo filho aberto sob demanda; protocolo de quadros (4 bytes de tamanho + cabeçalho JSON, depois N×D float32). Liberar o modelo encerra o processo e devolve a memória. Morte do processo → `ErroModelo` (409) e `falha_modelo` no serviço; a fila espera o pesquisador ("Tentar novamente" = `retomar`).
+- **Autoverificação** (`semantica.autoverificar`): sondas sintéticas comparadas com `servicos/referencia_semantica.json` (fp32, por `repositório@revisão`), cosseno mínimo 0,98; reprovada → semântica indisponível com recomendação da fp32.
+- **Busca rápida por mecanismo** (`servicos/busca_mecanismos.py`): `/api/busca` com `mecanismo` = `semantico`/`hibrido` usa os mesmos mecanismos da Investigação sobre o escopo da tela; `lexical` continua em `busca.buscar` sem mudança.
+- **Histórico além do instantâneo**: `recuperacao.compactar/descompactar_detalhes` (v2), `investigacao.montar_fora_do_instantaneo` (comparação por página, trecho semântico reconstruído do texto atual quando a página não mudou) e `investigacao.preservar_resultado`.
+- **Citação**: `abnt.formato_citacao` (curta ≤ 200, longa ≥ 320, limítrofe entre os dois, decisão do pesquisador prevalece); `fontes.registrar_formato` versiona sem invalidar a conferência.
 
 ### Indexação sem travar a interface (SIS-002, v0.3.0)
 
@@ -273,11 +292,12 @@ O encerramento acontece pela rota `/api/sistema/encerrar` (botão na interface o
 - `backend/tests/` (pytest): segurança, projetos, notas, biblioteca, backup, sistema, estabilização (TEC), indexação, busca, organização (sugestões, coleções, destaques, anotações), migração entre versões, normalização, busca exata, paginação editorial, biblioteca v0.2.1 (inclusive 500 registros, 30 coleções e 100 etiquetas), atualização por ZIP e ciclos de reinício do serviço. Usam pastas temporárias e PDFs sintéticos gerados por `tests/pdf_sintetico.py` (que também gera rótulos de página, propriedades e sumário). Nos testes, a fila de indexação é processada de forma síncrona; um teste cobre a thread real.
 - `backend/tests/e2e/` (marcador `e2e`): inicia o Episteme como processo real e percorre o fluxo no navegador (Chrome no Linux, Edge no Windows).
 - `backend/tests/test_v030.py`: testes 1–22 do PROMPT 005 (OCR real quando o Tesseract com `por` está instalado; senão os dois testes de OCR real são pulados e o restante roda). `backend/tests/corpus_sintetico.py` gera livros, artigos em duas colunas, páginas só com imagem e PDFs sem texto. `backend/tests/carga/medir_carga.py` é o teste de carga (≈25 PDFs, > 5.500 páginas).
+- `backend/tests/test_006a.py` … `test_006d.py`: etapas da v0.4.0. O `test_006d` inclui um processo com as bibliotecas opcionais bloqueadas, falhas do processo do modelo, exportações validadas como pacotes OOXML e OCR real de página invertida (pulado sem Tesseract). `tests/carga/cruzado_v030_v040.py` é o teste cruzado com o código real da v0.3.0.
 - `scripts/verificar_contraste.py`: verifica o contraste WCAG dos tokens visuais.
 
 ## Regras para os próximos incrementos
 
-- Toda mudança de esquema passa por uma nova migração Alembic com teste. Nunca editar migrações publicadas (0001, 0002, 0003, 0004, 0005).
+- Toda mudança de esquema passa por uma nova migração Alembic com teste. Nunca editar migrações publicadas (0001 a 0008).
 - Nenhuma chamada de rede de saída sem decisão aprovada e sem teste correspondente. A única existente é a consulta ao Crossref (E30), só por ação explícita.
 - Cores só pelos tokens de `tokens.css`, nunca valores soltos nos componentes.
 - Módulos ainda não implementados aparecem apenas como "Planejado", sem telas.

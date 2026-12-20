@@ -208,6 +208,12 @@ export interface ResultadoBusca {
   sequencia_exata?: number | null;
   pagina_editorial?: { inicio: string | null; fim: string | null; origem: string; confirmada: boolean } | null;
   somente_variante?: boolean;
+  // 006-D: busca semântica/híbrida na tela Busca
+  trecho_semantico?: boolean;
+  origens?: string[];
+  similaridade?: number | null;
+  continua_na_pagina?: number | null;
+  posicao?: number;
 }
 
 export interface ItemBusca { tipo: "expressao" | "palavra"; texto: string; palavras: string[]; prefixo: boolean }
@@ -216,7 +222,7 @@ export interface GrupoBusca {
   documento_id: string;
   titulo: string | null;
   paginas_encontradas: number;
-  ocorrencias: number;
+  ocorrencias: number | null;
   paginas: ResultadoBusca[];
 }
 
@@ -230,13 +236,19 @@ export interface Cobertura {
 
 export interface RespostaBusca {
   consulta: string;
-  modo: "exata" | "palavras" | "misto";
+  modo: "exata" | "palavras" | "misto" | "mecanismo";
+  mecanismo?: "semantico" | "hibrido";
+  rotulo_mecanismo?: string;
+  aviso?: string;
+  limite_operacional?: string | null;
+  cobertura_semantica?: { documentos_no_escopo: number; documentos_indexados: number; trechos_divergentes_ignorados: number; k: number; trechos_recuperados: number } | null;
+  parametros?: { k?: number; modelo?: string; revisao_modelo?: string; fusao?: { metodo: string; k: number } | null; consulta_semantica?: string; processador?: string };
   itens: ItemBusca[];
   termos: string[];
   total: number;
   total_paginas: number;
   total_documentos: number;
-  total_ocorrencias: number;
+  total_ocorrencias: number | null;
   contagem_parcial: boolean;
   agrupado: boolean;
   resultados: ResultadoBusca[];
@@ -360,6 +372,8 @@ export interface Fonte {
   integridade?: Integridade;
   usos?: { modulo: string; id: string; titulo: string; projeto_id: string | null }[];
   equivalentes?: number;
+  formato_citacao?: "curta" | "longa" | null;
+  formato?: { longa: boolean; criterio: "pesquisador" | "automatico" | "estimativa"; limitrofe: boolean; caracteres: number; descricao: string };
 }
 export interface Integridade { estado: "valida" | "bloqueada" | "nao_se_aplica"; motivos: string[]; exige_justificativa: boolean }
 
@@ -504,7 +518,9 @@ export interface Investigacao {
 }
 export interface ClassificacaoInv { classe: string; rotulo: string; justificativa: string | null; nota: string | null; registrada: boolean; versao?: number }
 export interface ResultadoInv {
-  id: string | null; execucao_id: string; instantaneo?: boolean; texto_igual_ao_da_execucao?: boolean;
+  id: string | null; execucao_id: string; instantaneo?: boolean; texto_igual_ao_da_execucao?: boolean | null;
+  preservado_apos_execucao?: boolean; preservado_em?: string | null; trecho_recuperado_agora?: boolean; comparacao_texto?: "página" | "documento" | null;
+  posicao_na_execucao?: number | null; aviso_trecho?: string;
   recuperacao?: { origens: string[]; segmento: { inicio: number; fim: number; pagina_fim: number; similaridade?: number } | null } | null; ordem: number; documento_id: string; titulo: string | null; arquivo_sha256: string | null; pagina: number;
   pagina_editorial: { inicio?: string | null; fim?: string | null; origem?: string; confirmada?: boolean } | null;
   origem_texto: string | null; estado_pagina: string | null; pontuacao: number | null; ocorrencias: number | null;

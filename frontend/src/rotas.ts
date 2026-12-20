@@ -7,7 +7,7 @@ export type Rota =
   | { nome: "projeto"; id: string }
   | { nome: "biblioteca" }
   | { nome: "documento"; id: string; pagina?: number; busca?: string }
-  | { nome: "busca"; q: string; escopo?: string; docs?: string[]; agrupar?: boolean; ordem?: string; grupos?: string }
+  | { nome: "busca"; q: string; escopo?: string; docs?: string[]; agrupar?: boolean; ordem?: string; grupos?: string; mecanismo?: string; k?: number }
   | { nome: "configuracoes" }
   | { nome: "fichamentos"; id?: string }
   | { nome: "evidencias"; aba: "matrizes" | "conceitos" | "argumentos"; id?: string }
@@ -44,6 +44,8 @@ export function lerRota(hash: string): Rota {
         agrupar: params.get("agrupar") === "1",
         ordem: params.get("ordem") ?? undefined,
         grupos: params.get("grupos") ?? undefined,
+        mecanismo: params.get("mecanismo") ?? undefined,
+        k: params.get("k") ? Number(params.get("k")) : undefined,
       };
     case "configuracoes":
       return { nome: "configuracoes" };
@@ -74,13 +76,15 @@ export function linkDocumento(id: string, pagina?: number, busca?: string): stri
   return `#/documentos/${encodeURIComponent(id)}${q ? `?${q}` : ""}`;
 }
 
-export function linkBusca(q: string, escopo?: string, docs?: string[], opcoes?: { agrupar?: boolean; ordem?: string; grupos?: string }): string {
+export function linkBusca(q: string, escopo?: string, docs?: string[], opcoes?: { agrupar?: boolean; ordem?: string; grupos?: string; mecanismo?: string; k?: number }): string {
   const p = new URLSearchParams({ q });
   if (escopo) p.set("escopo", escopo);
   if (docs?.length) p.set("docs", docs.join(","));
   if (opcoes?.agrupar) p.set("agrupar", "1");
   if (opcoes?.ordem && opcoes.ordem !== "relevancia") p.set("ordem", opcoes.ordem);
   if (opcoes?.grupos && opcoes.grupos !== "relevancia") p.set("grupos", opcoes.grupos);
+  if (opcoes?.mecanismo && opcoes.mecanismo !== "lexical") p.set("mecanismo", opcoes.mecanismo);
+  if (opcoes?.k && opcoes.mecanismo && opcoes.mecanismo !== "lexical") p.set("k", String(opcoes.k));
   return `#/busca?${p.toString()}`;
 }
 

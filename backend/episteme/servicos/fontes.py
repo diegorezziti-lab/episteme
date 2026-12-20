@@ -33,6 +33,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from episteme.modelos import Destaque, Documento, FonteDocumental, Pagina, PaginaEditorial, agora
+from episteme.servicos import abnt
 from episteme.servicos.erros import ErroEpisteme, NaoEncontrado
 
 ORIGENS_EDITORIAL = (
@@ -311,7 +312,7 @@ def instantaneo_fonte(f: FonteDocumental) -> dict:
         (c, getattr(f, c)) for c in (
             "documento_id", "arquivo_sha256", "pagina", "pagina_editorial", "pagina_editorial_origem", "trecho",
             "origem_texto", "verificacao", "verificacao_detalhe", "conferido_em", "conferencia_resultado",
-            "conferencia_justificativa", "conferencia_nota", "versao",
+            "conferencia_justificativa", "conferencia_nota", "versao", "formato_citacao",
         ))}
 
 
@@ -364,6 +365,17 @@ def alterar_fonte(
 
 
 
+def registrar_formato(s: Session, f: FonteDocumental, formato: str | None) -> None:
+    """Decisão do pesquisador sobre curta/longa (E80), com versão registrada. Não altera trecho nem
+    localização, por isso não invalida a conferência."""
+    from episteme.modelos import RegistroVersao  # noqa: PLC0415
+
+    s.add(RegistroVersao(entidade="fonte", entidade_id=f.id, versao=f.versao or 1, dados=instantaneo_fonte(f),
+                         motivo=f"formato da citação: {formato or 'critério automático'}"))
+    f.versao = (f.versao or 1) + 1
+    f.formato_citacao = formato
+
+
 def fonte_saida(f: FonteDocumental | None, titulos: dict[str, str] | None = None) -> dict | None:
     if f is None:
         return None
@@ -389,6 +401,8 @@ def fonte_saida(f: FonteDocumental | None, titulos: dict[str, str] | None = None
         "divergente": divergente(f),
         "versao": f.versao or 1,
         "origem_fonte_id": f.origem_fonte_id,
+        "formato_citacao": f.formato_citacao,
+        "formato": abnt.formato_citacao(f.trecho, f.formato_citacao),
     }
 
 
@@ -401,7 +415,7 @@ def copiar_fonte(s: Session, f: FonteDocumental | None) -> FonteDocumental | Non
     n = FonteDocumental(**{c: getattr(f, c) for c in (
         "documento_id", "arquivo_sha256", "pagina", "pagina_editorial", "pagina_editorial_origem", "trecho",
         "origem_texto", "destaque_id", "verificacao", "verificacao_detalhe", "verificado_em", "conferido_em",
-        "conferencia_nota", "conferencia_resultado", "conferencia_justificativa", "conferencia_verificacao",
+        "conferencia_nota", "conferencia_resultado", "conferencia_justificativa", "conferencia_verificacao", "formato_citacao",
     )})
     n.origem_fonte_id = f.id
     n.versao = 1

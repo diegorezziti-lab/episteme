@@ -68,7 +68,20 @@ export function FonteInfo({ f, aoMudar, compacta, integridade, tipo }: {
         <SeloIntegridade integ={integ} />
         {f.origem_fonte_id && <span className="chip" title="Fonte reaproveitada de outro registro (cópia vinculada)">fonte reaproveitada</span>}
         {(f.versao ?? 1) > 1 && <span className="chip" title="A fonte foi corrigida; as versões anteriores ficam no histórico">versão {f.versao}</span>}
+        {tipo !== "indireta" && f.trecho && f.formato && (
+          <span className={`chip${f.formato.limitrofe ? " atencao" : ""}`} title={f.formato.descricao}>
+            {f.formato.longa ? "citação longa" : "citação curta"}{f.formato.criterio === "pesquisador" ? " (sua decisão)" : f.formato.limitrofe ? " (a confirmar)" : ""}
+          </span>
+        )}
       </div>
+      {!compacta && aoMudar && tipo !== "indireta" && f.trecho && f.formato && (f.formato.limitrofe || f.formato.criterio === "pesquisador") && (
+        <div className="grupo-botoes pequeno" role="group" aria-label="Formato da citação direta">
+          <span className="subtitulo">{f.formato.descricao}. Formato na ABNT (NBR 10520:2023): até três linhas no texto, entre aspas; mais de três, em parágrafo recuado, sem aspas.</span>
+          <button className={`botao discreto${f.formato_citacao === "curta" ? " ativo" : ""}`} aria-pressed={f.formato_citacao === "curta"} onClick={() => void atualizar(api.put<Fonte>(`/api/fontes/${f.id}`, { formato_citacao: "curta" }))}>Curta</button>
+          <button className={`botao discreto${f.formato_citacao === "longa" ? " ativo" : ""}`} aria-pressed={f.formato_citacao === "longa"} onClick={() => void atualizar(api.put<Fonte>(`/api/fontes/${f.id}`, { formato_citacao: "longa" }))}>Longa</button>
+          {f.formato_citacao && <button className="botao discreto" onClick={() => void atualizar(api.put<Fonte>(`/api/fontes/${f.id}`, { formato_citacao: "" }))}>Critério automático</button>}
+        </div>
+      )}
       {!compacta && <AvisoIntegridade integ={integ} />}
       {f.conferencia_justificativa && !compacta && <p className="subtitulo">Justificativa da conferência: {f.conferencia_justificativa}</p>}
       {!compacta && aoMudar && (

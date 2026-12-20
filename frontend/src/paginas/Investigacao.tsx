@@ -282,7 +282,7 @@ function Estrategias({ inv, aoMudar, aoExecutar }: { inv: Investigacao; aoMudar:
           <li>Sinônimos e traduções entram apenas se você os escrever: não há expansão automática nem busca semântica.</li>
         </ul>
       </details>
-      {(inv.estrategias ?? []).map((e) => <CartaoEstrategia key={e.id} inv={inv} e={e} aoMudar={aoMudar} aoExecutar={aoExecutar} />)}
+      {(inv.estrategias ?? []).map((e) => <CartaoEstrategia key={`${e.id}-${e.versao}`} inv={inv} e={e} aoMudar={aoMudar} aoExecutar={aoExecutar} />)}
       <div className="grupo-botoes margem-topo">
         <input aria-label="Nome da nova estratégia" placeholder="Nome da nova estratégia" value={nome} onChange={(ev) => setNome(ev.target.value)} />
         <button className="botao" onClick={() => { void criar(); }}><Plus aria-hidden size={14} /> Nova estratégia</button>
@@ -396,8 +396,47 @@ function CartaoEstrategia({ inv, e, aoMudar, aoExecutar }: { inv: Investigacao; 
           <Play aria-hidden size={14} /> {executando ? "Executando…" : "Executar e registrar"}
         </button>
       </div>
+      <HistoricoEstrategia e={e} aoMudar={aoMudar} alterado={alterado} />
       <p className="subtitulo">Cada execução fica registrada com a expressão, o escopo, a data, o mecanismo (e, no semântico, o modelo, a revisão e a segmentação) e a identificação do corpus. Execuções anteriores nunca são alteradas. ({inv.titulo})</p>
     </section>
+  );
+}
+
+interface VersaoEstrategia { versao: number; motivo: string | null; criado_em: string; dados: { nome?: string; expressao?: string; mecanismo?: string; notas?: string | null; escopo?: { base?: string } ; parametros?: { consulta_semantica?: string; k?: number } | null } }
+
+/** 006-D: histórico de versões da estratégia, com restauração explícita (gera nova versão; nada é apagado). */
+function HistoricoEstrategia({ e, aoMudar, alterado }: { e: EstrategiaBusca; aoMudar: () => void; alterado: boolean }) {
+  const { avisar, avisarErro, confirmar } = useEpisteme();
+  const [versoes, setVersoes] = useState<VersaoEstrategia[] | null>(null);
+  const abrir = async (aberto: boolean) => {
+    if (!aberto || versoes) return;
+    try { setVersoes((await api.get<{ versoes: VersaoEstrategia[] }>(`/api/estrategias/${e.id}/versoes`)).versoes); } catch (err) { avisarErro(err); }
+  };
+  const restaurar = async (v: VersaoEstrategia) => {
+    if (!await confirmar({
+      titulo: `Restaurar a versão ${v.versao}?`,
+      mensagem: `O conteúdo da versão ${v.versao} passa a ser a versão ${e.versao + 1}. A versão atual (${e.versao}) fica no histórico e as execuções já registradas não mudam.${alterado ? " Alterações ainda não salvas neste cartão serão descartadas." : ""}`,
+      rotuloConfirmar: "Restaurar como nova versão",
+    })) return;
+    try { await api.post(`/api/estrategias/${e.id}/restaurar?versao=${v.versao}`); avisar(`Versão ${v.versao} restaurada como versão ${e.versao + 1}.`); aoMudar(); } catch (err) { avisarErro(err); }
+  };
+  return (
+    <details className="margem-topo" onToggle={(ev) => void abrir((ev.target as HTMLDetailsElement).open)}>
+      <summary><History aria-hidden size={14} /> Histórico de versões (atual: {e.versao})</summary>
+      {versoes === null ? <p className="subtitulo">Carregando…</p> : versoes.length === 0 ? <p className="subtitulo">Nenhuma versão anterior.</p> : (
+        <ol className="lista-versoes">
+          {versoes.map((v) => (
+            <li key={v.versao}>
+              <div><strong>Versão {v.versao}</strong> · {formatarData(v.criado_em)} · {v.motivo ?? "edição"}</div>
+              <div className="subtitulo">{v.dados.nome} · mecanismo {v.dados.mecanismo ?? "lexical"} · escopo {v.dados.escopo?.base ?? "—"}{v.dados.parametros?.k ? ` · k = ${v.dados.parametros.k}` : ""}</div>
+              <code className="mono quebra">{v.dados.expressao}</code>
+              {v.dados.parametros?.consulta_semantica && <div className="subtitulo">Consulta semântica: {v.dados.parametros.consulta_semantica}</div>}
+              <div><button className="botao pequeno discreto" onClick={() => void restaurar(v)}><RotateCcw aria-hidden size={13} /> Restaurar como nova versão</button></div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </details>
   );
 }
 
@@ -462,7 +501,7 @@ function ResumoExecucao({ x }: { x: ExecucaoBusca }) {
       <div><strong>{x.estrategia_nome}</strong> (versão {x.estrategia_versao}) · {formatarData(x.criado_em)} · mecanismo {x.mecanismo}{x.reexecucao_de && " · reexecução"}</div>
       <div className="mono">{x.expressao}</div>
       <div>Escopo: {x.escopo_texto} — {x.documentos_no_escopo ?? "?"} documento(s). Encontradas: {x.total_paginas} página(s) em {x.total_documentos} documento(s){x.truncada ? `; esta execução é anterior à 006-C e guardou só as ${x.resultados_guardados} mais bem pontuadas` : ""}.</div>
-      {x.instantaneo_parcial && <div className="subtitulo">Todas as {x.total_paginas} páginas estão acessíveis. As {x.resultados_guardados} primeiras têm trecho gravado no momento da execução; as demais têm o trecho montado ao abrir, a partir do texto atual, e são marcadas assim.</div>}
+      {x.instantaneo_parcial && <div className="subtitulo">Todas as {x.total_paginas} páginas estão acessíveis. As {x.resultados_guardados} primeiras têm trecho gravado no momento da execução; as demais têm o trecho recuperado ao abrir, a partir do texto atual, com a comparação página a página e os mecanismos que as encontraram; ao classificar ou vincular uma delas, o trecho é preservado nesse momento e marcado como tal.</div>}
       {x.parametros?.modelo && <div className="subtitulo">Modelo: {x.parametros.modelo} ({x.parametros.repositorio}, revisão {x.parametros.revisao_modelo?.slice(0, 12)}) · k = {x.parametros.k} · vetores {x.parametros.quantizacao} · segmentação v{(x.parametros as { segmentacao?: { versao?: number } }).segmentacao?.versao}{x.parametros.fusao ? ` · fusão ${x.parametros.fusao.metodo} (k = ${x.parametros.fusao.k})` : ""}{x.parametros.consulta_semantica && x.mecanismo === "hibrido" ? ` · consulta semântica: “${x.parametros.consulta_semantica}”` : ""}</div>}
       {x.parametros?.cobertura_semantica && x.parametros.cobertura_semantica.documentos_indexados < x.parametros.cobertura_semantica.documentos_no_escopo && <div className="aviso atencao margem-topo" role="note">Índice semântico incompleto: {x.parametros.cobertura_semantica.documentos_indexados} de {x.parametros.cobertura_semantica.documentos_no_escopo} documento(s) do escopo estavam indexados. Documentos não indexados não aparecem na parte semântica.</div>}
       {x.parametros?.limite_operacional && <div className="subtitulo">Limite operacional: {x.parametros.limite_operacional}.</div>}
@@ -594,7 +633,18 @@ function ItemResultado({ r, inv, termos, mostrarTitulo, aoMudar, aoDerivar }: {
       {r.recuperacao?.origens && r.recuperacao.origens.length > 0 && <span className="chip" title="Mecanismos que encontraram esta página">encontrada por: {r.recuperacao.origens.map((o) => ROTULOS_ORIGEM[o] ?? o).join(" e ")}</span>}{" "}
       {r.recuperacao?.segmento?.similaridade != null && <span className="chip" title="Similaridade de cosseno entre a consulta e o trecho, segundo o modelo. Serve só para ordenar; não é probabilidade, prova nem grau de confiança.">similaridade {r.recuperacao.segmento.similaridade.toFixed(3)}</span>}{" "}
       {r.recuperacao?.segmento && r.recuperacao.segmento.pagina_fim !== r.pagina && <span className="chip" title="O trecho começa nesta página e continua na seguinte">trecho continua na pág. física {r.recuperacao.segmento.pagina_fim}</span>}{" "}
-      {r.instantaneo === false && <span className={`chip${r.texto_igual_ao_da_execucao === false ? " atencao" : ""}`} title="Página fora do instantâneo detalhado: o trecho foi montado agora, a partir do texto atual">{r.texto_igual_ao_da_execucao === false ? "trecho montado agora; o texto do documento mudou desde a execução" : "trecho montado agora (texto igual ao da execução)"}</span>}{" "}
+      {r.preservado_apos_execucao ? (
+        <span className={`chip${r.texto_igual_ao_da_execucao === false ? " atencao" : ""}`} title="Página fora do instantâneo das primeiras páginas: o trecho foi preservado quando o pesquisador a selecionou, não no momento da execução">
+          trecho preservado em {r.preservado_em ? formatarData(r.preservado_em) : "data não registrada"}{r.texto_igual_ao_da_execucao === false ? "; o texto da página já tinha mudado desde a execução" : r.texto_igual_ao_da_execucao ? " (texto igual ao da execução)" : ""}
+        </span>
+      ) : r.instantaneo === false && (
+        <span className={`chip${r.texto_igual_ao_da_execucao === false ? " atencao" : ""}`} title="Página fora do instantâneo detalhado: o trecho foi recuperado agora, a partir do texto atual, e não fica gravado até o pesquisador selecioná-la">
+          {r.texto_igual_ao_da_execucao === false ? `trecho recuperado agora; o texto ${r.comparacao_texto === "página" ? "desta página" : "do documento"} mudou desde a execução`
+            : r.texto_igual_ao_da_execucao ? `trecho recuperado agora (texto ${r.comparacao_texto === "página" ? "da página" : "do documento"} igual ao da execução)` : "trecho recuperado agora (sem comparação disponível)"}
+        </span>
+      )}{" "}
+      {r.posicao_na_execucao != null && <span className="chip" title="Posição desta página na ordem original da execução">posição {r.posicao_na_execucao}</span>}{" "}
+      {r.aviso_trecho && <div className="aviso atencao" role="note">{r.aviso_trecho}</div>}
       <span className={`chip${classe === "excluido" ? " perigo" : classe === "pendente" ? "" : " acento"}`}>{cat?.classes[r.classificacao.classe] ?? r.classificacao.rotulo}</span>
       <div className="texto-documental margem-topo"><Trecho segs={r.trecho} /></div>
       <div className="grupo-botoes pequeno">

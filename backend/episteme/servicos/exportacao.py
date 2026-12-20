@@ -47,15 +47,18 @@ def p(*segs) -> tuple:
     return ("paragrafo", [s if isinstance(s, dict) else _seg(str(s)) for s in segs])
 
 
-def citacao_abnt(trecho: str, chamada: str) -> list[tuple]:
-    """Blocos de uma citação direta: curta entre aspas no parágrafo; longa recuada e sem aspas."""
-    from episteme.servicos.abnt import citacao_longa  # noqa: PLC0415
+def citacao_abnt(trecho: str, chamada: str, formato: str | None = None) -> list[tuple]:
+    """Blocos de uma citação direta: curta entre aspas no parágrafo; longa recuada e sem aspas.
+    Na faixa limítrofe sem decisão do pesquisador, acrescenta a nota "a confirmar" (E80)."""
+    from episteme.servicos.abnt import formato_citacao  # noqa: PLC0415
 
     trecho = (trecho or "").strip()
     cauda = f" {chamada}." if chamada else ""
-    if citacao_longa(trecho):
-        return [("citacao", trecho + cauda)]
-    return [("paragrafo", [_seg(f"“{trecho}”{cauda}")])]
+    f = formato_citacao(trecho, formato)
+    blocos = [("citacao", trecho + cauda)] if f["longa"] else [("paragrafo", [_seg(f"“{trecho}”{cauda}")])]
+    if f["limitrofe"]:
+        blocos.append(("nota", "Formato da citação: " + f["descricao"] + "."))
+    return blocos
 
 
 # ======================================================================
