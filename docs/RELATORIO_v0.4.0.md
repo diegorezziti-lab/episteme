@@ -3,7 +3,7 @@
 Data: 20/12/2026. Etapa final: PROMPT 006-D (consolidação, estabilidade e distribuição). A v0.4.0 reúne as etapas 006-A (integridade das citações, edição de conceitos e argumentos, formulários, rotação), 006-B (módulo de Investigação), 006-C (escala e busca semântica local opcional) e 006-D.
 
 - **Versão:** 0.4.0. **Esquema do banco:** revisão `0008`. **Atualização direta da 0.3.0** (0005 → 0008 em sequência, com backup automático antes).
-- **Pacote:** `Episteme-v0.4.0.zip` + `Episteme-v0.4.0.zip.sha256`; manifesto com SHA-256 de cada arquivo dentro do ZIP (`MANIFESTO.json`). **Sem modelos de IA.**
+- **Pacote:** `Episteme-v0.4.0.zip` (651 arquivos, ~10 MB) + `Episteme-v0.4.0.zip.sha256`; manifesto com SHA-256 de cada arquivo dentro do ZIP (`MANIFESTO.json`). **Sem modelos de IA.** O SHA-256 do ZIP está no arquivo `.sha256` entregue junto (não pode constar do próprio pacote).
 - **Ambiente de teste:** Linux (contêiner, Python 3.14, Chrome). **Nada foi executado no Windows.** Nenhum item está "validado" pelo PO.
 - **Situação crítica:** nenhuma falha crítica conhecida em dados, inicialização ou busca lexical. O pacote é apresentado como candidato estável, sujeito à homologação no Windows.
 
@@ -88,6 +88,8 @@ Nenhuma etapa exige apagar a biblioteca ou reimportar.
 | Exportações abertas no LibreOffice 7 (DOCX e XLSX) | Linux | abriram e converteram sem erro |
 | OCR real em página invertida (Tesseract 5.3.4 por/eng) | Linux | aprovado |
 | Compatibilidade AVX2 (emulação Zen 3) | Linux + qemu | cosseno int8 × fp32 ≥ 0,993; qualidade na tabela 3 |
+| Pacote: ZIP extraído, `uv sync --frozen` (sem o extra) e suíte de backend | Linux | **305 aprovados, 14 pulados** (numpy) |
+| Pacote: `atualizacao verificar` executado pelo código da **v0.3.0** | Linux | aceito (versão 0.4.0, revisão 0008, 651 arquivos conferidos pelo manifesto) |
 
 Tipos de evidência: os itens das linhas acima são **testes automatizados** ou **medições** no Linux. **Validações manuais** pelo PO: nenhuma ainda. **Não homologados:** tudo no Windows, OCR no Windows, Word/Excel, desempenho no Ryzen 5800H.
 
