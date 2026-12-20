@@ -18,11 +18,11 @@ import re
 import time
 from dataclasses import dataclass
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from episteme import __version__
-from episteme.modelos import ExecucaoBusca, ResultadoExecucao
+from episteme.modelos import ExecucaoBusca, ResultadoExecucao, agora
 from episteme.servicos import busca, recuperacao
 from episteme.servicos.busca import FIM, INICIO
 from episteme.servicos.consulta_booleana import analisar
@@ -279,6 +279,17 @@ def impressoes_documentos(s: Session, ids: list[str]) -> dict[str, str]:
     return out
 
 
+def impressoes_paginas(s: Session, pagina_ids: list[int]) -> dict[int, str]:
+    """Impressão (16 hex do SHA-256) do texto atual de cada página, lida da coluna mantida pelo banco."""
+    out: dict[int, str] = {}
+    for i in range(0, len(pagina_ids), 5000):
+        for pid, h in s.execute(text("SELECT id, impressao FROM pagina WHERE id IN (SELECT value FROM json_each(:i))"),
+                                {"i": json.dumps(pagina_ids[i:i + 5000])}).all():
+            if h:
+                out[pid] = h
+    return out
+
+
 def _segs_segmento(texto: str, seg: dict | None, janela: int = 250) -> list[dict]:
     """Contexto ao redor de um segmento recuperado, com o próprio segmento marcado."""
     if not seg or seg.get("inicio") is None:
@@ -360,7 +371,8 @@ def executar(s: Session, investigacao_id: str, projeto_id: str, estrategia, meca
     resp = m.executar(s, consulta, esc.ids, ctx)
     guardar = resp.paginas[:LIMITE_INSTANTANEO]
     detalhes = detalhar_paginas(s, consulta.fts, consulta.itens, guardar)
-    blob, docs_resultado = recuperacao.compactar(resp.paginas)
+    imp_pag = impressoes_paginas(s, [p.pagina_id for p in resp.paginas if p.pagina_id is not None])
+    blob, docs_resultado = recuperacao.compactar(resp.paginas, imp_pag)
 
     desc = dict(esc.descricao)
     desc["documentos_resolvidos"] = esc.ids[:LIMITE_DOCUMENTOS_REGISTRADOS]
@@ -386,6 +398,7 @@ def executar(s: Session, investigacao_id: str, projeto_id: str, estrategia, meca
             pontuacao=d["pontuacao"], ocorrencias=d["ocorrencias"], trecho=d["trecho"], contexto=d["contexto"],
             trecho_sugerido=d["trecho_sugerido"],
             recuperacao={"origens": p.origens, "segmento": p.segmento} if (p.segmento or p.origens != ["lexical"]) else None,
+            impressao_pagina=imp_pag.get(p.pagina_id),
         ))
     ex.duracao_ms = int((time.monotonic() - inicio) * 1000)
     return ex
@@ -417,14 +430,17 @@ def entradas(s: Session, x: ExecucaoBusca) -> list[tuple[str, int, float | None]
 
 def montar_fora_do_instantaneo(s: Session, x: ExecucaoBusca, chaves: list[tuple[str, int, float | None]]) -> list[dict]:
     """Detalhes de páginas da execução que ficaram fora do instantâneo, montados AGORA a partir do
-    texto atual, com a indicação de se o documento ainda é o mesmo da execução."""
+    texto atual e marcados como tal. Com a lista compacta versão 2 (006-D), cada página traz os
+    mecanismos que a encontraram, o segmento semântico (refeito do texto atual só se a página não
+    mudou) e a comparação página a página com o texto da execução."""
     if not chaves:
         return []
+    detalhes_exec = recuperacao.descompactar_detalhes(x.paginas_compactadas, x.documentos_resultado or [])
     linhas = {}
     for i in range(0, len(chaves), 400):
         lote = chaves[i:i + 400]
         for ln in s.execute(text(
-            "SELECT p.id, p.documento_id, p.numero, p.rotulo, p.origem, p.estado FROM pagina p "
+            "SELECT p.id, p.documento_id, p.numero, p.rotulo, p.origem, p.estado, p.texto, p.impressao FROM pagina p "
             "JOIN json_each(:k) j ON p.documento_id = json_extract(j.value, '$[0]') AND p.numero = json_extract(j.value, '$[1]')"),
                 {"k": json.dumps([[d, pg] for d, pg, _ in lote])}).all():
             linhas[(ln.documento_id, ln.numero)] = ln
@@ -437,17 +453,78 @@ def montar_fora_do_instantaneo(s: Session, x: ExecucaoBusca, chaves: list[tuple[
         except ErroEpisteme:
             pass
     paginas = []
+    comparacao: dict[tuple[str, int], bool | None] = {}
     for d, pg, sc in chaves:
         ln = linhas.get((d, pg))
+        info = detalhes_exec.get((d, pg)) or {}
+        antes = info.get("impressao_pagina")
+        igual = (ln is not None and ln.impressao == antes) if (antes and ln is not None and ln.impressao) else None
+        comparacao[(d, pg)] = igual
+        trecho = seg = None
+        sg = info.get("segmento")
+        if sg and igual and ln is not None:
+            # trecho semântico refeito do texto atual, idêntico ao da execução (mesma impressão da página)
+            pf = sg["pagina_fim"]
+            texto_pf = ln.texto if pf == pg else (linhas.get((d, pf)).texto if linhas.get((d, pf)) else None)
+            if pf != pg and texto_pf is None:
+                texto_pf = s.execute(text("SELECT texto FROM pagina WHERE documento_id = :d AND numero = :n"), {"d": d, "n": pf}).scalar()
+            if pf == pg or texto_pf is not None:
+                from episteme.servicos.semantica import texto_segmento  # noqa: PLC0415 (sem numpy)
+
+                trecho = texto_segmento({pg: ln.texto, pf: texto_pf}, pg, sg["inicio"], pf, sg["fim_na_pagina_final"])
+                seg = {"inicio": sg["inicio"], "fim": sg["fim_na_pagina_final"] if pf == pg else len(ln.texto or ""),
+                       "pagina_fim": pf, "fim_na_pagina_final": sg["fim_na_pagina_final"], "similaridade": sg["similaridade"]}
         paginas.append(PaginaEncontrada(d, pg, sc, ln.rotulo if ln else None, ln.origem if ln else None,
-                                        ln.estado if ln else "removida", ln.id if ln else None))
+                                        ln.estado if ln else "removida", ln.id if ln else None, trecho=trecho, segmento=seg,
+                                        origens=info.get("origens") or []))
     det = detalhar_paginas(s, fts, itens, paginas)
     atuais = impressoes_documentos(s, sorted({d for d, _, _ in chaves}))
-    for item in det:
-        antes = (x.impressoes or {}).get(item["documento_id"])
+    for item, p in zip(det, paginas, strict=True):
+        chave = (item["documento_id"], item["pagina"])
+        info = detalhes_exec.get(chave) or {}
         item["instantaneo"] = False
-        item["texto_igual_ao_da_execucao"] = (antes == atuais.get(item["documento_id"])) if antes else None
+        item["trecho_recuperado_agora"] = True
+        if comparacao.get(chave) is not None:
+            item["texto_igual_ao_da_execucao"] = comparacao[chave]
+            item["comparacao_texto"] = "página"
+        else:  # execução da 006-C (lista compacta versão 1): só a comparação por documento
+            antes = (x.impressoes or {}).get(item["documento_id"])
+            item["texto_igual_ao_da_execucao"] = (antes == atuais.get(item["documento_id"])) if antes else None
+            item["comparacao_texto"] = "documento" if antes else None
+        item["posicao_na_execucao"] = info.get("posicao")
+        if info:
+            item["recuperacao"] = {"origens": info.get("origens"), "segmento": p.segmento or info.get("segmento")}
+            if info.get("segmento") and p.trecho is None:
+                item["aviso_trecho"] = ("O trecho semântico da execução não pôde ser refeito: o texto desta página mudou depois "
+                                        "da execução. O trecho mostrado é o lexical atual, quando existe.")
     return det
+
+
+def preservar_resultado(s: Session, x: ExecucaoBusca, documento_id: str, pagina: int) -> ResultadoExecucao:
+    """Preserva, no momento em que o pesquisador seleciona (classifica ou vincula), o trecho de uma
+    página que ficou fora do instantâneo. O registro é marcado como preservado DEPOIS da execução,
+    com a comparação do texto; nada substitui o que a execução gravou."""
+    existente = s.execute(select(ResultadoExecucao).where(
+        ResultadoExecucao.execucao_id == x.id, ResultadoExecucao.documento_id == documento_id,
+        ResultadoExecucao.pagina == pagina)).scalar_one_or_none()
+    if existente is not None:
+        return existente
+    chave = next(((d, p, sc) for d, p, sc in entradas(s, x) if d == documento_id and p == pagina), None)
+    if chave is None:
+        raise ErroEpisteme("Essa página não está entre os resultados da execução.")
+    o = montar_fora_do_instantaneo(s, x, [chave])[0]
+    r = ResultadoExecucao(
+        execucao_id=x.id, ordem=(o.get("posicao_na_execucao") or 0) - 1, documento_id=documento_id, arquivo_sha256=o["arquivo_sha256"],
+        titulo=o["titulo"], pagina=pagina, pagina_editorial=o["pagina_editorial"], origem_texto=o["origem_texto"],
+        estado_pagina=o["estado_pagina"], pontuacao=o["pontuacao"], ocorrencias=o["ocorrencias"], trecho=o["trecho"],
+        contexto=o["contexto"], trecho_sugerido=o["trecho_sugerido"], recuperacao=o.get("recuperacao"),
+        impressao_pagina=s.execute(text("SELECT impressao FROM pagina WHERE documento_id = :d AND numero = :n"),
+                                   {"d": documento_id, "n": pagina}).scalar(),
+        preservado_apos_execucao=True, preservado_em=agora(), texto_igual_ao_da_execucao=o.get("texto_igual_ao_da_execucao"),
+    )
+    s.add(r)
+    s.flush()
+    return r
 
 
 def aviso_cobertura(cob: dict) -> str | None:

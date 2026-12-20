@@ -344,3 +344,6 @@ class BuscaEntrada(BaseModel):
     agrupar: bool = False  # agrupa por documento (a paginação passa a contar documentos)
     ordem: str = Field(default="relevancia", pattern="^(relevancia|pagina)$")
     ordenar_grupos: str = Field(default="relevancia", pattern="^(relevancia|titulo|ano|ocorrencias)$")  # UX-016
+    # 006-D: mecanismo da busca rápida (lexical é o padrão; semântico e híbrido são opcionais)
+    mecanismo: str = Field(default="lexical", pattern="^(lexical|semantico|hibrido)$")
+    k: int | None = Field(default=None, ge=1, le=2000)  # trechos semânticos recuperados

@@ -1,0 +1,2 @@
+{"modo": "mesmo", "antes": 60.7, "durante_pai": 625.4, "durante_filho": null, "apos_liberar": 419.8, "apos_malloc_trim": 97.6}
+{"modo": "processo", "antes": 60.7, "durante_pai": 60.8, "durante_filho": 623.9, "apos_liberar": 60.8}

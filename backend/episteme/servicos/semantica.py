@@ -281,6 +281,135 @@ class Codificador:
         return v.astype(np.float32)
 
 
+ARQUIVO_REFERENCIA = Path(__file__).with_name("referencia_semantica.json")
+
+
+def autoverificar(cod) -> dict:
+    """Compara os vetores do modelo carregado NESTE processador com vetores de referência fp32 de
+    frases sintéticas fixas (006-D, E77). Detecta variante quantizada que funcione mal no processador
+    (por exemplo, saturação de inteiros) antes de indexar. Verificação técnica, não de qualidade."""
+    try:
+        ref = json.loads(ARQUIVO_REFERENCIA.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"executada": False, "motivo": "arquivo de referência ausente"}
+    m = getattr(cod, "manifesto", None) or {}
+    vetores = ref["referencias"].get(f"{m.get('repositorio')}@{m.get('revisao')}")
+    if not vetores:
+        return {"executada": False, "motivo": "modelo sem vetores de referência"}
+    import numpy as np
+
+    obtidos = [cod.codificar([s["texto"]], s["tipo"])[0] for s in ref["sondas"]]
+    cos = []
+    for a, b in zip(obtidos, vetores, strict=True):
+        b = np.asarray(b, dtype=np.float32)
+        cos.append(float(np.dot(a, b) / max(float(np.linalg.norm(a) * np.linalg.norm(b)), 1e-12)))
+    minimo = round(min(cos), 4)
+    return {"executada": True, "cosseno_minimo": minimo, "limiar": ref["limiar_cosseno_minimo"], "sondas": len(cos),
+            "aprovada": minimo >= ref["limiar_cosseno_minimo"]}
+
+
+class ErroModelo(ErroEpisteme):
+    """Falha do processo do modelo (não de um documento): a indexação para e espera o pesquisador."""
+
+    status = 409
+
+
+class CodificadorProcesso:
+    """Mesma interface do ``Codificador``, com o modelo num processo auxiliar encerrável (E76)."""
+
+    def __init__(self, pasta: Path, threads: int = 4, classe: str | None = None):
+        import subprocess
+        import sys
+
+        from episteme.semantica_processo import _ler
+
+        self._ler = _ler
+        self.manifesto = ler_manifesto(pasta)
+        if not self.manifesto:
+            raise ErroEpisteme("Modelo semântico sem manifesto de instalação. Reinstale o modelo.")
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        cmd = [sys.executable, "-m", "episteme.semantica_processo", str(pasta), str(int(threads))] + ([classe] if classe else [])
+        self._proc = subprocess.Popen(cmd,
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=flags)
+        self._trava = threading.Lock()
+        cab = self._receber()
+        if not cab.get("ok"):
+            self.encerrar()
+            raise ErroModelo(f"O modelo semântico não pôde ser carregado: {cab.get('erro')}")
+        self.dimensao = int(cab["dimensao"])
+        self.identificacao = cab["identificacao"]
+        self.autoverificacao = cab.get("autoverificacao") or {}
+        self.threads = threads
+
+    @property
+    def pid(self) -> int:
+        return self._proc.pid
+
+    def _receber(self) -> dict:
+        try:
+            cab = self._ler(self._proc.stdout)
+        except (OSError, ValueError):
+            cab = None
+        if cab is None:
+            codigo = self._proc.poll()
+            if codigo is None:
+                try:
+                    codigo = self._proc.wait(5)
+                except Exception:
+                    codigo = "desconhecido"
+            raise ErroModelo(f"O processo do modelo semântico foi encerrado inesperadamente (código {codigo}). "
+                             "A busca lexical e o restante do Episteme continuam funcionando.")
+        return cab
+
+    def codificar(self, textos: list[str], tipo: str):
+        import struct
+
+        import numpy as np
+
+        with self._trava:
+            if self._proc.poll() is not None:
+                raise ErroModelo(f"O processo do modelo semântico não está em execução (código {self._proc.returncode}).")
+            dados = json.dumps({"textos": list(textos), "tipo": tipo}, ensure_ascii=False).encode("utf-8")
+            try:
+                self._proc.stdin.write(struct.pack("<I", len(dados)) + dados)
+                self._proc.stdin.flush()
+            except OSError as exc:
+                raise ErroModelo(f"O processo do modelo semântico não respondeu ({exc}).") from exc
+            cab = self._receber()
+            if not cab.get("ok"):
+                raise ErroEpisteme(f"O modelo semântico recusou o lote: {cab.get('erro')}")
+            n, d = int(cab["n"]), int(cab["d"])
+            bruto = self._proc.stdout.read(n * d * 4)
+            if len(bruto) < n * d * 4:
+                self._receber()  # levanta ErroModelo com o código de saída
+            return np.frombuffer(bruto, dtype="<f4").reshape(n, d).copy()
+
+    def encerrar(self) -> None:
+        import struct
+
+        p = self._proc
+        if p.poll() is None:
+            try:
+                dados = json.dumps({"comando": "encerrar"}).encode()
+                p.stdin.write(struct.pack("<I", len(dados)) + dados)
+                p.stdin.flush()
+                p.wait(5)
+            except Exception:
+                p.kill()
+                p.wait(5)
+        for f in (p.stdin, p.stdout):
+            try:
+                f.close()
+            except Exception:
+                pass
+
+    def __del__(self):
+        try:
+            self.encerrar()
+        except Exception:
+            pass
+
+
 # ----------------------------------------------------------------------------- índice vetorial
 class _Linhas(list):
     def fetchone(self):
@@ -492,7 +621,7 @@ class ServicoSemantico:
         self.engine = engine
         self.prioridade = prioridade
         self.ocupado_externo = ocupado_externo or (lambda: None)
-        self.fabrica = fabrica_codificador or Codificador
+        self.fabrica = fabrica_codificador or CodificadorProcesso
         self._fabrica_injetada = fabrica_codificador is not None  # testes: codificador determinístico
         self._cod = None
         self._cod_chave = None
@@ -504,6 +633,8 @@ class ServicoSemantico:
         self._thread: threading.Thread | None = None
         self.atual: dict | None = None
         self.aguardando: str | None = None
+        self.falha_modelo: str | None = None  # falha do processo do modelo ou autoverificação reprovada
+        self.autoverificacao: dict | None = None
 
     # ---- configuração e disponibilidade
     @property
@@ -522,6 +653,8 @@ class ServicoSemantico:
             return False, motivo
         if not self.manifesto():
             return False, "nenhum modelo local instalado"
+        if self.falha_modelo:
+            return False, self.falha_modelo
         try:
             ix = self.indice()
         except ErroEpisteme as exc:
@@ -552,8 +685,25 @@ class ServicoSemantico:
         with self._trava:
             pasta = pasta_modelo(self.cfg, self.conf.get("modelo"))
             chave = (str(pasta), self.perfil()["threads"])
+            proc = getattr(self._cod, "_proc", None)
+            if proc is not None and proc.poll() is not None:
+                self.descarregar()  # processo do modelo terminou: será recriado nesta tentativa
             if self._cod is None or self._cod_chave != chave:
-                self._cod = self.fabrica(pasta, self.perfil()["threads"])
+                self.descarregar()
+                try:
+                    cod = self.fabrica(pasta, self.perfil()["threads"])
+                except ErroModelo as exc:
+                    self.falha_modelo = exc.mensagem
+                    raise
+                verif = getattr(cod, "autoverificacao", None)
+                self.autoverificacao = verif
+                if verif and verif.get("executada") and not verif.get("aprovada"):
+                    _encerrar(cod)
+                    self.falha_modelo = (f"o modelo produziu vetores divergentes da referência neste processador (cosseno mínimo "
+                                         f"{verif['cosseno_minimo']}, limiar {verif['limiar']}); nada foi indexado. Instale a variante "
+                                         "de precisão completa (ativar-semantica -Modelo multilingual-e5-small) e escolha-a nas Configurações")
+                    raise ErroModelo(self.falha_modelo)
+                self._cod = cod
                 self._cod_chave = chave
             self._ultimo_uso = time.monotonic()
             return self._cod
@@ -564,6 +714,8 @@ class ServicoSemantico:
     def descarregar(self) -> bool:
         with self._trava:
             tinha = self._cod is not None
+            if tinha:
+                _encerrar(self._cod)  # processo auxiliar: a memória do modelo volta inteira ao sistema
             self._cod = None
             self._cod_chave = None
         if tinha:
@@ -591,7 +743,11 @@ class ServicoSemantico:
     def pausar(self) -> None:
         self.indice()._set_meta(pausado="1")
 
+    def limpar_falha(self) -> None:
+        self.falha_modelo = None
+
     def retomar(self) -> None:
+        self.limpar_falha()
         self.indice()._set_meta(pausado="0")
         self._evento.set()
 
@@ -662,6 +818,8 @@ class ServicoSemantico:
         c = self.conf
         if not c["ativa"] or not self.manifesto():
             return "inativa"
+        if self.falha_modelo:
+            return "falha do modelo"
         if self.pausado():
             return "pausada"
         if not c.get("permitir_simultaneo"):
@@ -683,6 +841,12 @@ class ServicoSemantico:
         try:
             self._indexar_documento(ix, did)
         except _Interrompido:
+            return False
+        except ErroModelo as exc:
+            # falha do modelo, não do documento: ele volta a "pendente" e a indexação espera o pesquisador
+            self.falha_modelo = exc.mensagem
+            ix.con.execute("UPDATE documento SET estado = 'pendente' WHERE documento_id = ? AND estado = 'processando'", (did,))
+            log.error("indexação semântica parada: %s", exc.mensagem)
             return False
         except Exception as exc:
             log.exception("documento %s: falha na indexação semântica", did)
@@ -753,8 +917,11 @@ class ServicoSemantico:
     def buscar(self, s: Session, consulta: str, escopo_ids: list[str], k: int) -> tuple[list[PaginaEncontrada], dict]:
         """Os k trechos mais próximos, agregados por página (o melhor trecho de cada página)."""
         ix = self.indice()
-        cod = self.codificador()
-        q = cod.codificar([consulta], "consulta")[0]
+        try:
+            q = self.codificador().codificar([consulta], "consulta")[0]
+        except ErroModelo as exc:
+            self.falha_modelo = exc.mensagem
+            raise
         acertos = ix.buscar(q, escopo_ids, k)
         meta = ix.segmentos([lin for lin, _ in acertos])
         paginas_necessarias = {(m[0], m[1]) for m in meta.values()} | {(m[0], m[3]) for m in meta.values()}
@@ -797,7 +964,9 @@ class ServicoSemantico:
         man = self.manifesto()
         d = {"configuracao": c, "dependencias": ok_dep, "motivo_dependencias": motivo_dep, "modelo": man,
              "modelos_instalados": modelos_instalados(self.cfg), "perfis": PERFIS, "modelo_carregado": self.modelo_carregado(),
-             "atual": self.atual, "aguardando": self.aguardando, "pausado": False, "indice": None}
+             "atual": self.atual, "aguardando": self.aguardando, "pausado": False, "indice": None,
+             "falha_modelo": self.falha_modelo, "autoverificacao": self.autoverificacao,
+             "processo_modelo": getattr(self._cod, "pid", None)}
         disp, motivo = self.disponibilidade()
         d["disponivel"], d["motivo"] = disp, motivo
         if man:
@@ -814,6 +983,15 @@ class ServicoSemantico:
 
 class _Interrompido(Exception):
     pass
+
+
+def _encerrar(cod) -> None:
+    fim = getattr(cod, "encerrar", None)
+    if fim:
+        try:
+            fim()
+        except Exception:
+            log.exception("falha ao encerrar o processo do modelo")
 
 
 # ----------------------------------------------------------------------------- mecanismos
@@ -899,6 +1077,12 @@ def fundir_rrf(lex: list[PaginaEncontrada], sem: list[PaginaEncontrada], k: int 
     return out
 
 
+def _processador() -> str:
+    import platform
+
+    return f"{platform.machine()} · {platform.processor() or 'não identificado'}"[:120]
+
+
 def _parametros_execucao(sv: ServicoSemantico | None, consulta: str, parametros: dict, nome: str) -> dict:
     k = parametros.get("k") or K_PADRAO
     if not isinstance(k, int) or not 1 <= k <= K_MAXIMO:
@@ -907,7 +1091,9 @@ def _parametros_execucao(sv: ServicoSemantico | None, consulta: str, parametros:
     p = {"mecanismo": nome, "consulta_semantica": consulta, "k": k, "modelo": (man or {}).get("id"),
          "repositorio": (man or {}).get("repositorio"), "revisao_modelo": (man or {}).get("revisao"),
          "dimensao": (man or {}).get("dimensao"), "segmentacao": SEGMENTACAO, "quantizacao": "int8",
-         "similaridade": "cosseno (vetores normalizados)", "perfil": sv.conf.get("perfil") if sv else None}
+         "similaridade": "cosseno (vetores normalizados)", "perfil": sv.conf.get("perfil") if sv else None,
+         # 006-D: os vetores variam levemente entre processadores (instruções diferentes); registra-se onde a execução ocorreu
+         "processador": _processador()}
     if nome == "hibrido":
         p["fusao"] = {"metodo": "RRF", "k": RRF_K, "empate": "documento, página"}
     return p

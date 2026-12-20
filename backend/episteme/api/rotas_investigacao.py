@@ -520,6 +520,11 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             "origem_texto": r.origem_texto, "estado_pagina": r.estado_pagina, "pontuacao": r.pontuacao,
             "ocorrencias": r.ocorrencias, "trecho": r.trecho, "contexto": r.contexto, "trecho_sugerido": r.trecho_sugerido,
             "classificacao": _classificacao_saida(c), "recuperacao": r.recuperacao,
+            # 006-D: trecho gravado na execução × preservado depois, quando o pesquisador selecionou a página
+            "instantaneo": not r.preservado_apos_execucao,
+            "preservado_apos_execucao": bool(r.preservado_apos_execucao), "preservado_em": r.preservado_em,
+            "texto_igual_ao_da_execucao": r.texto_igual_ao_da_execucao if r.preservado_apos_execucao else True,
+            "posicao_na_execucao": r.ordem + 1,
         }
 
     def _detalhes(s: Session, x: ExecucaoBusca, chaves: list[tuple[str, int, float | None]], cls) -> list[dict]:
@@ -542,7 +547,6 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             c = cls.get((d, p))
             if (d, p) in snap:
                 o = _resultado_saida(snap[(d, p)], c)
-                o["instantaneo"] = True
             else:
                 o = {**vivos[(d, p)], "id": None, "execucao_id": x.id, "classificacao": _classificacao_saida(c)}
             out.append(o)
@@ -646,6 +650,8 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             if x.investigacao_id != iid:
                 raise ErroEpisteme("A execução não pertence a esta investigação.")
             c.execucao_id = x.id
+            # 006-D: página fora do instantâneo selecionada pelo pesquisador: o trecho é preservado agora
+            c.resultado_id = inv.preservar_resultado(s, x, dados.documento_id, dados.pagina).id
         s.commit()
         return {"documento_id": c.documento_id, "pagina": c.pagina, **_classificacao_saida(c)}
 
@@ -710,8 +716,8 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
                 raise ErroEpisteme("A execução não pertence a esta investigação.")
             if not dados.documento_id or not dados.pagina:
                 raise ErroEpisteme("Informe o documento e a página do resultado.")
-            if (dados.documento_id, dados.pagina) not in {(d, p) for d, p, _ in inv.entradas(s, x)}:
-                raise ErroEpisteme("Essa página não está entre os resultados da execução.")
+            r = inv.preservar_resultado(s, x, dados.documento_id, dados.pagina)  # valida e preserva o trecho (006-D)
+            v.resultado_id = r.id
             v.execucao_id, v.estrategia_id = x.id, x.estrategia_id
             v.documento_id, v.pagina = dados.documento_id, dados.pagina
         s.add(v)
@@ -924,9 +930,15 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             ed_txt = (ed.get("inicio") or "—") + (f"–{ed['fim']}" if ed.get("fim") else "")
             B.append(p_(seg(f"{r['classificacao']['rotulo']} · página física {r['pagina']} · página editorial {ed_txt} "
                             f"({ROTULOS_EDITORIAL.get(ed.get('origem'), ed.get('origem') or '')}) · origem do texto: {r.get('origem_texto') or '—'}", True)))
-            if r.get("instantaneo") is False:
+            mudou = "; o texto da página mudou desde a execução." if r.get("texto_igual_ao_da_execucao") is False else "."
+            if r.get("preservado_apos_execucao"):
+                quando = r.get("preservado_em")
+                quando = f"{quando:%d/%m/%Y %H:%M}" if hasattr(quando, "strftime") else (str(quando)[:16] if quando else "data não registrada")
+                limitacoes.append(f"{r.get('titulo') or r['documento_id']}, p. física {r['pagina']}: trecho preservado em {quando}, quando o "
+                                  "pesquisador selecionou a página (fora do instantâneo da execução)" + mudou)
+            elif r.get("instantaneo") is False:
                 limitacoes.append(f"{r.get('titulo') or r['documento_id']}, p. física {r['pagina']}: trecho montado na exportação a partir do texto "
-                                  "atual (fora do instantâneo da execução)" + ("; o documento mudou desde a execução." if r.get("texto_igual_ao_da_execucao") is False else "."))
+                                  "atual (fora do instantâneo da execução)" + mudou)
             if r.get("trecho_sugerido"):
                 B.append(("rotulo", "Trecho localizado pela busca no texto extraído (não é citação conferida)"))
                 B.append(("citacao", r["trecho_sugerido"]))

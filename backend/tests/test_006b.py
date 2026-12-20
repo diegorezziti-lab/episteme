@@ -296,7 +296,7 @@ def test_execucoes_historicas_sao_imutaveis_e_podem_ser_reexecutadas(cliente, co
     i = _inv(cliente, corpus["P"])
     est, x1 = _executar(cliente, i["id"], EXEMPLO)
     antes = cliente.get(f"/api/execucoes/{x1['id']}/resultados").json()["resultados"]
-    assert x1["corpus"]["documentos"] == 2 and len(x1["corpus"]["assinatura"]) == 64 and x1["revisao_esquema"] == "0007"
+    assert x1["corpus"]["documentos"] == 2 and len(x1["corpus"]["assinatura"]) == 64 and x1["revisao_esquema"] == "0008"
     # a estratégia muda (versionada), o título de um documento muda e um documento novo entra no projeto
     cliente.put(f"/api/estrategias/{est['id']}", json={"expressao": "policial", "motivo": "ampliar"})
     assert cliente.get(f"/api/estrategias/{est['id']}/versoes").json()["versoes"][0]["dados"]["expressao"] == EXEMPLO
@@ -428,7 +428,7 @@ def test_migracao_0006_ida_e_volta_preserva_dados_da_006a(cliente, cfg, corpus):
     assert "investigacao" not in tabelas and "fonte_documental" in tabelas and n_fontes >= 1
     migrar(cfg.banco)
     eng = criar_engine(cfg.banco)
-    assert revisao_atual(eng) == "0007"
+    assert revisao_atual(eng) == "0008"
     eng.dispose()
     con = sqlite3.connect(cfg.banco)
     try:

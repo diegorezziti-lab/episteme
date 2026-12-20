@@ -136,7 +136,9 @@ def test_execucao_guarda_todas_as_paginas_e_monta_as_de_fora_do_instantaneo(clie
     assert c.status_code == 200, c.text
     area = cliente.get(f"/api/investigacoes/{i['id']}/area").json()
     sel = [r for r in area["selecionados"] if (r["documento_id"], r["pagina"]) == (alvo["documento_id"], alvo["pagina"])]
-    assert sel and sel[0]["instantaneo"] is False and sel[0]["trecho"]
+    # 006-D: a página selecionada fora do instantâneo tem o trecho preservado no momento da seleção, marcado como tal
+    assert sel and sel[0]["instantaneo"] is False and sel[0]["preservado_apos_execucao"] is True and sel[0]["trecho"]
+    assert sel[0]["texto_igual_ao_da_execucao"] is True and sel[0]["preservado_em"]
     f = cliente.post("/api/fichamentos", json={"projeto_id": base["P"], "modalidade": "citacoes", "titulo": "F"}).json()
     v = cliente.post(f"/api/investigacoes/{i['id']}/vinculos", json={"tipo": "fichamento", "registro_id": f["id"], "execucao_id": x["id"],
                                                                      "documento_id": alvo["documento_id"], "pagina": alvo["pagina"]})
@@ -156,11 +158,23 @@ def test_texto_alterado_depois_da_execucao_e_indicado(cliente, base, monkeypatch
     monkeypatch.setattr(inv, "LIMITE_INSTANTANEO", 1)
     i = _inv(cliente, base["P"])
     x = _executar(cliente, _estrategia(cliente, i["id"], "saude OR health")["id"])
-    eng = cliente.app.state.engine
-    with eng.begin() as c:
-        c.exec_driver_sql("UPDATE pagina SET origem = 'ocr' WHERE documento_id IN (?, ?)", (base["A"], base["B"]))
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    from episteme.modelos import Pagina
+
+    r0 = cliente.get(f"/api/execucoes/{x['id']}/resultados?agrupar=false").json()["resultados"]
+    alvo = r0[1]
+    with Session(cliente.app.state.engine) as s:  # o texto muda como mudaria por OCR ou reindexação (pelo ORM)
+        pg = s.execute(select(Pagina).where(Pagina.documento_id == alvo["documento_id"], Pagina.numero == alvo["pagina"])).scalar_one()
+        pg.texto = pg.texto + " (texto refeito)"
+        s.commit()
     r = cliente.get(f"/api/execucoes/{x['id']}/resultados?agrupar=false").json()["resultados"]
-    assert any(o["instantaneo"] is False and o["texto_igual_ao_da_execucao"] is False for o in r[1:])
+    mudou = {(o["documento_id"], o["pagina"]): o for o in r[1:]}
+    assert mudou[(alvo["documento_id"], alvo["pagina"])]["texto_igual_ao_da_execucao"] is False
+    assert mudou[(alvo["documento_id"], alvo["pagina"])]["comparacao_texto"] == "página"
+    # as demais páginas, inclusive do mesmo documento, continuam iguais (comparação página a página)
+    assert all(o["texto_igual_ao_da_execucao"] is True for k, o in mudou.items() if k != (alvo["documento_id"], alvo["pagina"]))
 
 
 def test_busca_com_mais_de_200_documentos_selecionados_nao_corta_em_silencio(cliente, base):
@@ -320,7 +334,7 @@ def test_migracao_0007_ida_e_volta(cfg):
     assert "paginas_compactadas" not in cols
     migrar(cfg.banco)
     eng = criar_engine(cfg.banco)
-    assert revisao_atual(eng) == "0007"
+    assert revisao_atual(eng) == "0008"
     eng.dispose()
     con = sqlite3.connect(cfg.banco)
     assert {"mecanismo", "parametros"} <= {r[1] for r in con.execute("PRAGMA table_info(estrategia_busca)")}

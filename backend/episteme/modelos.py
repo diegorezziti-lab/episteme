@@ -12,6 +12,7 @@ verificações, matrizes) serão criadas por migrações próprias quando usadas
 
 from __future__ import annotations
 
+import hashlib
 import uuid
 from datetime import UTC, datetime
 
@@ -26,6 +27,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    event,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -259,6 +261,17 @@ class Pagina(Base):
     num_caracteres: Mapped[int] = mapped_column(Integer, default=0)
     extrator: Mapped[str] = mapped_column(String(60))
     extraido_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    # rev. 0008 (006-D): identificação do texto pesquisável (16 hex do SHA-256), mantida a cada alteração
+    impressao: Mapped[str | None] = mapped_column(String(16), nullable=True)
+
+
+def impressao_texto(texto: str | None) -> str:
+    return hashlib.sha256((texto or "").encode("utf-8")).hexdigest()[:16]
+
+
+@event.listens_for(Pagina.texto, "set")
+def _pagina_texto_alterado(alvo, valor, _antigo, _iniciador):
+    alvo.impressao = impressao_texto(valor)
 
 
 class Indexacao(Base):
@@ -856,6 +869,11 @@ class ResultadoExecucao(Base):
     trecho_sugerido: Mapped[str | None] = mapped_column(Text, nullable=True)  # recorte EXATO do texto extraído
     # 006-C: como a página foi recuperada (mecanismos que a encontraram; segmento semântico e similaridade)
     recuperacao: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # rev. 0008 (006-D)
+    impressao_pagina: Mapped[str | None] = mapped_column(String(16), nullable=True)  # texto da página no momento
+    preservado_apos_execucao: Mapped[bool] = mapped_column(Boolean, default=False)  # trecho preservado depois, ao ser selecionado
+    preservado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    texto_igual_ao_da_execucao: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
 
 class ClassificacaoResultado(Base):

@@ -87,8 +87,10 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable, sv: semantica.S
         semantica.salvar_configuracao(cfg, **mud)
         if "perfil" in mud and mud["perfil"] != perfil_antes:
             sv.descarregar()  # o número de núcleos vale a partir da próxima carga do modelo
-        if mud.get("ativa") is False:
+        if mud.get("ativa") is False or "modelo" in mud:
             sv.descarregar()
+        if {"ativa", "modelo", "perfil"} & set(mud):
+            sv.limpar_falha()  # nova tentativa explícita do pesquisador
         auditoria.registrar(s, "semantica_configurada", "configuracao", "semantica", json.dumps(mud, ensure_ascii=False))
         s.commit()
         sv.notificar()

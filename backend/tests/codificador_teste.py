@@ -60,3 +60,13 @@ def instalar_modelo_teste(pasta: Path) -> Path:
         "id": "teste-deterministico", "nome": "Codificador de teste", "repositorio": "teste/local", "revisao": "0" * 40,
         "dimensao": DIM, "max_tokens": 512, "licenca": "teste", "arquivos": {}}), encoding="utf-8")
     return pasta
+
+
+class CodificadorQueCai(CodificadorTeste):
+    """Simula um modelo que derruba o próprio processo ao codificar (instrução não suportada,
+    falta de memória). Só faz sentido dentro do processo auxiliar."""
+
+    def codificar(self, textos, tipo):
+        import os
+
+        os._exit(3)

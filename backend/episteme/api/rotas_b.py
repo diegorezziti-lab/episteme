@@ -145,6 +145,13 @@ def registrar(
             documentos = dados.documentos
         elif dados.escopo != "biblioteca":
             raise ErroEpisteme("Escopo de busca inválido.")
+        if dados.mecanismo != "lexical":
+            from episteme.servicos import busca_mecanismos  # noqa: PLC0415
+
+            return busca_mecanismos.buscar(
+                s, dados.consulta, dados.mecanismo, getattr(app.state, "semantica", None), projeto_id=projeto_id,
+                documentos=documentos, k=dados.k, limite=dados.limite, deslocamento=dados.deslocamento, agrupar=dados.agrupar,
+                ordenar_grupos=dados.ordenar_grupos if dados.ordenar_grupos != "ocorrencias" else "relevancia")
         return busca.buscar(
             s, dados.consulta, projeto_id=projeto_id, documentos=documentos,
             limite=dados.limite, deslocamento=dados.deslocamento,
