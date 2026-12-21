@@ -35,7 +35,7 @@ Legenda: **Implementado** = código entregue; **Testado** = teste automatizado e
 | Ambiente limpo, sem o extra semântico e **sem rede** | 319 aprovados, 21 pulados (os que exigem numpy/onnxruntime e os de OCR real); a parte sem IA funciona sem rede |
 | Teste cruzado real 0.4.0 → 0.4.1 → 0.4.0 (`tests/carga/cruzado_v040_v041.py`) | Nenhuma diferença nos dados nas duas direções; execução gravada pela 0.4.1 legível na 0.4.0; backup da 0.4.1 listado na 0.4.0 |
 | Dados de escala da 0.4.0 (25 mil páginas, índice semântico de 109.525 trechos) abertos pela 0.4.1 | Sem migração nem reindexação; todas as operações medidas funcionaram |
-| Pacote extraído (`Episteme-v0.4.1.zip`) | {PACOTE} |
+| Pacote extraído (`Episteme-v0.4.1.zip`) | 665 arquivos, sem modelos; extraído, dependências instaladas e 340 testes aprovados; aceito pelo verificador de atualização da v0.4.0 (`atualizacao verificar`: versão 0.4.1, revisão 0008, SHA-256 conferido) |
 
 Testes antigos alterados por mudança de requisito (não por conveniência): textos da situação do modelo (`test_006d`, `test_fluxo_006c`), rótulo da alternância de agrupamento (`test_fluxo_006c`), texto sobre IA (`test_sistema`).
 
