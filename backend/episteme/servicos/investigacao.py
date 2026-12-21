@@ -250,9 +250,9 @@ def trecho_sugerido(texto_extraido: str | None, texto: str, itens: list[dict]) -
     for base in (texto_extraido or "", texto or ""):
         if not base:
             continue
-        r = busca._realces(base, itens)
+        r = busca.primeiro_realce(base, itens)
         if r:
-            return _sentenca(base, r[0][0], r[0][1])
+            return _sentenca(base, r[0], r[1])
     return None
 
 
@@ -342,7 +342,7 @@ def detalhar_paginas(s: Session, consulta_fts: str | None, itens: list[dict], pa
             oc = None
         else:
             trecho = busca._segmentos(trechos.get(p.pagina_id, ""))
-            c = busca.contexto(t, itens, janela=250) if t and itens else []
+            c = busca.contexto(t, itens, janela=250, so_primeiro=True) if t and itens else []
             ctx = c[0] if c else []
             sugerido = trecho_sugerido(tx, t, itens) if itens else None
             oc = busca.contar_ocorrencias(t, itens)["total"] if t and itens else None
@@ -363,12 +363,28 @@ def executar(s: Session, investigacao_id: str, projeto_id: str, estrategia, meca
     ok, motivo = m.disponibilidade(ctx)
     if not ok:
         raise ErroEpisteme(f"{m.rotulo}: indisponível ({motivo}). A busca lexical continua disponível.")
+    from episteme.servicos import filtros_recuperacao as fr  # noqa: PLC0415
+    from episteme.servicos import palavras_funcionais  # noqa: PLC0415
+
     inicio = time.monotonic()
-    consulta = m.preparar(estrategia.expressao, ctx, dict(getattr(estrategia, "parametros", None) or {}))
+    par_est = dict(getattr(estrategia, "parametros", None) or {})
+    filtros = fr.limpar(par_est.pop("filtros", None))
+    expressao = estrategia.expressao
+    funcionais = None
+    if filtros.get("ignorar_funcionais") and m.nome in ("lexical", "hibrido"):
+        # 007 (§6.1): opção explícita; só consultas naturais; frases, operadores e negações preservados
+        funcionais = palavras_funcionais.remover(expressao)
+        if funcionais["aplicado"]:
+            if m.nome == "hibrido" and not par_est.get("consulta_semantica"):
+                par_est["consulta_semantica"] = expressao
+            expressao = funcionais["consulta"]
+    consulta = m.preparar(expressao, ctx, par_est)
     esc = resolver_escopo(s, projeto_id, estrategia.escopo or {})
     cob = busca.cobertura(s, escopo_ids=esc.ids)
     corpus = assinatura_corpus(s, esc.ids)
     resp = m.executar(s, consulta, esc.ids, ctx)
+    diagnostico = fr.diagnostico(s, resp.paginas, consulta.parametros.get("consulta_semantica")) if m.nome != "lexical" else None
+    resp.paginas, filtragem = fr.aplicar(s, resp.paginas, filtros, consulta.parametros.get("consulta_semantica"))
     guardar = resp.paginas[:LIMITE_INSTANTANEO]
     detalhes = detalhar_paginas(s, consulta.fts, consulta.itens, guardar)
     imp_pag = impressoes_paginas(s, [p.pagina_id for p in resp.paginas if p.pagina_id is not None])
@@ -379,6 +395,13 @@ def executar(s: Session, investigacao_id: str, projeto_id: str, estrategia, meca
     parametros = dict(consulta.parametros or {})
     if resp.limite_operacional:
         parametros["limite_operacional"] = resp.limite_operacional
+    if filtros:
+        parametros["filtros"] = filtros
+        parametros["filtragem"] = filtragem  # 007: o que cada filtro escolhido ocultou (contagens exatas)
+    if funcionais is not None:
+        parametros["palavras_funcionais"] = funcionais
+    if diagnostico:
+        parametros["diagnostico"] = diagnostico
     ex = ExecucaoBusca(
         investigacao_id=investigacao_id, estrategia_id=estrategia.id, estrategia_nome=estrategia.nome,
         estrategia_versao=estrategia.versao, expressao=estrategia.expressao, expressao_fts=consulta.expressao,
@@ -405,8 +428,8 @@ def executar(s: Session, investigacao_id: str, projeto_id: str, estrategia, meca
 
 
 # parâmetros de estratégia aceitos (o resto é descartado) e os que uma reexecução reaproveita
-PARAMETROS_ESTRATEGIA = {"consulta_semantica": 2000, "k": None}
-PARAMETROS_REEXECUCAO = {"consulta_semantica", "k"}
+PARAMETROS_ESTRATEGIA = {"consulta_semantica": 2000, "k": None, "filtros": None}
+PARAMETROS_REEXECUCAO = {"consulta_semantica", "k", "filtros"}
 
 
 def limpar_parametros(p: dict | None) -> dict:
@@ -416,6 +439,12 @@ def limpar_parametros(p: dict | None) -> dict:
             out[k] = v.strip()[:2000]
         elif k == "k" and isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 2000:
             out[k] = v
+        elif k == "filtros":
+            from episteme.servicos import filtros_recuperacao as fr  # noqa: PLC0415
+
+            f = fr.limpar(v)
+            if f:
+                out[k] = f
     return out
 
 

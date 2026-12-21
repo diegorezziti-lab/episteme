@@ -184,7 +184,10 @@ def criar_app(
             "tema": cfg.tema,
             "ultimo_backup": _ultimo_backup(),
             "reinicio_necessario": app.state.reinicio_necessario,
-            "ia": {"disponivel": False, "motivo": "A IA local não faz parte desta versão (prevista no Incremento C)."},
+            "ia": {"disponivel": False, "generativa": False,
+                   "motivo": "IA generativa (modelos de linguagem) não faz parte desta versão. A busca semântica local "
+                             "(modelo de embeddings opcional, sem geração de texto) faz parte desde a v0.4.0: veja "
+                             "Desempenho e busca semântica."},
             "tipos_projeto": list(TIPOS_PROJETO),
             "tipos_documento": list(TIPOS_DOCUMENTO),
             "encerramento_disponivel": encerrar is not None,

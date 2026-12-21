@@ -1,8 +1,25 @@
 # Backlog
 
-Atualizado em 20/12/2026, com a v0.4.0 fechada (etapas 006-A a 006-D) e empacotada. A ordem e o escopo seguem o ROADMAP aprovado; nada aqui está autorizado sem aprovação do Product Owner.
+Atualizado em 21/12/2026, com a v0.4.1 (PROMPT 007) fechada e empacotada. A ordem e o escopo seguem o ROADMAP aprovado; nada aqui está autorizado sem aprovação do Product Owner.
 
-## v0.4.0 — concluída no Linux; aguarda homologação no Windows
+## v0.4.1 — concluída no Linux; aguarda homologação no Windows
+
+### Homologação (PO, no Windows)
+- [ ] Seguir `docs/HOMOLOGACAO_WINDOWS_v0.4.1.md`: atualização por `atualizar.cmd`, ativação semântica sem a variável `EPISTEME_MODELO_SEMANTICO`, barras de busca, zoom 100–200%, controle negativo, comparador, XLSX aberto no **Excel** (no Linux só LibreOffice), desempenho no acervo real.
+- [ ] `scripts\testar.cmd`: esperado 340 de backend com o extra semântico (sem ele, os que exigem numpy são pulados) + 10 de navegador.
+
+### Pendências e limites conhecidos (PROMPT 007)
+| Item | Prioridade | Condição para fazer | Impacto |
+|---|---|---|---|
+| Estratégia lexical com ~18 mil páginas encontradas: 1,4–1,8 s no Linux após a otimização E94 (antes 1,6–2,3 s) | Baixa | Medição no Windows acima de 2 s; então avaliar o instantâneo de 2.000 páginas (decisão de produto) | Espera ao executar estratégias muito amplas |
+| Estratégia híbrida ampla: 1,8 s (p95 1,9 s; meta 5 s atendida) | Baixa | Se o Windows passar de 5 s | — |
+| Primeira consulta com "ocultar tipos" classifica as páginas sem cache (+~1,7 s em 18 mil páginas) | Baixa | Se incomodar no uso real; alternativa: gravar o tipo na indexação (exige migração) | Só a primeira consulta após abrir o programa |
+| Cabeçalhos e rodapés repetidos e metadados de publicação não são identificados | Média | Validação da heurística atual com o acervo real | Páginas com cabeçalho repetido continuam no corpo |
+| Heurística de tipo de página não validada em acervo real (corpus sintético) | Média | Homologação | Pode deixar passar listas de referências atípicas (preferimos não esconder corpo) |
+| Medição a ~100 mil páginas | Média | Rodar `tests/carga/medir_escala.py --paginas 100000` + `medir_007.py`; indexação semântica estimada em ~4,7 h | Hoje só extrapolação |
+| Busca semântica rápida ficou 93 → 145 ms pelo diagnóstico (meta 5 s) | Baixa | — | — |
+
+## v0.4.0 — homologada no Windows em 21/12/2026 (302 + 17 pulados, 9 de navegador)
 
 Progresso detalhado e como retomar: `docs/PROGRESSO_v0.4.0.md`. Não iniciar a v0.5.0 sem autorização.
 
@@ -23,8 +40,8 @@ Progresso detalhado e como retomar: `docs/PROGRESSO_v0.4.0.md`. Não iniciar a v
 - [x] Ruff: riscos reais revisados (nenhum).
 
 ### Decisões de produto pendentes
-- [ ] Meta de 2 s para estratégia lexical com milhares de páginas (25 mil páginas: 2,3–3,0 s no Linux): reduzir o instantâneo detalhado de 2.000 páginas?
-- [ ] Operadores booleanos só em MAIÚSCULAS (E54) e destaque criado no visualizador e vinculado depois: escolhas de engenharia a confirmar.
+- [x] Meta de 2 s para estratégia lexical com milhares de páginas: atendida no Linux na 0.4.1 sem reduzir o instantâneo (E94); conferir no Windows.
+- [ ] Operadores booleanos só em MAIÚSCULAS (E54; na 0.4.1 a busca avisa quando "ou"/"e"/"não" aparecem em minúsculas, E87) e destaque criado no visualizador e vinculado depois: escolhas de engenharia a confirmar.
 
 ### Longo prazo (PROMPT 006-D §8; não antecipar)
 - [ ] Backup incremental (hoje compacta todos os originais a cada backup).
@@ -35,7 +52,7 @@ Progresso detalhado e como retomar: `docs/PROGRESSO_v0.4.0.md`. Não iniciar a v
 
 ### Outras pendências
 - [ ] Revisão científica do corpus de validação semântica (sintético, escrito pela engenharia).
-- [ ] Investigação: filtro de período sem opção de incluir documentos sem ano; ordem só por relevância dentro da execução; comparação lista até 500 páginas por grupo.
+- [ ] Investigação: filtro de período sem opção de incluir documentos sem ano; ordem só por relevância dentro da execução; ~~comparação lista até 500 páginas por grupo~~ (resolvido na 0.4.1, E86).
 - [ ] Reordenar colunas da matriz por arrastar.
 - [ ] Equivalência de metadados além de autores (hoje textual).
 - [ ] Aviso de OCR de baixa confiança (no teste, páginas invertidas sem correção deram confiança ~40–48).

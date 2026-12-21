@@ -196,7 +196,20 @@ export interface Anotacao {
 
 export interface Segmento { texto: string; realce: boolean }
 
+export interface TipoPagina { tipo: "referencias" | "pre_textual" | "corpo"; motivo: string | null }
+export interface DiagnosticoRecuperacao {
+  composicao?: { so_lexical: number; so_semantico: number; ambos: number };
+  similaridade?: { paginas: number; maxima: number; mediana: number; minima: number };
+  termos_consulta?: { paginas_semanticas: number; com_algum_termo: number; por_termo: { termo: string; paginas: number }[] };
+  aviso_termos?: string;
+}
+export interface FiltrosRecuperacao { ignorar_funcionais?: boolean; ocultar_tipos?: string[]; exigir_termo?: boolean; similaridade_minima?: number }
+export interface Filtragem { filtros?: FiltrosRecuperacao; descricao?: string[]; antes: number; depois: number; ocultadas: Record<string, number>; ocultar_tipos?: string[] }
+export interface PalavrasFuncionais { consulta: string; ignoradas: string[]; aplicado: boolean; motivo: string | null }
+
 export interface ResultadoBusca {
+  tipo_pagina?: TipoPagina;
+  por_termo?: { texto: string; tipo: string; ocorrencias: number }[] | null;
   documento_id: string;
   titulo: string | null;
   pagina: number;
@@ -254,6 +267,12 @@ export interface RespostaBusca {
   resultados: ResultadoBusca[];
   grupos?: GrupoBusca[];
   cobertura: Cobertura;
+  consulta_original?: string;
+  consulta_lexical?: string | null;
+  diagnostico?: DiagnosticoRecuperacao | null;
+  filtragem?: Filtragem | null;
+  palavras_funcionais?: PalavrasFuncionais | null;
+  aviso_operadores?: string | null;
 }
 
 export const ROTULOS_CAMPO: Record<string, string> = {
@@ -484,7 +503,7 @@ export const ROTULOS_NATUREZA: Record<string, string> = { documental: "Documenta
 export const ROTULOS_PREENCHIMENTO: Record<string, string> = { preenchida: "Preenchida", vazia: "Vazia (ainda não trabalhada)", nao_informado: "Não informado pela fonte", nao_aplicavel: "Não se aplica" };
 
 // ---------------- Investigação (006-B) ----------------
-export interface ValidacaoExpressao { valida: boolean; erro: string | null; posicao: number | null; expressao_fts?: string | null; interpretacao?: string | null; termos?: string[] }
+export interface ValidacaoExpressao { valida: boolean; erro: string | null; posicao: number | null; expressao_fts?: string | null; interpretacao?: string | null; termos?: string[]; aviso_operadores?: string | null; funcionais?: string[] }
 export interface EscopoInvestigacao {
   base: "biblioteca" | "projeto"; colecoes: string[]; incluir_subcolecoes: boolean; etiquetas: string[]; documentos: string[];
   tipos: string[]; ano_inicio: string | null; ano_fim: string | null;
@@ -503,11 +522,12 @@ export interface ParametrosExecucao {
   dimensao?: number | null; quantizacao?: string; similaridade?: string; perfil?: string | null; limite_operacional?: string;
   fusao?: { metodo: string; k: number; empate: string };
   cobertura_semantica?: { documentos_no_escopo: number; documentos_indexados: number; trechos_divergentes_ignorados: number; k: number; trechos_recuperados: number };
+  filtros?: FiltrosRecuperacao; filtragem?: Filtragem; palavras_funcionais?: PalavrasFuncionais; diagnostico?: DiagnosticoRecuperacao;
 }
 export interface EstrategiaBusca {
   id: string; investigacao_id: string; nome: string; expressao: string; termos: Record<string, string[]>; escopo: EscopoInvestigacao;
   escopo_texto: string; notas: string | null; versao: number; validacao: ValidacaoExpressao; ultima_execucao: ExecucaoBusca | null;
-  mecanismo: "lexical" | "semantico" | "hibrido"; parametros: { consulta_semantica?: string; k?: number };
+  mecanismo: "lexical" | "semantico" | "hibrido"; parametros: { consulta_semantica?: string; k?: number; filtros?: FiltrosRecuperacao };
 }
 export interface Investigacao {
   id: string; projeto_id: string; titulo: string; modelo: string; modelo_nome: string; questao: string | null; objetivo: string | null;
@@ -518,6 +538,7 @@ export interface Investigacao {
 }
 export interface ClassificacaoInv { classe: string; rotulo: string; justificativa: string | null; nota: string | null; registrada: boolean; versao?: number }
 export interface ResultadoInv {
+  tipo_pagina?: TipoPagina;
   id: string | null; execucao_id: string; instantaneo?: boolean; texto_igual_ao_da_execucao?: boolean | null;
   preservado_apos_execucao?: boolean; preservado_em?: string | null; trecho_recuperado_agora?: boolean; comparacao_texto?: "página" | "documento" | null;
   posicao_na_execucao?: number | null; aviso_trecho?: string;

@@ -233,31 +233,55 @@ def _nome_aba(nome: str, usados: set[str]) -> str:
     return n
 
 
-_LARG_MIN, _LARG_MAX = 10, 60
+_LARG_MIN, _LARG_MAX, _LARG_TEXTO_LONGO = 10, 60, 100
+ALTURA_MAXIMA = 409  # pontos: limite de altura de linha do Excel
+LIMITE_CELULA = 32767  # caracteres: limite de uma célula do Excel
+_LINHA_PT = 15
+
+
+def _capacidade(largura: int) -> int:
+    """Caracteres por linha visual numa coluna de ``largura`` (unidade do Excel = largura do “0”).
+    Conservador: quebra por palavra e letras maiúsculas ocupam mais que a média."""
+    return max(1, int(largura * 0.9) - 2)
+
+
+def _linhas_visuais(v, largura: int) -> int:
+    w = _capacidade(largura)
+    return sum(max(1, -(-len(parte) // w)) for parte in str(v).split("\n"))
 
 
 def _larguras(cab: list, linhas: list[list], ncol: int) -> list[int]:
-    """Largura de cada coluna pelo conteúdo (em caracteres), entre 10 e 60; texto longo quebra."""
+    """Largura de cada coluna pelo conteúdo (em caracteres), entre 10 e 60. Colunas com texto longo
+    que não caberia na altura máxima da linha com 60 ganham até 100 (007, §7)."""
     out = []
     for c in range(ncol):
         maior = len(str(cab[c])) + 2 if c < len(cab) else 0
-        for ln in linhas[:500]:
+        mais_longo = 0
+        for ln in linhas[:2000]:
             if c < len(ln) and ln[c] is not None:
-                maior = max(maior, max((len(x) for x in str(ln[c]).split("\n")), default=0) + 2)
-        out.append(max(_LARG_MIN, min(_LARG_MAX, maior)))
+                t = str(ln[c])
+                maior = max(maior, max((len(x) for x in t.split("\n")), default=0) + 2)
+                mais_longo = max(mais_longo, len(t))
+        w = max(_LARG_MIN, min(_LARG_MAX, maior))
+        if w == _LARG_MAX and mais_longo and _linhas_visuais("x" * mais_longo, w) * _LINHA_PT > ALTURA_MAXIMA - 3:
+            w = _LARG_TEXTO_LONGO
+        out.append(w)
     return out
 
 
 def _altura(linhas: list[list], larguras: list[int], minimo: int = 1) -> int:
     """Altura estimada da linha (pontos) para mostrar o texto quebrado, até 409 (limite do Excel)."""
+    return min(ALTURA_MAXIMA, _altura_necessaria(linhas, larguras, minimo))
+
+
+def _altura_necessaria(linhas: list[list], larguras: list[int], minimo: int = 1) -> int:
     n = minimo
     for ln in linhas:
         for c, v in enumerate(ln):
             if v is None or c >= len(larguras):
                 continue
-            w = max(1, larguras[c] - 1)
-            n = max(n, sum(max(1, -(-len(parte) // w)) for parte in str(v).split("\n")))
-    return min(409, 15 * n + 3)
+            n = max(n, _linhas_visuais(v, larguras[c]))
+    return _LINHA_PT * n + 3
 
 
 def _alerta(v) -> bool:
@@ -266,9 +290,95 @@ def _alerta(v) -> bool:
 
 
 def xlsx(abas: list[tuple[str, list[str], list[list]]], titulo: str = "Episteme") -> bytes:
-    """``abas``: [(nome, cabeçalho, linhas)]. Valores numéricos viram números; o resto, texto."""
+    """``abas``: [(nome, cabeçalho, linhas)]. Valores numéricos viram números; o resto, texto.
+
+    007 (§7): todas as células levam estilo explícito (quebra de texto, alinhamento ao topo, borda);
+    cabeçalho em negrito, fixo e com filtro; larguras pelo conteúdo (até 100 em colunas de texto
+    longo); altura de cada linha estimada para mostrar o texto quebrado, até o limite do Excel (409
+    pontos). Nada é cortado em silêncio: texto acima do limite de caracteres da célula é marcado na
+    própria célula, e células que não cabem na altura máxima são listadas na aba "Notas da exportação".
+    """
     usados: set[str] = set()
     nomes = [_nome_aba(n, usados) for n, _, _ in abas]
+    estilos = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        '<fonts count="3"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font>'
+        '<font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font>'
+        '<font><b/><color rgb="FFB42318"/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts>'
+        '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
+        '<fill><patternFill patternType="solid"><fgColor rgb="FFE8ECF2"/><bgColor indexed="64"/></patternFill></fill>'
+        '<fill><patternFill patternType="solid"><fgColor rgb="FFFFF4E5"/><bgColor indexed="64"/></patternFill></fill></fills>'
+        '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>'
+        '<border><left style="thin"><color rgb="FFC8CDD5"/></left><right style="thin"><color rgb="FFC8CDD5"/></right>'
+        '<top style="thin"><color rgb="FFC8CDD5"/></top><bottom style="thin"><color rgb="FFC8CDD5"/></bottom><diagonal/></border></borders>'
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+        '<cellXfs count="3">'
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1">'
+        '<alignment horizontal="left" vertical="top" wrapText="1"/></xf>'
+        '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">'
+        '<alignment horizontal="left" vertical="top" wrapText="1"/></xf>'
+        '<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">'
+        '<alignment horizontal="left" vertical="top" wrapText="1"/></xf>'
+        '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
+        "</styleSheet>"
+    )
+    notas: list[list] = []  # 007: o que não coube na planilha fica dito, nunca omitido em silêncio
+    cab_notas = ["Aba", "Célula", "Caracteres", "Situação"]
+
+    def celula(ref: str, v, estilo: int, aba: str) -> str:
+        if isinstance(v, bool) or v is None:
+            v = "" if v is None else ("sim" if v else "não")
+        if isinstance(v, (int, float)):
+            return f'<c r="{ref}" s="{estilo}"><v>{v}</v></c>'
+        t = _INVALIDOS_XML.sub("", str(v))
+        if len(t) > LIMITE_CELULA:
+            aviso = (f" […] [TEXTO CORTADO NA PLANILHA: {len(t)} caracteres; o Excel aceita {LIMITE_CELULA} por célula. "
+                     "Texto integral na exportação Markdown ou DOCX.]")
+            notas.append([aba, ref, len(t), "texto cortado no limite de caracteres da célula do Excel (marcado no fim da célula)"])
+            t = t[: LIMITE_CELULA - len(aviso)] + aviso
+        return f'<c r="{ref}" s="{estilo}" t="inlineStr"><is><t xml:space="preserve">{escape(t)}</t></is></c>'
+
+    def folha(nome_aba: str, cab: list, linhas: list[list], verificar: bool) -> str:
+        ncol = max([len(cab)] + [len(ln) for ln in linhas]) if (cab or linhas) else 1
+        larguras = _larguras(cab, linhas, ncol)
+        cols = "".join(f'<col min="{c + 1}" max="{c + 1}" width="{w}" customWidth="1"/>' for c, w in enumerate(larguras))
+        rows = [f'<row r="1" ht="{_altura([cab], larguras, minimo=2)}" customHeight="1">'
+                f'{"".join(celula(f"{_coluna(c)}1", v, 1, nome_aba) for c, v in enumerate(cab))}</row>']
+        for r, ln in enumerate(linhas, start=2):
+            if verificar and _altura_necessaria([ln], larguras) > ALTURA_MAXIMA:
+                for c, v in enumerate(ln):
+                    if v is not None and c < len(larguras) and _linhas_visuais(v, larguras[c]) * _LINHA_PT + 3 > ALTURA_MAXIMA:
+                        notas.append([nome_aba, f"{_coluna(c)}{r}", len(str(v)),
+                                      "texto completo na célula, mas maior que a altura máxima de linha do Excel (409 pontos): "
+                                      "leia-o na barra de fórmulas ou aumente a largura da coluna"])
+            rows.append(f'<row r="{r}" ht="{_altura([ln], larguras)}" customHeight="1">'
+                        + "".join(celula(f"{_coluna(c)}{r}", v, 2 if _alerta(v) else 0, nome_aba) for c, v in enumerate(ln))
+                        + "</row>")
+        # cabeçalho fixo; primeira coluna também fixa quando há várias colunas
+        if ncol > 2:
+            painel = '<pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/>'
+        else:
+            painel = '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
+        fim = f"{_coluna(ncol - 1)}{max(1, len(linhas) + 1)}"
+        return (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            f'<sheetViews><sheetView workbookViewId="0">{painel}</sheetView></sheetViews>'
+            '<sheetFormatPr defaultRowHeight="15"/>'
+            f"<cols>{cols}</cols><sheetData>{''.join(rows)}</sheetData>"
+            + (f'<autoFilter ref="A1:{fim}"/>' if cab else "")
+            + '<pageMargins left="0.4" right="0.4" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>'
+            '<pageSetup orientation="landscape" paperSize="9"/></worksheet>'
+        )
+
+    todas = list(abas)
+    folhas = [folha(nomes[i], cab, linhas, True) for i, (_, cab, linhas) in enumerate(abas)]
+    if notas:
+        nomes.append(_nome_aba("Notas da exportação", usados))
+        todas.append(("Notas da exportação", cab_notas, notas))
+        folhas.append(folha(nomes[-1], cab_notas, notas, False))
+    n = len(folhas)
     ct = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
@@ -280,16 +390,22 @@ def xlsx(abas: list[tuple[str, list[str], list[list]]], titulo: str = "Episteme"
         + "".join(
             f'<Override PartName="/xl/worksheets/sheet{i + 1}.xml" '
             'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
-            for i in range(len(abas))
+            for i in range(n)
         )
         + "</Types>"
+    )
+    # o filtro automático vem acompanhado do nome definido _FilterDatabase, como o Excel grava
+    definidos = "".join(
+        f'<definedName name="_xlnm._FilterDatabase" localSheetId="{i}" hidden="1">'
+        f'{_x(_ref_aba(nomes[i]))}!$A$1:${_coluna(max([len(cab)] + [len(ln) for ln in linhas]) - 1)}${max(1, len(linhas) + 1)}</definedName>'
+        for i, (_, cab, linhas) in enumerate(todas) if cab
     )
     wb = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
         'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
-        + "".join(f'<sheet name="{_x(n)}" sheetId="{i + 1}" r:id="rId{i + 1}"/>' for i, n in enumerate(nomes))
-        + "</sheets></workbook>"
+        + "".join(f'<sheet name="{_x(nm)}" sheetId="{i + 1}" r:id="rId{i + 1}"/>' for i, nm in enumerate(nomes))
+        + "</sheets>" + (f"<definedNames>{definidos}</definedNames>" if definidos else "") + "</workbook>"
     )
     wb_rels = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -297,38 +413,11 @@ def xlsx(abas: list[tuple[str, list[str], list[list]]], titulo: str = "Episteme"
         + "".join(
             f'<Relationship Id="rId{i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '
             f'Target="worksheets/sheet{i + 1}.xml"/>'
-            for i in range(len(abas))
+            for i in range(n)
         )
-        + f'<Relationship Id="rId{len(abas) + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+        + f'<Relationship Id="rId{n + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
         "</Relationships>"
     )
-    estilos = (
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        '<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font>'
-        '<font><b/><color rgb="FFB42318"/><sz val="11"/><name val="Calibri"/></font></fonts>'
-        '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
-        '<fill><patternFill patternType="solid"><fgColor rgb="FFE8ECF2"/><bgColor indexed="64"/></patternFill></fill>'
-        '<fill><patternFill patternType="solid"><fgColor rgb="FFFFF4E5"/><bgColor indexed="64"/></patternFill></fill></fills>'
-        '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>'
-        '<border><left style="thin"><color rgb="FFC8CDD5"/></left><right style="thin"><color rgb="FFC8CDD5"/></right>'
-        '<top style="thin"><color rgb="FFC8CDD5"/></top><bottom style="thin"><color rgb="FFC8CDD5"/></bottom><diagonal/></border></borders>'
-        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-        '<cellXfs count="3">'
-        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>'
-        '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>'
-        '<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>'
-        "</cellXfs></styleSheet>"
-    )
-
-    def celula(ref: str, v, estilo: int) -> str:
-        if isinstance(v, bool) or v is None:
-            v = "" if v is None else ("sim" if v else "não")
-        if isinstance(v, (int, float)):
-            return f'<c r="{ref}" s="{estilo}"><v>{v}</v></c>'
-        t = str(v)[:32000]
-        return f'<c r="{ref}" s="{estilo}" t="inlineStr"><is><t xml:space="preserve">{_x(t)}</t></is></c>'
-
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("[Content_Types].xml", ct)
@@ -337,29 +426,11 @@ def xlsx(abas: list[tuple[str, list[str], list[list]]], titulo: str = "Episteme"
         z.writestr("xl/_rels/workbook.xml.rels", wb_rels)
         z.writestr("xl/styles.xml", estilos)
         z.writestr("docProps/core.xml", _core(titulo))
-        for i, (_, cab, linhas) in enumerate(abas):
-            ncol = max([len(cab)] + [len(ln) for ln in linhas]) if (cab or linhas) else 1
-            larguras = _larguras(cab, linhas, ncol)
-            cols = "".join(f'<col min="{c + 1}" max="{c + 1}" width="{w}" customWidth="1"/>' for c, w in enumerate(larguras))
-            rows = [f'<row r="1" ht="{_altura([cab], larguras, minimo=2)}" customHeight="1">'
-                    f'{"".join(celula(f"{_coluna(c)}1", v, 1) for c, v in enumerate(cab))}</row>']
-            for r, ln in enumerate(linhas, start=2):
-                rows.append(f'<row r="{r}" ht="{_altura([ln], larguras)}" customHeight="1">'
-                            f'{"".join(celula(f"{_coluna(c)}{r}", v, 2 if _alerta(v) else 0) for c, v in enumerate(ln))}</row>')
-            # cabeçalho fixo; primeira coluna também fixa quando há várias colunas
-            if ncol > 2:
-                painel = '<pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/>'
-            else:
-                painel = '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
-            fim = f"{_coluna(ncol - 1)}{max(1, len(linhas) + 1)}"
-            folha = (
-                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-                '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-                f'<sheetViews><sheetView workbookViewId="0">{painel}</sheetView></sheetViews>'
-                '<sheetFormatPr defaultRowHeight="15"/>'
-                f"<cols>{cols}</cols><sheetData>{''.join(rows)}</sheetData>"
-                + (f'<autoFilter ref="A1:{fim}"/>' if cab else "")
-                + '<pageSetup orientation="landscape" paperSize="9"/></worksheet>'
-            )
-            z.writestr(f"xl/worksheets/sheet{i + 1}.xml", folha)
+        for i, f in enumerate(folhas):
+            z.writestr(f"xl/worksheets/sheet{i + 1}.xml", f)
     return buf.getvalue()
+
+
+def _ref_aba(nome: str) -> str:
+    """Nome de aba como referência de fórmula: entre apóstrofos, com apóstrofo dobrado."""
+    return "'" + nome.replace("'", "''") + "'"

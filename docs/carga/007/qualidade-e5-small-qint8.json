@@ -1,0 +1,9728 @@
+{
+ "modelo": {
+  "repositorio": "intfloat/multilingual-e5-small",
+  "revisao": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+  "licenca": "MIT",
+  "url_licenca": "https://huggingface.co/intfloat/multilingual-e5-small",
+  "dimensao": 384,
+  "max_tokens": 512,
+  "prefixo_consulta": "query: ",
+  "prefixo_passagem": "passage: ",
+  "token_pad": "<pad>",
+  "pooling": "media",
+  "nome": "multilingual-e5-small (ONNX quantizado int8)",
+  "id": "multilingual-e5-small-qint8",
+  "arquivos": {
+   "model.onnx": {
+    "origem": "onnx/model_qint8_avx512_vnni.onnx",
+    "bytes": 118346824,
+    "sha256": "dd476dd0c2514e9b9be83aeb3853fac0763e0bdf4a71645407587d77c48a2d88",
+    "destino": "model.onnx"
+   },
+   "tokenizer.json": {
+    "origem": "tokenizer.json",
+    "bytes": 17082730,
+    "sha256": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
+    "destino": "tokenizer.json"
+   }
+  }
+ },
+ "perfil": "equilibrado",
+ "k": 20,
+ "documentos": 23,
+ "paginas": 41,
+ "consultas": 21,
+ "consultas_positivas": 18,
+ "controles_negativos": 3,
+ "indexacao_semantica_s": 5.97,
+ "segmentos": 43,
+ "memoria_rss_mb": {
+  "antes_do_modelo": 107.8,
+  "depois_da_indexacao": 138.4
+ },
+ "tempo_consulta_ms_mediana": {
+  "lexical": 9.9,
+  "lexical+ocultar": 9.4,
+  "lexical_natural": 9.4,
+  "lexical_natural+funcionais": 8.7,
+  "lexical_natural+funcionais+ocultar": 8.9,
+  "semantico": 23.4,
+  "semantico+ocultar": 25.4,
+  "semantico+ocultar+exigir_termo": 26.5,
+  "hibrido": 24.0,
+  "hibrido+ocultar": 25.1
+ },
+ "resumo": {
+  "lexical": {
+   "P@5": 0.167,
+   "P@10": 0.083,
+   "R@10": 0.321,
+   "MRR": 0.556,
+   "R@todos": 0.321,
+   "distratores_top10_total": 23
+  },
+  "lexical+ocultar": {
+   "P@5": 0.167,
+   "P@10": 0.083,
+   "R@10": 0.321,
+   "MRR": 0.667,
+   "R@todos": 0.321,
+   "distratores_top10_total": 0
+  },
+  "lexical_natural": {
+   "P@5": 0.1,
+   "P@10": 0.05,
+   "R@10": 0.206,
+   "MRR": 0.38,
+   "R@todos": 0.206,
+   "distratores_top10_total": 14
+  },
+  "lexical_natural+funcionais": {
+   "P@5": 0.1,
+   "P@10": 0.05,
+   "R@10": 0.206,
+   "MRR": 0.38,
+   "R@todos": 0.206,
+   "distratores_top10_total": 14
+  },
+  "lexical_natural+funcionais+ocultar": {
+   "P@5": 0.1,
+   "P@10": 0.05,
+   "R@10": 0.206,
+   "MRR": 0.444,
+   "R@todos": 0.206,
+   "distratores_top10_total": 0
+  },
+  "semantico": {
+   "P@5": 0.3,
+   "P@10": 0.189,
+   "R@10": 0.74,
+   "MRR": 0.707,
+   "R@todos": 0.873,
+   "distratores_top10_total": 59
+  },
+  "semantico+ocultar": {
+   "P@5": 0.344,
+   "P@10": 0.206,
+   "R@10": 0.793,
+   "MRR": 0.831,
+   "R@todos": 0.873,
+   "distratores_top10_total": 0
+  },
+  "semantico+ocultar+exigir_termo": {
+   "P@5": 0.3,
+   "P@10": 0.161,
+   "R@10": 0.589,
+   "MRR": 0.764,
+   "R@todos": 0.589,
+   "distratores_top10_total": 0
+  },
+  "hibrido": {
+   "P@5": 0.289,
+   "P@10": 0.189,
+   "R@10": 0.74,
+   "MRR": 0.64,
+   "R@todos": 0.873,
+   "distratores_top10_total": 59
+  },
+  "hibrido+ocultar": {
+   "P@5": 0.344,
+   "P@10": 0.206,
+   "R@10": 0.793,
+   "MRR": 0.856,
+   "R@todos": 0.873,
+   "distratores_top10_total": 0
+  }
+ },
+ "resumo_negativos": {
+  "N01": {
+   "lexical": {
+    "devolvidas": 0
+   },
+   "lexical+ocultar": {
+    "devolvidas": 0
+   },
+   "lexical_natural": {
+    "devolvidas": 0
+   },
+   "lexical_natural+funcionais": {
+    "devolvidas": 0
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "devolvidas": 0
+   },
+   "semantico": {
+    "devolvidas": 18,
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8248,
+     "mediana": 0.8029,
+     "minima": 0.7952
+    },
+    "paginas_com_termo": 0
+   },
+   "semantico+ocultar": {
+    "devolvidas": 14,
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8248,
+     "mediana": 0.8029,
+     "minima": 0.7952
+    },
+    "paginas_com_termo": 0
+   },
+   "semantico+ocultar+exigir_termo": {
+    "devolvidas": 0,
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8248,
+     "mediana": 0.8029,
+     "minima": 0.7952
+    },
+    "paginas_com_termo": 0
+   },
+   "hibrido": {
+    "devolvidas": 18,
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8248,
+     "mediana": 0.8029,
+     "minima": 0.7952
+    },
+    "paginas_com_termo": 0
+   },
+   "hibrido+ocultar": {
+    "devolvidas": 14,
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8248,
+     "mediana": 0.8029,
+     "minima": 0.7952
+    },
+    "paginas_com_termo": 0
+   }
+  },
+  "N02": {
+   "lexical": {
+    "devolvidas": 0
+   },
+   "lexical+ocultar": {
+    "devolvidas": 0
+   },
+   "lexical_natural": {
+    "devolvidas": 0
+   },
+   "lexical_natural+funcionais": {
+    "devolvidas": 0
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "devolvidas": 0
+   },
+   "semantico": {
+    "devolvidas": 18,
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8413,
+     "mediana": 0.8196,
+     "minima": 0.8041
+    },
+    "paginas_com_termo": 0
+   },
+   "semantico+ocultar": {
+    "devolvidas": 14,
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8413,
+     "mediana": 0.8196,
+     "minima": 0.8041
+    },
+    "paginas_com_termo": 0
+   },
+   "semantico+ocultar+exigir_termo": {
+    "devolvidas": 0,
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8413,
+     "mediana": 0.8196,
+     "minima": 0.8041
+    },
+    "paginas_com_termo": 0
+   },
+   "hibrido": {
+    "devolvidas": 18,
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8413,
+     "mediana": 0.8196,
+     "minima": 0.8041
+    },
+    "paginas_com_termo": 0
+   },
+   "hibrido+ocultar": {
+    "devolvidas": 14,
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8413,
+     "mediana": 0.8196,
+     "minima": 0.8041
+    },
+    "paginas_com_termo": 0
+   }
+  },
+  "N03": {
+   "lexical": {
+    "devolvidas": 0
+   },
+   "lexical+ocultar": {
+    "devolvidas": 0
+   },
+   "lexical_natural": {
+    "devolvidas": 0
+   },
+   "lexical_natural+funcionais": {
+    "devolvidas": 0
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "devolvidas": 0
+   },
+   "semantico": {
+    "devolvidas": 18,
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8276,
+     "mediana": 0.8018,
+     "minima": 0.7889
+    },
+    "paginas_com_termo": 3
+   },
+   "semantico+ocultar": {
+    "devolvidas": 14,
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8276,
+     "mediana": 0.8018,
+     "minima": 0.7889
+    },
+    "paginas_com_termo": 3
+   },
+   "semantico+ocultar+exigir_termo": {
+    "devolvidas": 1,
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8276,
+     "mediana": 0.8018,
+     "minima": 0.7889
+    },
+    "paginas_com_termo": 3
+   },
+   "hibrido": {
+    "devolvidas": 18,
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8276,
+     "mediana": 0.8018,
+     "minima": 0.7889
+    },
+    "paginas_com_termo": 3
+   },
+   "hibrido+ocultar": {
+    "devolvidas": 14,
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8276,
+     "mediana": 0.8018,
+     "minima": 0.7889
+    },
+    "paginas_com_termo": 3
+   }
+  }
+ },
+ "por_consulta": [
+  {
+   "id": "Q01",
+   "consulta": "saúde mental de policiais",
+   "situacao": "conceito central",
+   "relevantes": [
+    [
+     "D01",
+     2
+    ],
+    [
+     "D02",
+     2
+    ],
+    [
+     "D08",
+     1
+    ],
+    [
+     "D11",
+     1
+    ],
+    [
+     "D12",
+     1
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.2,
+    "MRR": 0.25,
+    "R@todos": 0.2,
+    "devolvidas": 4,
+    "top5": [
+     [
+      "D23",
+      2
+     ],
+     [
+      "D23",
+      3
+     ],
+     [
+      "D23",
+      1
+     ],
+     [
+      "D01",
+      2
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D02",
+      2
+     ],
+     [
+      "D08",
+      1
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D12",
+      1
+     ]
+    ]
+   },
+   "lexical+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.2,
+    "MRR": 1.0,
+    "R@todos": 0.2,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D01",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D02",
+      2
+     ],
+     [
+      "D08",
+      1
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D12",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 1
+    }
+   },
+   "lexical_natural": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.2,
+    "MRR": 0.333,
+    "R@todos": 0.2,
+    "devolvidas": 4,
+    "top5": [
+     [
+      "D23",
+      1
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D23",
+      3
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D02",
+      2
+     ],
+     [
+      "D08",
+      1
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D12",
+      1
+     ]
+    ]
+   },
+   "lexical_natural+funcionais": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.2,
+    "MRR": 0.333,
+    "R@todos": 0.2,
+    "devolvidas": 4,
+    "top5": [
+     [
+      "D23",
+      1
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D23",
+      3
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D02",
+      2
+     ],
+     [
+      "D08",
+      1
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D12",
+      1
+     ]
+    ],
+    "ocultadas": {},
+    "funcionais_ignoradas": [
+     "de"
+    ]
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.2,
+    "MRR": 1.0,
+    "R@todos": 0.2,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D01",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D02",
+      2
+     ],
+     [
+      "D08",
+      1
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D12",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 1
+    },
+    "funcionais_ignoradas": [
+     "de"
+    ]
+   },
+   "semantico": {
+    "P@5": 0.2,
+    "P@10": 0.2,
+    "R@10": 0.4,
+    "MRR": 0.5,
+    "R@todos": 0.8,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D23",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D23",
+      3
+     ],
+     [
+      "D23",
+      4
+     ]
+    ],
+    "distratores_top10": 4,
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D02",
+      2
+     ],
+     [
+      "D08",
+      1
+     ],
+     [
+      "D12",
+      1
+     ]
+    ],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9226,
+     "mediana": 0.8739,
+     "minima": 0.8381
+    },
+    "paginas_com_termo": 11,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar": {
+    "P@5": 0.4,
+    "P@10": 0.3,
+    "R@10": 0.6,
+    "MRR": 1.0,
+    "R@todos": 0.8,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D22",
+      1
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D07",
+      1
+     ],
+     [
+      "D01",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D12",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D02",
+      2
+     ],
+     [
+      "D08",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9226,
+     "mediana": 0.8739,
+     "minima": 0.8381
+    },
+    "paginas_com_termo": 11,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar+exigir_termo": {
+    "P@5": 0.4,
+    "P@10": 0.3,
+    "R@10": 0.6,
+    "MRR": 1.0,
+    "R@todos": 0.6,
+    "devolvidas": 7,
+    "top5": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D22",
+      1
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D07",
+      1
+     ],
+     [
+      "D09",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D02",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D08",
+      1
+     ],
+     [
+      "D12",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2,
+     "sem_termo": 7
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9226,
+     "mediana": 0.8739,
+     "minima": 0.8381
+    },
+    "paginas_com_termo": 11,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido": {
+    "P@5": 0.2,
+    "P@10": 0.2,
+    "R@10": 0.4,
+    "MRR": 0.333,
+    "R@todos": 0.8,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D23",
+      1
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D23",
+      3
+     ],
+     [
+      "D23",
+      4
+     ]
+    ],
+    "distratores_top10": 4,
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D02",
+      2
+     ],
+     [
+      "D08",
+      1
+     ],
+     [
+      "D12",
+      1
+     ]
+    ],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9226,
+     "mediana": 0.8739,
+     "minima": 0.8381
+    },
+    "paginas_com_termo": 11,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 14,
+     "ambos": 4
+    }
+   },
+   "hibrido+ocultar": {
+    "P@5": 0.4,
+    "P@10": 0.3,
+    "R@10": 0.6,
+    "MRR": 1.0,
+    "R@todos": 0.8,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D22",
+      1
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D07",
+      1
+     ],
+     [
+      "D01",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D12",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D02",
+      2
+     ],
+     [
+      "D08",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9226,
+     "mediana": 0.8739,
+     "minima": 0.8381
+    },
+    "paginas_com_termo": 11,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 14,
+     "ambos": 4
+    }
+   }
+  },
+  {
+   "id": "Q02",
+   "consulta": "estresse ocupacional na atividade policial",
+   "situacao": "conceito central, PT e EN no corpus",
+   "relevantes": [
+    [
+     "D01",
+     1
+    ],
+    [
+     "D02",
+     1
+    ],
+    [
+     "D13",
+     1
+    ],
+    [
+     "D21",
+     1
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 0.5,
+    "MRR": 0.25,
+    "R@todos": 0.5,
+    "devolvidas": 5,
+    "top5": [
+     [
+      "D23",
+      2
+     ],
+     [
+      "D23",
+      3
+     ],
+     [
+      "D23",
+      1
+     ],
+     [
+      "D13",
+      1
+     ],
+     [
+      "D01",
+      1
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [
+     [
+      "D13",
+      1
+     ],
+     [
+      "D01",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D02",
+      1
+     ],
+     [
+      "D21",
+      1
+     ]
+    ]
+   },
+   "lexical+ocultar": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 2,
+    "top5": [
+     [
+      "D13",
+      1
+     ],
+     [
+      "D01",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D13",
+      1
+     ],
+     [
+      "D01",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D02",
+      1
+     ],
+     [
+      "D21",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 1
+    }
+   },
+   "lexical_natural": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.25,
+    "MRR": 0.5,
+    "R@todos": 0.25,
+    "devolvidas": 3,
+    "top5": [
+     [
+      "D23",
+      2
+     ],
+     [
+      "D01",
+      1
+     ],
+     [
+      "D23",
+      3
+     ]
+    ],
+    "distratores_top10": 2,
+    "acertos_top10": [
+     [
+      "D01",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D02",
+      1
+     ],
+     [
+      "D13",
+      1
+     ],
+     [
+      "D21",
+      1
+     ]
+    ]
+   },
+   "lexical_natural+funcionais": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.25,
+    "MRR": 0.5,
+    "R@todos": 0.25,
+    "devolvidas": 3,
+    "top5": [
+     [
+      "D23",
+      2
+     ],
+     [
+      "D01",
+      1
+     ],
+     [
+      "D23",
+      3
+     ]
+    ],
+    "distratores_top10": 2,
+    "acertos_top10": [
+     [
+      "D01",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D02",
+      1
+     ],
+     [
+      "D13",
+      1
+     ],
+     [
+      "D21",
+      1
+     ]
+    ],
+    "ocultadas": {},
+    "funcionais_ignoradas": [
+     "na"
+    ]
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.25,
+    "MRR": 1.0,
+    "R@todos": 0.25,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D01",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D01",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D02",
+      1
+     ],
+     [
+      "D13",
+      1
+     ],
+     [
+      "D21",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 1,
+     "referencias": 1
+    },
+    "funcionais_ignoradas": [
+     "na"
+    ]
+   },
+   "semantico": {
+    "P@5": 0.4,
+    "P@10": 0.3,
+    "R@10": 0.75,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D01",
+      1
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D23",
+      3
+     ],
+     [
+      "D23",
+      1
+     ],
+     [
+      "D13",
+      1
+     ]
+    ],
+    "distratores_top10": 4,
+    "acertos_top10": [
+     [
+      "D01",
+      1
+     ],
+     [
+      "D13",
+      1
+     ],
+     [
+      "D02",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D21",
+      1
+     ]
+    ],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9255,
+     "mediana": 0.8662,
+     "minima": 0.8394
+    },
+    "paginas_com_termo": 7,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar": {
+    "P@5": 0.6,
+    "P@10": 0.3,
+    "R@10": 0.75,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D01",
+      1
+     ],
+     [
+      "D13",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D02",
+      1
+     ],
+     [
+      "D03",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D01",
+      1
+     ],
+     [
+      "D13",
+      1
+     ],
+     [
+      "D02",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D21",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9255,
+     "mediana": 0.8662,
+     "minima": 0.8394
+    },
+    "paginas_com_termo": 7,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar+exigir_termo": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 4,
+    "top5": [
+     [
+      "D01",
+      1
+     ],
+     [
+      "D13",
+      1
+     ],
+     [
+      "D14",
+      1
+     ],
+     [
+      "D15",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D01",
+      1
+     ],
+     [
+      "D13",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D02",
+      1
+     ],
+     [
+      "D21",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2,
+     "sem_termo": 10
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9255,
+     "mediana": 0.8662,
+     "minima": 0.8394
+    },
+    "paginas_com_termo": 7,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido": {
+    "P@5": 0.4,
+    "P@10": 0.3,
+    "R@10": 0.75,
+    "MRR": 0.333,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D23",
+      2
+     ],
+     [
+      "D23",
+      3
+     ],
+     [
+      "D01",
+      1
+     ],
+     [
+      "D23",
+      1
+     ],
+     [
+      "D13",
+      1
+     ]
+    ],
+    "distratores_top10": 4,
+    "acertos_top10": [
+     [
+      "D01",
+      1
+     ],
+     [
+      "D13",
+      1
+     ],
+     [
+      "D02",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D21",
+      1
+     ]
+    ],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9255,
+     "mediana": 0.8662,
+     "minima": 0.8394
+    },
+    "paginas_com_termo": 7,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 13,
+     "ambos": 5
+    }
+   },
+   "hibrido+ocultar": {
+    "P@5": 0.6,
+    "P@10": 0.3,
+    "R@10": 0.75,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D01",
+      1
+     ],
+     [
+      "D13",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D02",
+      1
+     ],
+     [
+      "D03",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D01",
+      1
+     ],
+     [
+      "D13",
+      1
+     ],
+     [
+      "D02",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D21",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9255,
+     "mediana": 0.8662,
+     "minima": 0.8394
+    },
+    "paginas_com_termo": 7,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 13,
+     "ambos": 5
+    }
+   }
+  },
+  {
+   "id": "Q03",
+   "consulta": "occupational stress in police work",
+   "situacao": "tradução (consulta em inglês)",
+   "relevantes": [
+    [
+     "D01",
+     1
+    ],
+    [
+     "D02",
+     1
+    ],
+    [
+     "D13",
+     1
+    ],
+    [
+     "D21",
+     1
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.25,
+    "MRR": 1.0,
+    "R@todos": 0.25,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D21",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D21",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D01",
+      1
+     ],
+     [
+      "D02",
+      1
+     ],
+     [
+      "D13",
+      1
+     ]
+    ]
+   },
+   "lexical+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.25,
+    "MRR": 1.0,
+    "R@todos": 0.25,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D21",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D21",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D01",
+      1
+     ],
+     [
+      "D02",
+      1
+     ],
+     [
+      "D13",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 0
+    }
+   },
+   "lexical_natural": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D01",
+      1
+     ],
+     [
+      "D02",
+      1
+     ],
+     [
+      "D13",
+      1
+     ],
+     [
+      "D21",
+      1
+     ]
+    ]
+   },
+   "lexical_natural+funcionais": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D01",
+      1
+     ],
+     [
+      "D02",
+      1
+     ],
+     [
+      "D13",
+      1
+     ],
+     [
+      "D21",
+      1
+     ]
+    ],
+    "ocultadas": {},
+    "funcionais_ignoradas": [
+     "in"
+    ]
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D01",
+      1
+     ],
+     [
+      "D02",
+      1
+     ],
+     [
+      "D13",
+      1
+     ],
+     [
+      "D21",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 0
+    },
+    "funcionais_ignoradas": [
+     "in"
+    ]
+   },
+   "semantico": {
+    "P@5": 0.4,
+    "P@10": 0.3,
+    "R@10": 0.75,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D02",
+      1
+     ],
+     [
+      "D04",
+      1
+     ],
+     [
+      "D21",
+      1
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D23",
+      3
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [
+     [
+      "D02",
+      1
+     ],
+     [
+      "D21",
+      1
+     ],
+     [
+      "D01",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D13",
+      1
+     ]
+    ],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9098,
+     "mediana": 0.8446,
+     "minima": 0.7934
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar": {
+    "P@5": 0.6,
+    "P@10": 0.3,
+    "R@10": 0.75,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D02",
+      1
+     ],
+     [
+      "D04",
+      1
+     ],
+     [
+      "D21",
+      1
+     ],
+     [
+      "D01",
+      1
+     ],
+     [
+      "D02",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D02",
+      1
+     ],
+     [
+      "D21",
+      1
+     ],
+     [
+      "D01",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D13",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9098,
+     "mediana": 0.8446,
+     "minima": 0.7934
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar+exigir_termo": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 5,
+    "top5": [
+     [
+      "D02",
+      1
+     ],
+     [
+      "D21",
+      1
+     ],
+     [
+      "D02",
+      2
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D16",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D02",
+      1
+     ],
+     [
+      "D21",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D01",
+      1
+     ],
+     [
+      "D13",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2,
+     "sem_termo": 9
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9098,
+     "mediana": 0.8446,
+     "minima": 0.7934
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido": {
+    "P@5": 0.4,
+    "P@10": 0.3,
+    "R@10": 0.75,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D21",
+      1
+     ],
+     [
+      "D02",
+      1
+     ],
+     [
+      "D04",
+      1
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D23",
+      3
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [
+     [
+      "D21",
+      1
+     ],
+     [
+      "D02",
+      1
+     ],
+     [
+      "D01",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D13",
+      1
+     ]
+    ],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9098,
+     "mediana": 0.8446,
+     "minima": 0.7934
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 17,
+     "ambos": 1
+    }
+   },
+   "hibrido+ocultar": {
+    "P@5": 0.6,
+    "P@10": 0.3,
+    "R@10": 0.75,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D21",
+      1
+     ],
+     [
+      "D02",
+      1
+     ],
+     [
+      "D04",
+      1
+     ],
+     [
+      "D01",
+      1
+     ],
+     [
+      "D02",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D21",
+      1
+     ],
+     [
+      "D02",
+      1
+     ],
+     [
+      "D01",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D13",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9098,
+     "mediana": 0.8446,
+     "minima": 0.7934
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 17,
+     "ambos": 1
+    }
+   }
+  },
+  {
+   "id": "Q04",
+   "consulta": "síndrome de burnout em agentes de segurança",
+   "situacao": "sinônimo (esgotamento profissional)",
+   "relevantes": [
+    [
+     "D03",
+     1
+    ],
+    [
+     "D03",
+     2
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 4,
+    "top5": [
+     [
+      "D03",
+      2
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D23",
+      1
+     ],
+     [
+      "D23",
+      3
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [
+     [
+      "D03",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D03",
+      1
+     ]
+    ]
+   },
+   "lexical+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D03",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D03",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D03",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 1
+    }
+   },
+   "lexical_natural": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D03",
+      1
+     ],
+     [
+      "D03",
+      2
+     ]
+    ]
+   },
+   "lexical_natural+funcionais": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D03",
+      1
+     ],
+     [
+      "D03",
+      2
+     ]
+    ],
+    "ocultadas": {},
+    "funcionais_ignoradas": [
+     "de",
+     "em",
+     "de"
+    ]
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D03",
+      1
+     ],
+     [
+      "D03",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 0
+    },
+    "funcionais_ignoradas": [
+     "de",
+     "em",
+     "de"
+    ]
+   },
+   "semantico": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 0.25,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D23",
+      2
+     ],
+     [
+      "D23",
+      3
+     ],
+     [
+      "D23",
+      1
+     ],
+     [
+      "D03",
+      2
+     ],
+     [
+      "D03",
+      1
+     ]
+    ],
+    "distratores_top10": 4,
+    "acertos_top10": [
+     [
+      "D03",
+      2
+     ],
+     [
+      "D03",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9021,
+     "mediana": 0.8547,
+     "minima": 0.8293
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D03",
+      2
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D22",
+      1
+     ],
+     [
+      "D01",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D03",
+      2
+     ],
+     [
+      "D03",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9021,
+     "mediana": 0.8547,
+     "minima": 0.8293
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar+exigir_termo": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 2,
+    "top5": [
+     [
+      "D03",
+      2
+     ],
+     [
+      "D03",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D03",
+      2
+     ],
+     [
+      "D03",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2,
+     "sem_termo": 12
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9021,
+     "mediana": 0.8547,
+     "minima": 0.8293
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 0.5,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D23",
+      2
+     ],
+     [
+      "D03",
+      2
+     ],
+     [
+      "D23",
+      3
+     ],
+     [
+      "D23",
+      1
+     ],
+     [
+      "D03",
+      1
+     ]
+    ],
+    "distratores_top10": 4,
+    "acertos_top10": [
+     [
+      "D03",
+      2
+     ],
+     [
+      "D03",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9021,
+     "mediana": 0.8547,
+     "minima": 0.8293
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 14,
+     "ambos": 4
+    }
+   },
+   "hibrido+ocultar": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D03",
+      2
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D22",
+      1
+     ],
+     [
+      "D01",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D03",
+      2
+     ],
+     [
+      "D03",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9021,
+     "mediana": 0.8547,
+     "minima": 0.8293
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 14,
+     "ambos": 4
+    }
+   }
+  },
+  {
+   "id": "Q05",
+   "consulta": "coping strategies",
+   "situacao": "tradução e termo próximo (enfrentamento)",
+   "relevantes": [
+    [
+     "D04",
+     1
+    ],
+    [
+     "D04",
+     2
+    ],
+    [
+     "D05",
+     1
+    ],
+    [
+     "D05",
+     2
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 3,
+    "top5": [
+     [
+      "D04",
+      2
+     ],
+     [
+      "D04",
+      1
+     ],
+     [
+      "D23",
+      3
+     ]
+    ],
+    "distratores_top10": 1,
+    "acertos_top10": [
+     [
+      "D04",
+      2
+     ],
+     [
+      "D04",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D05",
+      2
+     ]
+    ]
+   },
+   "lexical+ocultar": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 2,
+    "top5": [
+     [
+      "D04",
+      2
+     ],
+     [
+      "D04",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D04",
+      2
+     ],
+     [
+      "D04",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D05",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 1
+    }
+   },
+   "lexical_natural": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.25,
+    "MRR": 1.0,
+    "R@todos": 0.25,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D04",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D04",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D04",
+      2
+     ],
+     [
+      "D05",
+      1
+     ],
+     [
+      "D05",
+      2
+     ]
+    ]
+   },
+   "lexical_natural+funcionais": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.25,
+    "MRR": 1.0,
+    "R@todos": 0.25,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D04",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D04",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D04",
+      2
+     ],
+     [
+      "D05",
+      1
+     ],
+     [
+      "D05",
+      2
+     ]
+    ],
+    "ocultadas": {},
+    "funcionais_ignoradas": []
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.25,
+    "MRR": 1.0,
+    "R@todos": 0.25,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D04",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D04",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D04",
+      2
+     ],
+     [
+      "D05",
+      1
+     ],
+     [
+      "D05",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 0
+    },
+    "funcionais_ignoradas": []
+   },
+   "semantico": {
+    "P@5": 0.6,
+    "P@10": 0.3,
+    "R@10": 0.75,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D04",
+      2
+     ],
+     [
+      "D05",
+      1
+     ],
+     [
+      "D23",
+      1
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D04",
+      2
+     ],
+     [
+      "D05",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D05",
+      2
+     ]
+    ],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9076,
+     "mediana": 0.8107,
+     "minima": 0.7835
+    },
+    "paginas_com_termo": 4,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar": {
+    "P@5": 0.6,
+    "P@10": 0.3,
+    "R@10": 0.75,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D04",
+      2
+     ],
+     [
+      "D05",
+      1
+     ],
+     [
+      "D21",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D04",
+      2
+     ],
+     [
+      "D05",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D05",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9076,
+     "mediana": 0.8107,
+     "minima": 0.7835
+    },
+    "paginas_com_termo": 4,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar+exigir_termo": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 3,
+    "top5": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D04",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D04",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D05",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2,
+     "sem_termo": 11
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9076,
+     "mediana": 0.8107,
+     "minima": 0.7835
+    },
+    "paginas_com_termo": 4,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido": {
+    "P@5": 0.6,
+    "P@10": 0.3,
+    "R@10": 0.75,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D04",
+      2
+     ],
+     [
+      "D23",
+      3
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D05",
+      1
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D04",
+      2
+     ],
+     [
+      "D05",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D05",
+      2
+     ]
+    ],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9076,
+     "mediana": 0.8107,
+     "minima": 0.7835
+    },
+    "paginas_com_termo": 4,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 15,
+     "ambos": 3
+    }
+   },
+   "hibrido+ocultar": {
+    "P@5": 0.6,
+    "P@10": 0.3,
+    "R@10": 0.75,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D04",
+      2
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D05",
+      1
+     ],
+     [
+      "D21",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D04",
+      2
+     ],
+     [
+      "D05",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D05",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9076,
+     "mediana": 0.8107,
+     "minima": 0.7835
+    },
+    "paginas_com_termo": 4,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 15,
+     "ambos": 3
+    }
+   }
+  },
+  {
+   "id": "Q06",
+   "consulta": "estratégias de enfrentamento do estresse",
+   "situacao": "termo próximo (coping)",
+   "relevantes": [
+    [
+     "D04",
+     1
+    ],
+    [
+     "D04",
+     2
+    ],
+    [
+     "D05",
+     1
+    ],
+    [
+     "D05",
+     2
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 2,
+    "top5": [
+     [
+      "D23",
+      2
+     ],
+     [
+      "D23",
+      3
+     ]
+    ],
+    "distratores_top10": 2,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D04",
+      2
+     ],
+     [
+      "D05",
+      1
+     ],
+     [
+      "D05",
+      2
+     ]
+    ]
+   },
+   "lexical+ocultar": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D04",
+      2
+     ],
+     [
+      "D05",
+      1
+     ],
+     [
+      "D05",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 1,
+     "referencias": 1
+    }
+   },
+   "lexical_natural": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 2,
+    "top5": [
+     [
+      "D23",
+      2
+     ],
+     [
+      "D23",
+      3
+     ]
+    ],
+    "distratores_top10": 2,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D04",
+      2
+     ],
+     [
+      "D05",
+      1
+     ],
+     [
+      "D05",
+      2
+     ]
+    ]
+   },
+   "lexical_natural+funcionais": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 2,
+    "top5": [
+     [
+      "D23",
+      2
+     ],
+     [
+      "D23",
+      3
+     ]
+    ],
+    "distratores_top10": 2,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D04",
+      2
+     ],
+     [
+      "D05",
+      1
+     ],
+     [
+      "D05",
+      2
+     ]
+    ],
+    "ocultadas": {},
+    "funcionais_ignoradas": [
+     "de",
+     "do"
+    ]
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D04",
+      2
+     ],
+     [
+      "D05",
+      1
+     ],
+     [
+      "D05",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 1,
+     "referencias": 1
+    },
+    "funcionais_ignoradas": [
+     "de",
+     "do"
+    ]
+   },
+   "semantico": {
+    "P@5": 0.2,
+    "P@10": 0.2,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D23",
+      3
+     ],
+     [
+      "D23",
+      1
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D01",
+      1
+     ]
+    ],
+    "distratores_top10": 4,
+    "acertos_top10": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D05",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D04",
+      2
+     ]
+    ],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9075,
+     "mediana": 0.8529,
+     "minima": 0.8418
+    },
+    "paginas_com_termo": 8,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.2,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D01",
+      1
+     ],
+     [
+      "D14",
+      1
+     ],
+     [
+      "D13",
+      1
+     ],
+     [
+      "D22",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D05",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D04",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9075,
+     "mediana": 0.8529,
+     "minima": 0.8418
+    },
+    "paginas_com_termo": 8,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar+exigir_termo": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 5,
+    "top5": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D01",
+      1
+     ],
+     [
+      "D14",
+      1
+     ],
+     [
+      "D13",
+      1
+     ],
+     [
+      "D05",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D05",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D04",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2,
+     "sem_termo": 9
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9075,
+     "mediana": 0.8529,
+     "minima": 0.8418
+    },
+    "paginas_com_termo": 8,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido": {
+    "P@5": 0.2,
+    "P@10": 0.2,
+    "R@10": 0.5,
+    "MRR": 0.333,
+    "R@todos": 0.5,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D23",
+      3
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D05",
+      1
+     ],
+     [
+      "D23",
+      1
+     ],
+     [
+      "D01",
+      1
+     ]
+    ],
+    "distratores_top10": 4,
+    "acertos_top10": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D05",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D04",
+      2
+     ]
+    ],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9075,
+     "mediana": 0.8529,
+     "minima": 0.8418
+    },
+    "paginas_com_termo": 8,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 16,
+     "ambos": 2
+    }
+   },
+   "hibrido+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.2,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D01",
+      1
+     ],
+     [
+      "D14",
+      1
+     ],
+     [
+      "D13",
+      1
+     ],
+     [
+      "D22",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D05",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D04",
+      1
+     ],
+     [
+      "D04",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9075,
+     "mediana": 0.8529,
+     "minima": 0.8418
+    },
+    "paginas_com_termo": 8,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 16,
+     "ambos": 2
+    }
+   }
+  },
+  {
+   "id": "Q07",
+   "consulta": "psicodinâmica do trabalho, sofrimento e defesas coletivas",
+   "situacao": "conceito teórico, PT e EN",
+   "relevantes": [
+    [
+     "D06",
+     1
+    ],
+    [
+     "D06",
+     2
+    ],
+    [
+     "D20",
+     1
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.333,
+    "MRR": 1.0,
+    "R@todos": 0.333,
+    "devolvidas": 2,
+    "top5": [
+     [
+      "D06",
+      1
+     ],
+     [
+      "D23",
+      4
+     ]
+    ],
+    "distratores_top10": 1,
+    "acertos_top10": [
+     [
+      "D06",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D06",
+      2
+     ],
+     [
+      "D20",
+      1
+     ]
+    ]
+   },
+   "lexical+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.333,
+    "MRR": 1.0,
+    "R@todos": 0.333,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D06",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D06",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D06",
+      2
+     ],
+     [
+      "D20",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 1
+    }
+   },
+   "lexical_natural": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.333,
+    "MRR": 1.0,
+    "R@todos": 0.333,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D06",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D06",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D06",
+      2
+     ],
+     [
+      "D20",
+      1
+     ]
+    ]
+   },
+   "lexical_natural+funcionais": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.333,
+    "MRR": 1.0,
+    "R@todos": 0.333,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D06",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D06",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D06",
+      2
+     ],
+     [
+      "D20",
+      1
+     ]
+    ],
+    "ocultadas": {},
+    "funcionais_ignoradas": [
+     "do",
+     "e"
+    ]
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.333,
+    "MRR": 1.0,
+    "R@todos": 0.333,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D06",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D06",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D06",
+      2
+     ],
+     [
+      "D20",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 0
+    },
+    "funcionais_ignoradas": [
+     "do",
+     "e"
+    ]
+   },
+   "semantico": {
+    "P@5": 0.6,
+    "P@10": 0.3,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D06",
+      1
+     ],
+     [
+      "D23",
+      4
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D06",
+      2
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [
+     [
+      "D06",
+      1
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D06",
+      2
+     ]
+    ],
+    "faltaram_top10": [],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9147,
+     "mediana": 0.8419,
+     "minima": 0.8239
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar": {
+    "P@5": 0.6,
+    "P@10": 0.3,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D06",
+      1
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D06",
+      2
+     ],
+     [
+      "D12",
+      1
+     ],
+     [
+      "D12",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D06",
+      1
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D06",
+      2
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9147,
+     "mediana": 0.8419,
+     "minima": 0.8239
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar+exigir_termo": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 0.667,
+    "MRR": 1.0,
+    "R@todos": 0.667,
+    "devolvidas": 4,
+    "top5": [
+     [
+      "D06",
+      1
+     ],
+     [
+      "D06",
+      2
+     ],
+     [
+      "D12",
+      1
+     ],
+     [
+      "D12",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D06",
+      1
+     ],
+     [
+      "D06",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D20",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2,
+     "sem_termo": 10
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9147,
+     "mediana": 0.8419,
+     "minima": 0.8239
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido": {
+    "P@5": 0.6,
+    "P@10": 0.3,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D06",
+      1
+     ],
+     [
+      "D23",
+      4
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D06",
+      2
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [
+     [
+      "D06",
+      1
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D06",
+      2
+     ]
+    ],
+    "faltaram_top10": [],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9147,
+     "mediana": 0.8419,
+     "minima": 0.8239
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 16,
+     "ambos": 2
+    }
+   },
+   "hibrido+ocultar": {
+    "P@5": 0.6,
+    "P@10": 0.3,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D06",
+      1
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D06",
+      2
+     ],
+     [
+      "D12",
+      1
+     ],
+     [
+      "D12",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D06",
+      1
+     ],
+     [
+      "D20",
+      1
+     ],
+     [
+      "D06",
+      2
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9147,
+     "mediana": 0.8419,
+     "minima": 0.8239
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 16,
+     "ambos": 2
+    }
+   }
+  },
+  {
+   "id": "Q08",
+   "consulta": "produção do cuidado e acolhimento em saúde mental",
+   "situacao": "mesmo termo em outro contexto (cuidado com viaturas)",
+   "relevantes": [
+    [
+     "D07",
+     1
+    ],
+    [
+     "D07",
+     2
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D07",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D07",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D07",
+      2
+     ]
+    ]
+   },
+   "lexical+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D07",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D07",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D07",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 0
+    }
+   },
+   "lexical_natural": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D07",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D07",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D07",
+      2
+     ]
+    ]
+   },
+   "lexical_natural+funcionais": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D07",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D07",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D07",
+      2
+     ]
+    ],
+    "ocultadas": {},
+    "funcionais_ignoradas": [
+     "do",
+     "e",
+     "em"
+    ]
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D07",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D07",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D07",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 0
+    },
+    "funcionais_ignoradas": [
+     "do",
+     "e",
+     "em"
+    ]
+   },
+   "semantico": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D07",
+      1
+     ],
+     [
+      "D23",
+      1
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D23",
+      3
+     ],
+     [
+      "D23",
+      4
+     ]
+    ],
+    "distratores_top10": 4,
+    "acertos_top10": [
+     [
+      "D07",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D07",
+      2
+     ]
+    ],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9324,
+     "mediana": 0.8413,
+     "minima": 0.8213
+    },
+    "paginas_com_termo": 6,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D07",
+      1
+     ],
+     [
+      "D22",
+      1
+     ],
+     [
+      "D06",
+      2
+     ],
+     [
+      "D12",
+      1
+     ],
+     [
+      "D05",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D07",
+      1
+     ],
+     [
+      "D07",
+      2
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9324,
+     "mediana": 0.8413,
+     "minima": 0.8213
+    },
+    "paginas_com_termo": 6,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar+exigir_termo": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 3,
+    "top5": [
+     [
+      "D07",
+      1
+     ],
+     [
+      "D22",
+      1
+     ],
+     [
+      "D01",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D07",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D07",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2,
+     "sem_termo": 11
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9324,
+     "mediana": 0.8413,
+     "minima": 0.8213
+    },
+    "paginas_com_termo": 6,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D07",
+      1
+     ],
+     [
+      "D23",
+      1
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D23",
+      3
+     ],
+     [
+      "D23",
+      4
+     ]
+    ],
+    "distratores_top10": 4,
+    "acertos_top10": [
+     [
+      "D07",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D07",
+      2
+     ]
+    ],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9324,
+     "mediana": 0.8413,
+     "minima": 0.8213
+    },
+    "paginas_com_termo": 6,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 17,
+     "ambos": 1
+    }
+   },
+   "hibrido+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D07",
+      1
+     ],
+     [
+      "D22",
+      1
+     ],
+     [
+      "D06",
+      2
+     ],
+     [
+      "D12",
+      1
+     ],
+     [
+      "D05",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D07",
+      1
+     ],
+     [
+      "D07",
+      2
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9324,
+     "mediana": 0.8413,
+     "minima": 0.8213
+    },
+    "paginas_com_termo": 6,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 17,
+     "ambos": 1
+    }
+   }
+  },
+  {
+   "id": "Q09",
+   "consulta": "programas institucionais de apoio psicológico aos policiais",
+   "situacao": "práticas institucionais, PT e EN",
+   "relevantes": [
+    [
+     "D07",
+     2
+    ],
+    [
+     "D08",
+     1
+    ],
+    [
+     "D08",
+     2
+    ],
+    [
+     "D11",
+     2
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D23",
+      4
+     ]
+    ],
+    "distratores_top10": 1,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D07",
+      2
+     ],
+     [
+      "D08",
+      1
+     ],
+     [
+      "D08",
+      2
+     ],
+     [
+      "D11",
+      2
+     ]
+    ]
+   },
+   "lexical+ocultar": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D07",
+      2
+     ],
+     [
+      "D08",
+      1
+     ],
+     [
+      "D08",
+      2
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 1
+    }
+   },
+   "lexical_natural": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D23",
+      4
+     ]
+    ],
+    "distratores_top10": 1,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D07",
+      2
+     ],
+     [
+      "D08",
+      1
+     ],
+     [
+      "D08",
+      2
+     ],
+     [
+      "D11",
+      2
+     ]
+    ]
+   },
+   "lexical_natural+funcionais": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D23",
+      4
+     ]
+    ],
+    "distratores_top10": 1,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D07",
+      2
+     ],
+     [
+      "D08",
+      1
+     ],
+     [
+      "D08",
+      2
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "ocultadas": {},
+    "funcionais_ignoradas": [
+     "de",
+     "aos"
+    ]
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D07",
+      2
+     ],
+     [
+      "D08",
+      1
+     ],
+     [
+      "D08",
+      2
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 1
+    },
+    "funcionais_ignoradas": [
+     "de",
+     "aos"
+    ]
+   },
+   "semantico": {
+    "P@5": 0.0,
+    "P@10": 0.2,
+    "R@10": 0.5,
+    "MRR": 0.111,
+    "R@todos": 0.75,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D23",
+      4
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D23",
+      1
+     ],
+     [
+      "D09",
+      1
+     ],
+     [
+      "D01",
+      2
+     ]
+    ],
+    "distratores_top10": 4,
+    "acertos_top10": [
+     [
+      "D07",
+      2
+     ],
+     [
+      "D08",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D08",
+      2
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8935,
+     "mediana": 0.8523,
+     "minima": 0.8394
+    },
+    "paginas_com_termo": 11,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.3,
+    "R@10": 0.75,
+    "MRR": 0.2,
+    "R@todos": 0.75,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D09",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D01",
+      1
+     ],
+     [
+      "D07",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D07",
+      2
+     ],
+     [
+      "D08",
+      1
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D08",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8935,
+     "mediana": 0.8523,
+     "minima": 0.8394
+    },
+    "paginas_com_termo": 11,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar+exigir_termo": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 0.5,
+    "MRR": 0.25,
+    "R@todos": 0.5,
+    "devolvidas": 7,
+    "top5": [
+     [
+      "D09",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D07",
+      2
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D07",
+      2
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D08",
+      1
+     ],
+     [
+      "D08",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2,
+     "sem_termo": 7
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8935,
+     "mediana": 0.8523,
+     "minima": 0.8394
+    },
+    "paginas_com_termo": 11,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido": {
+    "P@5": 0.0,
+    "P@10": 0.2,
+    "R@10": 0.5,
+    "MRR": 0.111,
+    "R@todos": 0.75,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D23",
+      4
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D23",
+      1
+     ],
+     [
+      "D09",
+      1
+     ],
+     [
+      "D01",
+      2
+     ]
+    ],
+    "distratores_top10": 4,
+    "acertos_top10": [
+     [
+      "D07",
+      2
+     ],
+     [
+      "D08",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D08",
+      2
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8935,
+     "mediana": 0.8523,
+     "minima": 0.8394
+    },
+    "paginas_com_termo": 11,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 17,
+     "ambos": 1
+    }
+   },
+   "hibrido+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.3,
+    "R@10": 0.75,
+    "MRR": 0.2,
+    "R@todos": 0.75,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D09",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D01",
+      1
+     ],
+     [
+      "D07",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D07",
+      2
+     ],
+     [
+      "D08",
+      1
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D08",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8935,
+     "mediana": 0.8523,
+     "minima": 0.8394
+    },
+    "paginas_com_termo": 11,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 17,
+     "ambos": 1
+    }
+   }
+  },
+  {
+   "id": "Q10",
+   "consulta": "avaliação psicológica de candidatos ao ingresso",
+   "situacao": "conceito central",
+   "relevantes": [
+    [
+     "D09",
+     1
+    ],
+    [
+     "D09",
+     2
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 0.5,
+    "R@todos": 0.5,
+    "devolvidas": 3,
+    "top5": [
+     [
+      "D23",
+      2
+     ],
+     [
+      "D09",
+      1
+     ],
+     [
+      "D23",
+      4
+     ]
+    ],
+    "distratores_top10": 2,
+    "acertos_top10": [
+     [
+      "D09",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D09",
+      2
+     ]
+    ]
+   },
+   "lexical+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D09",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D09",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D09",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 1,
+     "referencias": 1
+    }
+   },
+   "lexical_natural": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D09",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D09",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D09",
+      2
+     ]
+    ]
+   },
+   "lexical_natural+funcionais": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D09",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D09",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D09",
+      2
+     ]
+    ],
+    "ocultadas": {},
+    "funcionais_ignoradas": [
+     "de",
+     "ao"
+    ]
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D09",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D09",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D09",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 0
+    },
+    "funcionais_ignoradas": [
+     "de",
+     "ao"
+    ]
+   },
+   "semantico": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D09",
+      1
+     ],
+     [
+      "D23",
+      4
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D03",
+      2
+     ],
+     [
+      "D23",
+      1
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [
+     [
+      "D09",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D09",
+      2
+     ]
+    ],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.929,
+     "mediana": 0.8355,
+     "minima": 0.8257
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D09",
+      1
+     ],
+     [
+      "D03",
+      2
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D12",
+      1
+     ],
+     [
+      "D05",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D09",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D09",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.929,
+     "mediana": 0.8355,
+     "minima": 0.8257
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar+exigir_termo": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 3,
+    "top5": [
+     [
+      "D09",
+      1
+     ],
+     [
+      "D12",
+      2
+     ],
+     [
+      "D09",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D09",
+      1
+     ],
+     [
+      "D09",
+      2
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2,
+     "sem_termo": 11
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.929,
+     "mediana": 0.8355,
+     "minima": 0.8257
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D09",
+      1
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D23",
+      4
+     ],
+     [
+      "D03",
+      2
+     ],
+     [
+      "D23",
+      1
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [
+     [
+      "D09",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D09",
+      2
+     ]
+    ],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.929,
+     "mediana": 0.8355,
+     "minima": 0.8257
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 15,
+     "ambos": 3
+    }
+   },
+   "hibrido+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D09",
+      1
+     ],
+     [
+      "D03",
+      2
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D12",
+      1
+     ],
+     [
+      "D05",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D09",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D09",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.929,
+     "mediana": 0.8355,
+     "minima": 0.8257
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 15,
+     "ambos": 3
+    }
+   }
+  },
+  {
+   "id": "Q11",
+   "consulta": "validade e fidedignidade dos testes psicológicos",
+   "situacao": "tradução (reliability)",
+   "relevantes": [
+    [
+     "D09",
+     2
+    ],
+    [
+     "D10",
+     1
+    ],
+    [
+     "D10",
+     2
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.333,
+    "MRR": 1.0,
+    "R@todos": 0.333,
+    "devolvidas": 2,
+    "top5": [
+     [
+      "D09",
+      2
+     ],
+     [
+      "D23",
+      4
+     ]
+    ],
+    "distratores_top10": 1,
+    "acertos_top10": [
+     [
+      "D09",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D10",
+      1
+     ],
+     [
+      "D10",
+      2
+     ]
+    ]
+   },
+   "lexical+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.333,
+    "MRR": 1.0,
+    "R@todos": 0.333,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D09",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D09",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D10",
+      1
+     ],
+     [
+      "D10",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 1
+    }
+   },
+   "lexical_natural": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D23",
+      4
+     ]
+    ],
+    "distratores_top10": 1,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D09",
+      2
+     ],
+     [
+      "D10",
+      1
+     ],
+     [
+      "D10",
+      2
+     ]
+    ]
+   },
+   "lexical_natural+funcionais": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D23",
+      4
+     ]
+    ],
+    "distratores_top10": 1,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D09",
+      2
+     ],
+     [
+      "D10",
+      1
+     ],
+     [
+      "D10",
+      2
+     ]
+    ],
+    "ocultadas": {},
+    "funcionais_ignoradas": [
+     "e",
+     "dos"
+    ]
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D09",
+      2
+     ],
+     [
+      "D10",
+      1
+     ],
+     [
+      "D10",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 1
+    },
+    "funcionais_ignoradas": [
+     "e",
+     "dos"
+    ]
+   },
+   "semantico": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 0.667,
+    "MRR": 0.333,
+    "R@todos": 0.667,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D23",
+      4
+     ],
+     [
+      "D09",
+      1
+     ],
+     [
+      "D09",
+      2
+     ],
+     [
+      "D10",
+      1
+     ],
+     [
+      "D23",
+      2
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [
+     [
+      "D09",
+      2
+     ],
+     [
+      "D10",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D10",
+      2
+     ]
+    ],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8811,
+     "mediana": 0.8283,
+     "minima": 0.8164
+    },
+    "paginas_com_termo": 3,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 0.667,
+    "MRR": 0.5,
+    "R@todos": 0.667,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D09",
+      1
+     ],
+     [
+      "D09",
+      2
+     ],
+     [
+      "D10",
+      1
+     ],
+     [
+      "D03",
+      2
+     ],
+     [
+      "D12",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D09",
+      2
+     ],
+     [
+      "D10",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D10",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8811,
+     "mediana": 0.8283,
+     "minima": 0.8164
+    },
+    "paginas_com_termo": 3,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar+exigir_termo": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.333,
+    "MRR": 0.5,
+    "R@todos": 0.333,
+    "devolvidas": 2,
+    "top5": [
+     [
+      "D09",
+      1
+     ],
+     [
+      "D09",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D09",
+      2
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D10",
+      1
+     ],
+     [
+      "D10",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2,
+     "sem_termo": 12
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8811,
+     "mediana": 0.8283,
+     "minima": 0.8164
+    },
+    "paginas_com_termo": 3,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 0.667,
+    "MRR": 0.5,
+    "R@todos": 0.667,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D23",
+      4
+     ],
+     [
+      "D09",
+      2
+     ],
+     [
+      "D09",
+      1
+     ],
+     [
+      "D10",
+      1
+     ],
+     [
+      "D23",
+      2
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [
+     [
+      "D09",
+      2
+     ],
+     [
+      "D10",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D10",
+      2
+     ]
+    ],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8811,
+     "mediana": 0.8283,
+     "minima": 0.8164
+    },
+    "paginas_com_termo": 3,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 16,
+     "ambos": 2
+    }
+   },
+   "hibrido+ocultar": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 0.667,
+    "MRR": 1.0,
+    "R@todos": 0.667,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D09",
+      2
+     ],
+     [
+      "D09",
+      1
+     ],
+     [
+      "D10",
+      1
+     ],
+     [
+      "D03",
+      2
+     ],
+     [
+      "D12",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D09",
+      2
+     ],
+     [
+      "D10",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D10",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8811,
+     "mediana": 0.8283,
+     "minima": 0.8164
+    },
+    "paginas_com_termo": 3,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 16,
+     "ambos": 2
+    }
+   }
+  },
+  {
+   "id": "Q12",
+   "consulta": "prevenção do suicídio",
+   "situacao": "conceito central",
+   "relevantes": [
+    [
+     "D11",
+     1
+    ],
+    [
+     "D11",
+     2
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 3,
+    "top5": [
+     [
+      "D23",
+      2
+     ],
+     [
+      "D23",
+      1
+     ],
+     [
+      "D23",
+      3
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D11",
+      1
+     ],
+     [
+      "D11",
+      2
+     ]
+    ]
+   },
+   "lexical+ocultar": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D11",
+      1
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 1
+    }
+   },
+   "lexical_natural": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 3,
+    "top5": [
+     [
+      "D23",
+      2
+     ],
+     [
+      "D23",
+      1
+     ],
+     [
+      "D23",
+      3
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D11",
+      1
+     ],
+     [
+      "D11",
+      2
+     ]
+    ]
+   },
+   "lexical_natural+funcionais": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 3,
+    "top5": [
+     [
+      "D23",
+      2
+     ],
+     [
+      "D23",
+      1
+     ],
+     [
+      "D23",
+      3
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D11",
+      1
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "ocultadas": {},
+    "funcionais_ignoradas": [
+     "do"
+    ]
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D11",
+      1
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 1
+    },
+    "funcionais_ignoradas": [
+     "do"
+    ]
+   },
+   "semantico": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 0.333,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D23",
+      1
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D11",
+      2
+     ],
+     [
+      "D23",
+      3
+     ]
+    ],
+    "distratores_top10": 4,
+    "acertos_top10": [
+     [
+      "D11",
+      1
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "faltaram_top10": [],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8858,
+     "mediana": 0.85,
+     "minima": 0.8337
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D11",
+      1
+     ],
+     [
+      "D11",
+      2
+     ],
+     [
+      "D07",
+      1
+     ],
+     [
+      "D05",
+      1
+     ],
+     [
+      "D14",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D11",
+      1
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8858,
+     "mediana": 0.85,
+     "minima": 0.8337
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar+exigir_termo": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 2,
+    "top5": [
+     [
+      "D11",
+      1
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D11",
+      1
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2,
+     "sem_termo": 12
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8858,
+     "mediana": 0.85,
+     "minima": 0.8337
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 0.25,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D23",
+      1
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D23",
+      3
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "distratores_top10": 4,
+    "acertos_top10": [
+     [
+      "D11",
+      1
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "faltaram_top10": [],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8858,
+     "mediana": 0.85,
+     "minima": 0.8337
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 15,
+     "ambos": 3
+    }
+   },
+   "hibrido+ocultar": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D11",
+      1
+     ],
+     [
+      "D11",
+      2
+     ],
+     [
+      "D07",
+      1
+     ],
+     [
+      "D05",
+      1
+     ],
+     [
+      "D14",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D11",
+      1
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8858,
+     "mediana": 0.85,
+     "minima": 0.8337
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 15,
+     "ambos": 3
+    }
+   }
+  },
+  {
+   "id": "Q13",
+   "consulta": "afastamento do trabalho por transtorno mental",
+   "situacao": "variação de número (transtorno/transtornos)",
+   "relevantes": [
+    [
+     "D12",
+     1
+    ],
+    [
+     "D12",
+     2
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 2,
+    "top5": [
+     [
+      "D12",
+      1
+     ],
+     [
+      "D23",
+      4
+     ]
+    ],
+    "distratores_top10": 1,
+    "acertos_top10": [
+     [
+      "D12",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D12",
+      2
+     ]
+    ]
+   },
+   "lexical+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 0.5,
+    "MRR": 1.0,
+    "R@todos": 0.5,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D12",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D12",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D12",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 1
+    }
+   },
+   "lexical_natural": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D12",
+      1
+     ],
+     [
+      "D12",
+      2
+     ]
+    ]
+   },
+   "lexical_natural+funcionais": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D12",
+      1
+     ],
+     [
+      "D12",
+      2
+     ]
+    ],
+    "ocultadas": {},
+    "funcionais_ignoradas": [
+     "do",
+     "por"
+    ]
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D12",
+      1
+     ],
+     [
+      "D12",
+      2
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 0
+    },
+    "funcionais_ignoradas": [
+     "do",
+     "por"
+    ]
+   },
+   "semantico": {
+    "P@5": 0.2,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D12",
+      1
+     ],
+     [
+      "D23",
+      4
+     ],
+     [
+      "D22",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D03",
+      1
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [
+     [
+      "D12",
+      1
+     ],
+     [
+      "D12",
+      2
+     ]
+    ],
+    "faltaram_top10": [],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9277,
+     "mediana": 0.8552,
+     "minima": 0.8264
+    },
+    "paginas_com_termo": 11,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D12",
+      1
+     ],
+     [
+      "D22",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D06",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D12",
+      1
+     ],
+     [
+      "D12",
+      2
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9277,
+     "mediana": 0.8552,
+     "minima": 0.8264
+    },
+    "paginas_com_termo": 11,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar+exigir_termo": {
+    "P@5": 0.2,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 7,
+    "top5": [
+     [
+      "D12",
+      1
+     ],
+     [
+      "D22",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D06",
+      1
+     ],
+     [
+      "D07",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D12",
+      1
+     ],
+     [
+      "D12",
+      2
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2,
+     "sem_termo": 7
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9277,
+     "mediana": 0.8552,
+     "minima": 0.8264
+    },
+    "paginas_com_termo": 11,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido": {
+    "P@5": 0.2,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D12",
+      1
+     ],
+     [
+      "D23",
+      4
+     ],
+     [
+      "D22",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D03",
+      1
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [
+     [
+      "D12",
+      1
+     ],
+     [
+      "D12",
+      2
+     ]
+    ],
+    "faltaram_top10": [],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9277,
+     "mediana": 0.8552,
+     "minima": 0.8264
+    },
+    "paginas_com_termo": 11,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 16,
+     "ambos": 2
+    }
+   },
+   "hibrido+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.2,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D12",
+      1
+     ],
+     [
+      "D22",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D06",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D12",
+      1
+     ],
+     [
+      "D12",
+      2
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9277,
+     "mediana": 0.8552,
+     "minima": 0.8264
+    },
+    "paginas_com_termo": 11,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 16,
+     "ambos": 2
+    }
+   }
+  },
+  {
+   "id": "Q14",
+   "consulta": "associação entre tempo de serviço e estresse",
+   "situacao": "negação (o estudo NÃO encontrou associação)",
+   "relevantes": [
+    [
+     "D13",
+     1
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D13",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D13",
+      1
+     ]
+    ],
+    "faltaram_top10": []
+   },
+   "lexical+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D13",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D13",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 0
+    }
+   },
+   "lexical_natural": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D13",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D13",
+      1
+     ]
+    ],
+    "faltaram_top10": []
+   },
+   "lexical_natural+funcionais": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D13",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D13",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {},
+    "funcionais_ignoradas": [
+     "entre",
+     "de",
+     "e"
+    ]
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D13",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D13",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 0
+    },
+    "funcionais_ignoradas": [
+     "entre",
+     "de",
+     "e"
+    ]
+   },
+   "semantico": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D13",
+      1
+     ],
+     [
+      "D23",
+      3
+     ],
+     [
+      "D23",
+      1
+     ],
+     [
+      "D01",
+      1
+     ],
+     [
+      "D23",
+      2
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [
+     [
+      "D13",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8956,
+     "mediana": 0.856,
+     "minima": 0.8384
+    },
+    "paginas_com_termo": 7,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D13",
+      1
+     ],
+     [
+      "D01",
+      1
+     ],
+     [
+      "D22",
+      1
+     ],
+     [
+      "D07",
+      2
+     ],
+     [
+      "D07",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D13",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8956,
+     "mediana": 0.856,
+     "minima": 0.8384
+    },
+    "paginas_com_termo": 7,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar+exigir_termo": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 4,
+    "top5": [
+     [
+      "D13",
+      1
+     ],
+     [
+      "D01",
+      1
+     ],
+     [
+      "D14",
+      1
+     ],
+     [
+      "D05",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D13",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2,
+     "sem_termo": 10
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8956,
+     "mediana": 0.856,
+     "minima": 0.8384
+    },
+    "paginas_com_termo": 7,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D13",
+      1
+     ],
+     [
+      "D23",
+      3
+     ],
+     [
+      "D23",
+      1
+     ],
+     [
+      "D01",
+      1
+     ],
+     [
+      "D23",
+      2
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [
+     [
+      "D13",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8956,
+     "mediana": 0.856,
+     "minima": 0.8384
+    },
+    "paginas_com_termo": 7,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 17,
+     "ambos": 1
+    }
+   },
+   "hibrido+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D13",
+      1
+     ],
+     [
+      "D01",
+      1
+     ],
+     [
+      "D22",
+      1
+     ],
+     [
+      "D07",
+      2
+     ],
+     [
+      "D07",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D13",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8956,
+     "mediana": 0.856,
+     "minima": 0.8384
+    },
+    "paginas_com_termo": 7,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 17,
+     "ambos": 1
+    }
+   }
+  },
+  {
+   "id": "Q15",
+   "consulta": "fadiga e privação de sono em turnos noturnos",
+   "situacao": "mesmo termo em outro contexto (fadiga de materiais)",
+   "relevantes": [
+    [
+     "D21",
+     1
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 2,
+    "top5": [
+     [
+      "D23",
+      4
+     ],
+     [
+      "D14",
+      1
+     ]
+    ],
+    "distratores_top10": 1,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D21",
+      1
+     ]
+    ]
+   },
+   "lexical+ocultar": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D14",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D21",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 1
+    }
+   },
+   "lexical_natural": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D23",
+      4
+     ]
+    ],
+    "distratores_top10": 1,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D21",
+      1
+     ]
+    ]
+   },
+   "lexical_natural+funcionais": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D23",
+      4
+     ]
+    ],
+    "distratores_top10": 1,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D21",
+      1
+     ]
+    ],
+    "ocultadas": {},
+    "funcionais_ignoradas": [
+     "e",
+     "de",
+     "em"
+    ]
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D21",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 1
+    },
+    "funcionais_ignoradas": [
+     "e",
+     "de",
+     "em"
+    ]
+   },
+   "semantico": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 0.2,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D23",
+      4
+     ],
+     [
+      "D12",
+      1
+     ],
+     [
+      "D22",
+      1
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D21",
+      1
+     ]
+    ],
+    "distratores_top10": 4,
+    "acertos_top10": [
+     [
+      "D21",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9051,
+     "mediana": 0.839,
+     "minima": 0.8198
+    },
+    "paginas_com_termo": 2,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 0.25,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D12",
+      1
+     ],
+     [
+      "D22",
+      1
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D21",
+      1
+     ],
+     [
+      "D14",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D21",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9051,
+     "mediana": 0.839,
+     "minima": 0.8198
+    },
+    "paginas_com_termo": 2,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar+exigir_termo": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D14",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D21",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2,
+     "sem_termo": 13
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9051,
+     "mediana": 0.839,
+     "minima": 0.8198
+    },
+    "paginas_com_termo": 2,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido": {
+    "P@5": 0.0,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 0.167,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D23",
+      4
+     ],
+     [
+      "D14",
+      1
+     ],
+     [
+      "D12",
+      1
+     ],
+     [
+      "D22",
+      1
+     ],
+     [
+      "D03",
+      1
+     ]
+    ],
+    "distratores_top10": 4,
+    "acertos_top10": [
+     [
+      "D21",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9051,
+     "mediana": 0.839,
+     "minima": 0.8198
+    },
+    "paginas_com_termo": 2,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 16,
+     "ambos": 2
+    }
+   },
+   "hibrido+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 0.2,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D14",
+      1
+     ],
+     [
+      "D12",
+      1
+     ],
+     [
+      "D22",
+      1
+     ],
+     [
+      "D03",
+      1
+     ],
+     [
+      "D21",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D21",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.9051,
+     "mediana": 0.839,
+     "minima": 0.8198
+    },
+    "paginas_com_termo": 2,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 16,
+     "ambos": 2
+    }
+   }
+  },
+  {
+   "id": "Q16",
+   "consulta": "estigma na busca de ajuda psicológica",
+   "situacao": "tradução (stigma, help-seeking)",
+   "relevantes": [
+    [
+     "D08",
+     1
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D08",
+      1
+     ]
+    ]
+   },
+   "lexical+ocultar": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D08",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 0
+    }
+   },
+   "lexical_natural": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D08",
+      1
+     ]
+    ]
+   },
+   "lexical_natural+funcionais": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D08",
+      1
+     ]
+    ],
+    "ocultadas": {},
+    "funcionais_ignoradas": [
+     "na",
+     "de"
+    ]
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D08",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 0
+    },
+    "funcionais_ignoradas": [
+     "na",
+     "de"
+    ]
+   },
+   "semantico": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D23",
+      4
+     ],
+     [
+      "D05",
+      1
+     ],
+     [
+      "D09",
+      1
+     ],
+     [
+      "D07",
+      1
+     ],
+     [
+      "D01",
+      2
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D08",
+      1
+     ]
+    ],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8732,
+     "mediana": 0.8434,
+     "minima": 0.8313
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D09",
+      1
+     ],
+     [
+      "D07",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D05",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D08",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8732,
+     "mediana": 0.8434,
+     "minima": 0.8313
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar+exigir_termo": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 3,
+    "top5": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D09",
+      1
+     ],
+     [
+      "D01",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D08",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2,
+     "sem_termo": 11
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8732,
+     "mediana": 0.8434,
+     "minima": 0.8313
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D23",
+      4
+     ],
+     [
+      "D05",
+      1
+     ],
+     [
+      "D09",
+      1
+     ],
+     [
+      "D07",
+      1
+     ],
+     [
+      "D01",
+      2
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D08",
+      1
+     ]
+    ],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8732,
+     "mediana": 0.8434,
+     "minima": 0.8313
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido+ocultar": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D09",
+      1
+     ],
+     [
+      "D07",
+      1
+     ],
+     [
+      "D01",
+      2
+     ],
+     [
+      "D05",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D08",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8732,
+     "mediana": 0.8434,
+     "minima": 0.8313
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   }
+  },
+  {
+   "id": "Q17",
+   "consulta": "sofrimento psíquico",
+   "situacao": "conceito próximo (sofrimento no trabalho)",
+   "relevantes": [
+    [
+     "D01",
+     2
+    ],
+    [
+     "D06",
+     1
+    ],
+    [
+     "D11",
+     1
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 0.667,
+    "MRR": 1.0,
+    "R@todos": 0.667,
+    "devolvidas": 3,
+    "top5": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D23",
+      4
+     ]
+    ],
+    "distratores_top10": 1,
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D06",
+      1
+     ]
+    ]
+   },
+   "lexical+ocultar": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 0.667,
+    "MRR": 1.0,
+    "R@todos": 0.667,
+    "devolvidas": 2,
+    "top5": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D06",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 1
+    }
+   },
+   "lexical_natural": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 0.667,
+    "MRR": 1.0,
+    "R@todos": 0.667,
+    "devolvidas": 3,
+    "top5": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D23",
+      4
+     ]
+    ],
+    "distratores_top10": 1,
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D06",
+      1
+     ]
+    ]
+   },
+   "lexical_natural+funcionais": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 0.667,
+    "MRR": 1.0,
+    "R@todos": 0.667,
+    "devolvidas": 3,
+    "top5": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D23",
+      4
+     ]
+    ],
+    "distratores_top10": 1,
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D06",
+      1
+     ]
+    ],
+    "ocultadas": {},
+    "funcionais_ignoradas": []
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "P@5": 0.4,
+    "P@10": 0.2,
+    "R@10": 0.667,
+    "MRR": 1.0,
+    "R@todos": 0.667,
+    "devolvidas": 2,
+    "top5": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ]
+    ],
+    "faltaram_top10": [
+     [
+      "D06",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 1
+    },
+    "funcionais_ignoradas": []
+   },
+   "semantico": {
+    "P@5": 0.6,
+    "P@10": 0.3,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D06",
+      1
+     ],
+     [
+      "D23",
+      4
+     ],
+     [
+      "D22",
+      1
+     ],
+     [
+      "D11",
+      1
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D06",
+      1
+     ],
+     [
+      "D11",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8761,
+     "mediana": 0.8423,
+     "minima": 0.8266
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar": {
+    "P@5": 0.6,
+    "P@10": 0.3,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D06",
+      1
+     ],
+     [
+      "D22",
+      1
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D06",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D06",
+      1
+     ],
+     [
+      "D11",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8761,
+     "mediana": 0.8423,
+     "minima": 0.8266
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar+exigir_termo": {
+    "P@5": 0.6,
+    "P@10": 0.3,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 4,
+    "top5": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D06",
+      1
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D06",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D06",
+      1
+     ],
+     [
+      "D11",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2,
+     "sem_termo": 10
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8761,
+     "mediana": 0.8423,
+     "minima": 0.8266
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido": {
+    "P@5": 0.6,
+    "P@10": 0.3,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D23",
+      4
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D06",
+      1
+     ],
+     [
+      "D22",
+      1
+     ]
+    ],
+    "distratores_top10": 3,
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D06",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8761,
+     "mediana": 0.8423,
+     "minima": 0.8266
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 15,
+     "ambos": 3
+    }
+   },
+   "hibrido+ocultar": {
+    "P@5": 0.6,
+    "P@10": 0.3,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D06",
+      1
+     ],
+     [
+      "D22",
+      1
+     ],
+     [
+      "D06",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D01",
+      2
+     ],
+     [
+      "D11",
+      1
+     ],
+     [
+      "D06",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8761,
+     "mediana": 0.8423,
+     "minima": 0.8266
+    },
+    "paginas_com_termo": 5,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 15,
+     "ambos": 3
+    }
+   }
+  },
+  {
+   "id": "Q18",
+   "consulta": "erosão do solo agrícola",
+   "situacao": "documento sem relação com o tema, em inglês",
+   "relevantes": [
+    [
+     "D18",
+     1
+    ]
+   ],
+   "lexical": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D18",
+      1
+     ]
+    ]
+   },
+   "lexical+ocultar": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D18",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 0
+    }
+   },
+   "lexical_natural": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D18",
+      1
+     ]
+    ]
+   },
+   "lexical_natural+funcionais": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D18",
+      1
+     ]
+    ],
+    "ocultadas": {},
+    "funcionais_ignoradas": [
+     "do"
+    ]
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D18",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 0
+    },
+    "funcionais_ignoradas": [
+     "do"
+    ]
+   },
+   "semantico": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 19,
+    "top5": [
+     [
+      "D18",
+      1
+     ],
+     [
+      "D14",
+      1
+     ],
+     [
+      "D12",
+      2
+     ],
+     [
+      "D14",
+      2
+     ],
+     [
+      "D15",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D18",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "similaridade": {
+     "paginas": 19,
+     "maxima": 0.8706,
+     "mediana": 0.8115,
+     "minima": 0.8022
+    },
+    "paginas_com_termo": 0,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 19,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 15,
+    "top5": [
+     [
+      "D18",
+      1
+     ],
+     [
+      "D14",
+      1
+     ],
+     [
+      "D12",
+      2
+     ],
+     [
+      "D14",
+      2
+     ],
+     [
+      "D15",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D18",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 19,
+     "maxima": 0.8706,
+     "mediana": 0.8115,
+     "minima": 0.8022
+    },
+    "paginas_com_termo": 0,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 19,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar+exigir_termo": {
+    "P@5": 0.0,
+    "P@10": 0.0,
+    "R@10": 0.0,
+    "MRR": 0.0,
+    "R@todos": 0.0,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "acertos_top10": [],
+    "faltaram_top10": [
+     [
+      "D18",
+      1
+     ]
+    ],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2,
+     "sem_termo": 15
+    },
+    "similaridade": {
+     "paginas": 19,
+     "maxima": 0.8706,
+     "mediana": 0.8115,
+     "minima": 0.8022
+    },
+    "paginas_com_termo": 0,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 19,
+     "ambos": 0
+    }
+   },
+   "hibrido": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 19,
+    "top5": [
+     [
+      "D18",
+      1
+     ],
+     [
+      "D14",
+      1
+     ],
+     [
+      "D12",
+      2
+     ],
+     [
+      "D14",
+      2
+     ],
+     [
+      "D15",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D18",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "similaridade": {
+     "paginas": 19,
+     "maxima": 0.8706,
+     "mediana": 0.8115,
+     "minima": 0.8022
+    },
+    "paginas_com_termo": 0,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 19,
+     "ambos": 0
+    }
+   },
+   "hibrido+ocultar": {
+    "P@5": 0.2,
+    "P@10": 0.1,
+    "R@10": 1.0,
+    "MRR": 1.0,
+    "R@todos": 1.0,
+    "devolvidas": 15,
+    "top5": [
+     [
+      "D18",
+      1
+     ],
+     [
+      "D14",
+      1
+     ],
+     [
+      "D12",
+      2
+     ],
+     [
+      "D14",
+      2
+     ],
+     [
+      "D15",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "acertos_top10": [
+     [
+      "D18",
+      1
+     ]
+    ],
+    "faltaram_top10": [],
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 19,
+     "maxima": 0.8706,
+     "mediana": 0.8115,
+     "minima": 0.8022
+    },
+    "paginas_com_termo": 0,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 19,
+     "ambos": 0
+    }
+   }
+  },
+  {
+   "id": "N01",
+   "consulta": "Fotossíntese e desenvolvimento radicular de plantas tropicais",
+   "situacao": "controle negativo (assunto ausente)",
+   "relevantes": [],
+   "lexical": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0
+   },
+   "lexical+ocultar": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 0
+    }
+   },
+   "lexical_natural": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0
+   },
+   "lexical_natural+funcionais": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "ocultadas": {},
+    "funcionais_ignoradas": [
+     "e",
+     "de"
+    ]
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 0
+    },
+    "funcionais_ignoradas": [
+     "e",
+     "de"
+    ]
+   },
+   "semantico": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D15",
+      2
+     ],
+     [
+      "D07",
+      1
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D14",
+      1
+     ],
+     [
+      "D13",
+      2
+     ]
+    ],
+    "distratores_top10": 2,
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8248,
+     "mediana": 0.8029,
+     "minima": 0.7952
+    },
+    "paginas_com_termo": 0,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D15",
+      2
+     ],
+     [
+      "D07",
+      1
+     ],
+     [
+      "D14",
+      1
+     ],
+     [
+      "D13",
+      2
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8248,
+     "mediana": 0.8029,
+     "minima": 0.7952
+    },
+    "paginas_com_termo": 0,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar+exigir_termo": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2,
+     "sem_termo": 14
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8248,
+     "mediana": 0.8029,
+     "minima": 0.7952
+    },
+    "paginas_com_termo": 0,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D15",
+      2
+     ],
+     [
+      "D07",
+      1
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D14",
+      1
+     ],
+     [
+      "D13",
+      2
+     ]
+    ],
+    "distratores_top10": 2,
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8248,
+     "mediana": 0.8029,
+     "minima": 0.7952
+    },
+    "paginas_com_termo": 0,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido+ocultar": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D15",
+      2
+     ],
+     [
+      "D07",
+      1
+     ],
+     [
+      "D14",
+      1
+     ],
+     [
+      "D13",
+      2
+     ],
+     [
+      "D11",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8248,
+     "mediana": 0.8029,
+     "minima": 0.7952
+    },
+    "paginas_com_termo": 0,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   }
+  },
+  {
+   "id": "N02",
+   "consulta": "mecânica quântica de partículas subatômicas",
+   "situacao": "controle negativo (assunto ausente)",
+   "relevantes": [],
+   "lexical": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0
+   },
+   "lexical+ocultar": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 0
+    }
+   },
+   "lexical_natural": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0
+   },
+   "lexical_natural+funcionais": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "ocultadas": {},
+    "funcionais_ignoradas": [
+     "de"
+    ]
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 0
+    },
+    "funcionais_ignoradas": [
+     "de"
+    ]
+   },
+   "semantico": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D15",
+      2
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D13",
+      2
+     ],
+     [
+      "D06",
+      2
+     ],
+     [
+      "D23",
+      4
+     ]
+    ],
+    "distratores_top10": 3,
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8413,
+     "mediana": 0.8196,
+     "minima": 0.8041
+    },
+    "paginas_com_termo": 0,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D15",
+      2
+     ],
+     [
+      "D13",
+      2
+     ],
+     [
+      "D06",
+      2
+     ],
+     [
+      "D14",
+      1
+     ],
+     [
+      "D12",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8413,
+     "mediana": 0.8196,
+     "minima": 0.8041
+    },
+    "paginas_com_termo": 0,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar+exigir_termo": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2,
+     "sem_termo": 14
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8413,
+     "mediana": 0.8196,
+     "minima": 0.8041
+    },
+    "paginas_com_termo": 0,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D15",
+      2
+     ],
+     [
+      "D23",
+      2
+     ],
+     [
+      "D13",
+      2
+     ],
+     [
+      "D06",
+      2
+     ],
+     [
+      "D23",
+      4
+     ]
+    ],
+    "distratores_top10": 3,
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8413,
+     "mediana": 0.8196,
+     "minima": 0.8041
+    },
+    "paginas_com_termo": 0,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido+ocultar": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D15",
+      2
+     ],
+     [
+      "D13",
+      2
+     ],
+     [
+      "D06",
+      2
+     ],
+     [
+      "D14",
+      1
+     ],
+     [
+      "D12",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8413,
+     "mediana": 0.8196,
+     "minima": 0.8041
+    },
+    "paginas_com_termo": 0,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   }
+  },
+  {
+   "id": "N03",
+   "consulta": "estratégias de marketing digital para pequenas empresas",
+   "situacao": "controle negativo (assunto ausente, palavras comuns: estratégias, pequenas)",
+   "relevantes": [],
+   "lexical": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0
+   },
+   "lexical+ocultar": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 0
+    }
+   },
+   "lexical_natural": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0
+   },
+   "lexical_natural+funcionais": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "ocultadas": {},
+    "funcionais_ignoradas": [
+     "de",
+     "para"
+    ]
+   },
+   "lexical_natural+funcionais+ocultar": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 0,
+    "top5": [],
+    "distratores_top10": 0,
+    "ocultadas": {
+     "pre_textual": 0,
+     "referencias": 0
+    },
+    "funcionais_ignoradas": [
+     "de",
+     "para"
+    ]
+   },
+   "semantico": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D23",
+      2
+     ],
+     [
+      "D23",
+      1
+     ],
+     [
+      "D05",
+      1
+     ],
+     [
+      "D23",
+      4
+     ],
+     [
+      "D23",
+      3
+     ]
+    ],
+    "distratores_top10": 4,
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8276,
+     "mediana": 0.8018,
+     "minima": 0.7889
+    },
+    "paginas_com_termo": 3,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D15",
+      2
+     ],
+     [
+      "D11",
+      2
+     ],
+     [
+      "D07",
+      2
+     ],
+     [
+      "D12",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8276,
+     "mediana": 0.8018,
+     "minima": 0.7889
+    },
+    "paginas_com_termo": 3,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "semantico+ocultar+exigir_termo": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 1,
+    "top5": [
+     [
+      "D05",
+      1
+     ]
+    ],
+    "distratores_top10": 0,
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2,
+     "sem_termo": 13
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8276,
+     "mediana": 0.8018,
+     "minima": 0.7889
+    },
+    "paginas_com_termo": 3,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 18,
+    "top5": [
+     [
+      "D23",
+      2
+     ],
+     [
+      "D23",
+      1
+     ],
+     [
+      "D05",
+      1
+     ],
+     [
+      "D23",
+      4
+     ],
+     [
+      "D23",
+      3
+     ]
+    ],
+    "distratores_top10": 4,
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8276,
+     "mediana": 0.8018,
+     "minima": 0.7889
+    },
+    "paginas_com_termo": 3,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   },
+   "hibrido+ocultar": {
+    "P@5": null,
+    "P@10": null,
+    "R@10": null,
+    "MRR": null,
+    "R@todos": null,
+    "devolvidas": 14,
+    "top5": [
+     [
+      "D05",
+      1
+     ],
+     [
+      "D15",
+      2
+     ],
+     [
+      "D11",
+      2
+     ],
+     [
+      "D07",
+      2
+     ],
+     [
+      "D12",
+      2
+     ]
+    ],
+    "distratores_top10": 0,
+    "ocultadas": {
+     "pre_textual": 2,
+     "referencias": 2
+    },
+    "similaridade": {
+     "paginas": 18,
+     "maxima": 0.8276,
+     "mediana": 0.8018,
+     "minima": 0.7889
+    },
+    "paginas_com_termo": 3,
+    "composicao": {
+     "so_lexical": 0,
+     "so_semantico": 18,
+     "ambos": 0
+    }
+   }
+  }
+ ],
+ "aviso": "Corpus sintético pequeno: resultados mostram comportamento nas situações testadas, não validade científica geral."
+}

@@ -189,6 +189,15 @@ Componentes: `servicos/consulta_booleana.py` (analisador recursivo → FTS5, E54
 - **Consulta**: k trechos mais próximos → páginas (melhor trecho); híbrido por RRF; trechos recortados do texto atual e conferidos.
 - **Rotas**: `api/rotas_semantica.py` (`/api/semantica…`); interface em `componentes/DesempenhoSemantica.tsx` (Configurações) e no editor de estratégia da Investigação.
 
+### Estabilização e recuperação (0.4.1, PROMPT 007, E84–E94)
+
+- **Situação do modelo** (`semantica.situacao_modelo`, `problemas_instalacao`): estados sem dependências / nenhum instalado / instalação incompleta / não selecionado / selecionado ausente / pronto; conferência proporcional (existência e tamanho). `ServicoSemantico.manifesto()` usa o único modelo completo quando não há escolha gravada.
+- **Opções de recuperação** (`servicos/filtros_recuperacao.py`): `limpar` (valida), `aplicar` (tipo de página → exigir termo → similaridade mínima; os dois últimos só em páginas encontradas apenas pela semântica) e `diagnostico` (composição da híbrida, similaridade, presença dos termos). Usadas por `busca.buscar` (lexical), `busca_mecanismos.buscar` (semântica/híbrida) e `investigacao.executar`, que grava `filtros`, `filtragem`, `palavras_funcionais` e `diagnostico` em `parametros` (JSON; sem migração).
+- **Palavras funcionais** (`servicos/palavras_funcionais.py`) e **tipo de página** (`servicos/tipo_pagina.py`, heurística com cache por impressão da página, calculada na consulta).
+- **Comparador** (`api/rotas_investigacao.py`): `/comparar` (contagens pelas listas compactas, diferenças de parâmetros) e `/comparar/grupo` (paginado por documento).
+- **XLSX** (`servicos/exportacao.xlsx`): duas passagens (larguras pelo conteúdo, depois alturas), estilo explícito em todas as células, aba "Notas da exportação" quando algo excede os limites do formato.
+- **Interface**: `componentes/Recuperacao.tsx` (opções, resumo do diagnóstico, prévia expansível, copiar trecho, tipo de página) reutilizado na Busca e na Investigação.
+
 ### Consolidação (006-D, E76–E82)
 
 - **Processo auxiliar do modelo** (`semantica.CodificadorProcesso` ↔ `episteme/semantica_processo.py`): o `Codificador` roda num processo filho aberto sob demanda; protocolo de quadros (4 bytes de tamanho + cabeçalho JSON, depois N×D float32). Liberar o modelo encerra o processo e devolve a memória. Morte do processo → `ErroModelo` (409) e `falha_modelo` no serviço; a fila espera o pesquisador ("Tentar novamente" = `retomar`).

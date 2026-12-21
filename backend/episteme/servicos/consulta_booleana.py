@@ -274,5 +274,10 @@ def validar(expressao: str) -> dict:
         return {"valida": False, "erro": str(e), "posicao": e.posicao}
     except ErroEpisteme as e:
         return {"valida": False, "erro": str(e), "posicao": None}
+    from episteme.servicos import palavras_funcionais  # noqa: PLC0415
+
     return {"valida": True, "erro": None, "posicao": None, "expressao_fts": c.expressao,
-            "interpretacao": c.canonica, "termos": [i["texto"] for i in c.itens]}  # type: ignore[attr-defined]
+            "interpretacao": c.canonica, "termos": [i["texto"] for i in c.itens],  # type: ignore[attr-defined]
+            # 007 (§6.1): operadores em minúsculas continuam palavras comuns (E54); o pesquisador é avisado
+            "aviso_operadores": palavras_funcionais.aviso_operadores(expressao),
+            "funcionais": [t for t in (i["texto"] for i in c.itens) if palavras_funcionais.eh_funcional(t)]}

@@ -141,6 +141,26 @@ DOCUMENTOS: dict[str, dict] = {
         "A saúde mental de professores da rede pública é afetada por turmas numerosas, violência escolar e desvalorização da carreira. "
         "Relatos de esgotamento e ansiedade são frequentes entre docentes com dupla jornada.",
     ]},
+    # 007 (§6.2): páginas que NÃO são corpo do texto, com os mesmos termos das consultas (distratores).
+    # Listas de linhas: cada entrada fica em sua própria linha, como em um PDF real. Nenhuma é relevante.
+    "D23": {"titulo": "Dissertação sintética: elementos pré-textuais e referências", "paginas": [
+        ["Dados Internacionais de Catalogação na Publicação (CIP)", "Autor Sintético",
+         "Saúde mental de policiais militares: estresse ocupacional e prevenção do suicídio / Autor Sintético. 2024.",
+         "1. Saúde mental. 2. Estresse ocupacional. 3. Policiais militares. 4. Burnout.", "ISBN 000-00-00000-00-0"],
+        ["SUMÁRIO", "1 INTRODUÇÃO: SAÚDE MENTAL DE POLICIAIS ........ 11", "2 ESTRESSE OCUPACIONAL NA ATIVIDADE POLICIAL ........ 19",
+         "3 SÍNDROME DE BURNOUT E ESTRATÉGIAS DE ENFRENTAMENTO ........ 27", "4 PREVENÇÃO DO SUICÍDIO ........ 35",
+         "5 AVALIAÇÃO PSICOLÓGICA E PROGRAMAS DE APOIO ........ 43", "REFERÊNCIAS ........ 51"],
+        ["REFERÊNCIAS", "AUTORA, A. Saúde mental de policiais militares. Cidade: Editora Sintética, 2019.",
+         "AUTOR, B. Estresse ocupacional na atividade policial. Revista Sintética, v. 1, p. 1-10, 2020.",
+         "SOBRENOME, C. Burnout e esgotamento profissional em agentes de segurança. Cidade: Editora, 2018.",
+         "TERCEIRO, D. Coping: estratégias de enfrentamento do estresse. Cidade: Editora, 2017.",
+         "QUARTO, E. Prevenção do suicídio entre policiais. Revista Sintética, v. 2, p. 5-9, 2021."],
+        ["QUINTO, F. Avaliação psicológica de candidatos: validade e fidedignidade dos testes psicológicos. Cidade: Editora, 2016.",
+         "SEXTO, G. Programas institucionais de apoio psicológico aos policiais. Cidade: Editora, 2022.",
+         "SETIMO, H. Afastamento do trabalho por transtornos mentais. Revista Sintética, v. 3, p. 11-20, 2015.",
+         "OITAVO, I. Sofrimento psíquico e psicodinâmica do trabalho. Cidade: Editora, 2014.",
+         "NONO, J. Fadiga e privação de sono em turnos noturnos. Revista Sintética, v. 4, p. 2-8, 2023."],
+    ]},
 }
 
 # Consultas com gabarito definido previamente: (documento, página física) relevantes.
@@ -182,6 +202,13 @@ CONSULTAS: list[dict] = [
      "relevantes": [("D01", 2), ("D06", 1), ("D11", 1)], "situacao": "conceito próximo (sofrimento no trabalho)"},
     {"id": "Q18", "consulta": "erosão do solo agrícola", "lexical": "erosão",
      "relevantes": [("D18", 1)], "situacao": "documento sem relação com o tema, em inglês"},
+    # 007 (§6.3): controles negativos (assunto ausente do corpus; gabarito vazio)
+    {"id": "N01", "consulta": "Fotossíntese e desenvolvimento radicular de plantas tropicais", "lexical": "fotossíntese OR radicular",
+     "relevantes": [], "situacao": "controle negativo (assunto ausente)"},
+    {"id": "N02", "consulta": "mecânica quântica de partículas subatômicas", "lexical": "quântica OR subatômicas",
+     "relevantes": [], "situacao": "controle negativo (assunto ausente)"},
+    {"id": "N03", "consulta": "estratégias de marketing digital para pequenas empresas", "lexical": "marketing",
+     "relevantes": [], "situacao": "controle negativo (assunto ausente, palavras comuns: estratégias, pequenas)"},
 ]
 
 

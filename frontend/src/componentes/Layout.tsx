@@ -78,6 +78,7 @@ export function Layout({ rota, children, direita, semMargem }: { rota: Rota; chi
         <label htmlFor="seletor-projeto">Projeto ativo</label>
         <select
           id="seletor-projeto"
+          title={projetos.find((p) => p.id === projetoAtivoId)?.titulo ?? "Nenhum projeto ativo (biblioteca central)"}
           value={projetoAtivoId ?? ""}
           onChange={(e) => definirProjetoAtivo(e.target.value || null)}
         >

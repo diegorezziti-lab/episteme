@@ -12,7 +12,7 @@ def test_estado_informa_ia_indisponivel_de_forma_explicita(cliente):
     e = cliente.get("/api/sistema/estado").json()
     assert e["versao"] == __version__
     assert e["ia"]["disponivel"] is False
-    assert "Incremento C" in e["ia"]["motivo"]
+    assert "IA generativa" in e["ia"]["motivo"] and "busca semântica local" in e["ia"]["motivo"]  # 007: texto atualizado
     assert e["revisao_esquema"] == "0008"
 
 

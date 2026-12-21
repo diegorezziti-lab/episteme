@@ -347,3 +347,8 @@ class BuscaEntrada(BaseModel):
     # 006-D: mecanismo da busca rápida (lexical é o padrão; semântico e híbrido são opcionais)
     mecanismo: str = Field(default="lexical", pattern="^(lexical|semantico|hibrido)$")
     k: int | None = Field(default=None, ge=1, le=2000)  # trechos semânticos recuperados
+    # 007: opções explícitas de recuperação (nenhuma é aplicada por padrão)
+    ignorar_funcionais: bool = False
+    ocultar_tipos: list[str] = Field(default_factory=list, max_length=2)
+    exigir_termo: bool = False
+    similaridade_minima: float | None = Field(default=None, gt=0, lt=1)

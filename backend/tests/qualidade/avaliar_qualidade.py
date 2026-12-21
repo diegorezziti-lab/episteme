@@ -39,6 +39,9 @@ def _rss_mb() -> float | None:
 
 
 def metricas(ranking: list[tuple[str, int]], relevantes: set[tuple[str, int]]) -> dict:
+    if not relevantes:  # controle negativo: não há o que acertar; registra-se o que foi devolvido
+        return {"P@5": None, "P@10": None, "R@10": None, "MRR": None, "R@todos": None, "devolvidas": len(ranking)}
+
     def p_at(k):
         return sum(1 for x in ranking[:k] if x in relevantes) / k
 
@@ -82,7 +85,7 @@ def main() -> None:
 
     codigo = {}
     for cod, d in DOCUMENTOS.items():
-        pdf = gerar_pdf([linhas(p) for p in d["paginas"]])
+        pdf = gerar_pdf([linhas(p) if isinstance(p, str) else p for p in d["paginas"]])
         r = c.post("/api/documentos/importar", files=[("arquivos", (f"{cod}.pdf", pdf, "application/pdf"))]).json()
         codigo[r["resultados"][0]["documento_id"]] = cod
     app.state.indexador.processar_pendentes()
@@ -108,44 +111,82 @@ def main() -> None:
         x = c.post(f"/api/estrategias/{e['id']}/executar")
         dt = time.perf_counter() - t
         assert x.status_code == 201, x.text
-        res = c.get(f"/api/execucoes/{x.json()['id']}/resultados?agrupar=false&limite=200").json()["resultados"]
-        return [(codigo[o["documento_id"]], o["pagina"]) for o in res], dt, res
+        det = c.get(f"/api/execucoes/{x.json()['id']}").json()
+        res = c.get(f"/api/execucoes/{x.json()['id']}/resultados?agrupar=false&limite=2000").json()["resultados"]
+        return [(codigo[o["documento_id"]], o["pagina"]) for o in res], dt, res, det
 
+    # 007: "v0.4.0" = comportamento padrão (nenhuma opção); "007" = opções explícitas da v0.4.1.
+    # As opções nunca são aplicadas por padrão: aqui são escolhidas para medir o efeito.
+    ocultar = {"ocultar_tipos": ["pre_textual", "referencias"]}
+    configs = [
+        ("lexical", "lexical", lambda q: q["lexical"], {}),
+        ("lexical+ocultar", "lexical", lambda q: q["lexical"], {"filtros": ocultar}),
+        ("lexical_natural", "lexical", lambda q: q["consulta"], {}),
+        ("lexical_natural+funcionais", "lexical", lambda q: q["consulta"], {"filtros": {"ignorar_funcionais": True}}),
+        ("lexical_natural+funcionais+ocultar", "lexical", lambda q: q["consulta"], {"filtros": {"ignorar_funcionais": True, **ocultar}}),
+        ("semantico", "semantico", lambda q: q["consulta"], {"k": a.k}),
+        ("semantico+ocultar", "semantico", lambda q: q["consulta"], {"k": a.k, "filtros": ocultar}),
+        ("semantico+ocultar+exigir_termo", "semantico", lambda q: q["consulta"], {"k": a.k, "filtros": {**ocultar, "exigir_termo": True}}),
+        ("hibrido", "hibrido", lambda q: q["lexical"], {"k": a.k}),
+        ("hibrido+ocultar", "hibrido", lambda q: q["lexical"], {"k": a.k, "filtros": ocultar}),
+    ]
     por_consulta = []
-    tempos = {"lexical": [], "semantico": [], "hibrido": []}
+    tempos: dict[str, list] = {nome: [] for nome, *_ in configs}
     for q in CONSULTAS:
         rel = {tuple(x) for x in q["relevantes"]}
         linha = {"id": q["id"], "consulta": q["consulta"], "situacao": q["situacao"], "relevantes": sorted(rel)}
-        for mec, expr, par in (("lexical", q["lexical"], {}), ("semantico", q["consulta"], {"k": a.k}),
-                               ("hibrido", q["lexical"], {"k": a.k, "consulta_semantica": q["consulta"]})):
-            rk, dt, res = rodar(mec, expr, par)
-            tempos[mec].append(dt)
+        for nome, mec, expr, par in configs:
+            par = dict(par)
+            if mec == "hibrido":
+                par["consulta_semantica"] = q["consulta"]
+            rk, dt, res, det = rodar(mec, expr(q), par)
+            tempos[nome].append(dt)
             m = metricas(rk, rel)
             m["top5"] = rk[:5]
-            m["acertos_top10"] = [x for x in rk[:10] if x in rel]
-            m["faltaram_top10"] = sorted(rel - set(rk[:10]))
-            if mec == "semantico" and res:
-                m["trecho_1"] = "".join(s["texto"] for s in res[0]["trecho"])[:160]
-            linha[mec] = m
+            m["distratores_top10"] = sum(1 for x in rk[:10] if x[0] == "D23")
+            if rel:
+                m["acertos_top10"] = [x for x in rk[:10] if x in rel]
+                m["faltaram_top10"] = sorted(rel - set(rk[:10]))
+            pm = det.get("parametros") or {}
+            if pm.get("filtragem"):
+                m["ocultadas"] = pm["filtragem"].get("ocultadas")
+            if pm.get("palavras_funcionais"):
+                m["funcionais_ignoradas"] = pm["palavras_funcionais"].get("ignoradas")
+            dg = pm.get("diagnostico") or {}
+            if dg.get("similaridade"):
+                m["similaridade"] = dg["similaridade"]
+            if dg.get("termos_consulta"):
+                m["paginas_com_termo"] = dg["termos_consulta"]["com_algum_termo"]
+            if dg.get("composicao"):
+                m["composicao"] = dg["composicao"]
+            linha[nome] = m
         por_consulta.append(linha)
 
-    def media(mec, chave):
-        return round(statistics.mean(x[mec][chave] for x in por_consulta), 3)
+    positivas = [x for x in por_consulta if x["relevantes"]]
+    negativas = [x for x in por_consulta if not x["relevantes"]]
 
-    resumo = {mec: {k: media(mec, k) for k in ("P@5", "P@10", "R@10", "MRR", "R@todos")} for mec in ("lexical", "semantico", "hibrido")}
+    def media(nome, chave):
+        return round(statistics.mean(x[nome][chave] for x in positivas), 3)
+
+    resumo = {nome: {k: media(nome, k) for k in ("P@5", "P@10", "R@10", "MRR", "R@todos")} | {
+        "distratores_top10_total": sum(x[nome]["distratores_top10"] for x in positivas)} for nome, *_ in configs}
+    resumo_negativos = {x["id"]: {nome: {k: x[nome].get(k) for k in ("devolvidas", "similaridade", "paginas_com_termo") if k in x[nome]}
+                                  for nome, *_ in configs} for x in negativas}
     saida = {
         "modelo": est["modelo"], "perfil": a.perfil, "k": a.k, "documentos": len(DOCUMENTOS),
         "paginas": sum(len(d["paginas"]) for d in DOCUMENTOS.values()), "consultas": len(CONSULTAS),
+        "consultas_positivas": len(positivas), "controles_negativos": len(negativas),
         "indexacao_semantica_s": round(t_idx, 2), "segmentos": est["indice"]["segmentos_ativos"],
         "memoria_rss_mb": {"antes_do_modelo": rss0, "depois_da_indexacao": rss1},
         "tempo_consulta_ms_mediana": {k: round(statistics.median(v) * 1000, 1) for k, v in tempos.items()},
-        "resumo": resumo, "por_consulta": por_consulta,
+        "resumo": resumo, "resumo_negativos": resumo_negativos, "por_consulta": por_consulta,
         "aviso": "Corpus sintético pequeno: resultados mostram comportamento nas situações testadas, não validade científica geral.",
     }
     txt = json.dumps(saida, ensure_ascii=False, indent=1)
     if a.saida:
         a.saida.write_text(txt, encoding="utf-8")
-    print(json.dumps({k: saida[k] for k in ("modelo", "indexacao_semantica_s", "segmentos", "memoria_rss_mb", "tempo_consulta_ms_mediana", "resumo")},
+    print(json.dumps({k: saida[k] for k in ("modelo", "indexacao_semantica_s", "segmentos", "memoria_rss_mb", "tempo_consulta_ms_mediana", "resumo",
+                                            "resumo_negativos")},
                      ensure_ascii=False, indent=1))
     c.close()
     app.state.semantica.parar()

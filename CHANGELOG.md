@@ -2,6 +2,42 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões seguem SemVer.
 
+## [0.4.1] — 21/12/2026 — Estabilização, interface, recuperação e desempenho (PROMPT 007)
+
+Versão única a partir da 0.4.0. **Sem migração**: o esquema continua na revisão `0008`, e os dados, modelos, configurações e índices da 0.4.0 são usados como estão. Pacote `Episteme-v0.4.1.zip` sem modelos de IA. Testado no Linux; **nada foi executado no Windows nem no Microsoft Office** (homologação em `docs/HOMOLOGACAO_WINDOWS_v0.4.1.md`).
+
+### Corrigido
+- **P0 — ativação semântica com um único modelo** (E84): a tela dizia "nenhum instalado" e desabilitava a ativação quando havia exatamente um modelo e nenhuma escolha gravada. Agora instalado, escolhido, carregado na memória e ativado são estados distintos; com um único modelo completo ele é usado ao ativar (e a escolha é gravada); com vários, a escolha é explícita; instalação incompleta, modelo escolhido ausente e dependências ausentes têm mensagens próprias. A verificação da instalação confere existência e tamanho dos arquivos (o SHA-256 continua conferido na instalação e a fidelidade pela autoverificação ao carregar). Nada é ativado nem indexado sozinho. A variável `EPISTEME_MODELO_SEMANTICO` deixa de ser necessária (continua aceita).
+- Tela **Sobre esta versão** e rodapé: a busca semântica local opcional existe desde a v0.4.0; o que não está incluído é IA generativa.
+- **XLSX** (E91): texto aparecia cortado no Excel/LibreOffice porque as células não tinham estilo efetivo (quebra de linha e alinhamento no topo não chegavam a todas as células) e as alturas de linha não acompanhavam o conteúdo. Agora todas as células de todas as abas, inclusive a **Rastreabilidade**, têm estilo explícito com quebra e topo, larguras calculadas pelo conteúdo (até 100 caracteres para textos longos), alturas calculadas até o limite do formato (409 pt), cabeçalho, filtro e painel congelado. O que não cabe nunca é cortado em silêncio: células acima do limite de 32.767 caracteres recebem a marca "[TEXTO CORTADO NA PLANILHA: …]" e, com as células mais altas que 409 pt, são listadas na aba "Notas da exportação".
+- Rolagem horizontal nas Configurações em janelas estreitas (480 px, equivalente a zoom de 200% numa tela de 1366 px): rótulos e botões longos quebram linha.
+
+### Adicionado
+- **Barras de busca** (E85): campo de consulta largo e botão Buscar na mesma linha, opções numa segunda linha; Enter executa; trocar a modalidade ou as opções não busca sozinho (aviso "clique em Buscar para aplicar"); consulta e escopo preservados.
+- **Configurações de desempenho** responsivas: grade de propriedades (situação, dependências, modelos instalados, modelo em uso, modelo na memória), perfis em cartões e opções avançadas recolhíveis.
+- **Resultados** (E92): títulos longos sem estourar a largura (duas linhas, título completo ao passar o mouse); prévia do trecho expansível ("Mostrar trecho inteiro"); destaque mais legível nos dois temas; "Copiar trecho" copia o texto literal; contagem rotulada "ocorrência(s) dos termos".
+- **Investigação**: seletor de execuções largo com estratégia, versão, mecanismo, data e total; nome da estratégia separado da expressão; registro técnico da execução recolhível (modelo, fusão, limite, expressão FTS5, corpus, versão); avisos sempre visíveis; alternância "Agrupar por documento" × "Relevância global".
+- **Comparador de execuções** (E86): identificação das execuções A e B, resumo de páginas e documentos (só em A, só em B, nas duas, totais), abas por grupo com documentos agrupados e paginados (20 por vez, sem limite de 500), mensagem para grupo vazio e tabela das diferenças de corpus, cobertura, mecanismo e parâmetros. Contagens não indicam qualidade; o histórico não é alterado.
+- **Opções de recuperação** explícitas e registradas (E87–E89): ignorar palavras funcionais em consultas naturais (mostrando quais foram ignoradas); ocultar prováveis listas de referências e páginas pré-textuais (classificação conservadora, nada sai do índice); na semântica, exigir algum termo da consulta e similaridade mínima escolhida pelo pesquisador. Nenhuma vem ligada; cada uma informa quantas páginas ocultou; a execução grava as opções e a reexecução as preserva.
+- **Diagnóstico semântico** (E89): similaridade máxima, mediana e mínima das páginas e presença dos termos da consulta nelas; aviso quando nenhuma página semântica contém os termos (controle negativo), distinguindo "nenhuma coincidência lexical" de "nenhum resultado relevante". Sem limiar universal.
+- **Transparência da híbrida** (E90): páginas encontradas pelos dois mecanismos, só pela lexical e só pela semântica; o k (trechos semânticos candidatos) fica separado da constante de fusão RRF (60).
+- Aviso de **operadores em minúsculas**: "ou"/"e"/"não" minúsculos continuam palavras comuns (E54), mas a validação e a busca avisam como escrever o operador.
+- Exportação da **matriz** em XLSX: para cada coluna de documento, coluna de referência ABNT montada só com metadados aprovados ("[REFERÊNCIA INCOMPLETA: …]" quando faltam dados).
+
+### Alterado
+- Versão 0.4.1 em `pyproject.toml`, `episteme/__init__.py` e `package.json` (E93).
+- `GET /api/investigacoes/{id}/comparar` devolve também `totais`, `documentos_com_paginas` e `diferencas`, e as listas só com `listas=true` (o formato anterior continua igual); nova rota paginada `…/comparar/grupo`.
+
+### Desempenho (25 mil páginas, mesmo acervo, Linux; detalhes no RELATORIO_007)
+- Executar estratégia ampla (E94): o realce passou a ler o texto só até a primeira ocorrência (trecho sugerido) e até o fim do primeiro bloco (contexto), com resultado idêntico. Palavra comum com 18.074 páginas: 1.914 → 1.382 ms; booleana: 2.345 → 1.763 ms; híbrida: 2.231 → 1.755 ms (medianas). Meta de 2 s para estratégia atendida no Linux.
+- Comparação de execuções (contagens): 1.120 ms → 16 ms.
+- Busca semântica rápida: 93 → 145 ms (diagnóstico e classificação das páginas; meta 5 s). Primeira busca com ocultação de tipos: classifica as páginas sem cache (p95 2,1 s); depois ~0,5 s.
+
+### Testes
+- Novos: `tests/test_007.py` (21 testes, inclusive equivalência das otimizações) e `tests/e2e/test_fluxo_007.py` (navegador, com o modelo real quando disponível: ativação com um modelo sem a variável de ambiente, barras, opções, diagnóstico, comparador e cinco larguras de janela).
+- Alterados por mudança de requisito: `test_006c`/`test_fluxo_006c` (textos da situação do modelo e da alternância de agrupamento), `test_sistema` (texto da IA).
+- Avaliação de qualidade com consultas negativas e página de referências/pré-textuais (`tests/qualidade/`), e medição comparativa (`tests/carga/medir_007.py`).
+
 ## [0.4.0] — 20/12/2026 — Consolidação, estabilidade e distribuição (etapa 006-D)
 
 Fecha a v0.4.0 (etapas 006-A, 006-B, 006-C e 006-D). Revisão de esquema `0008`. Atualização direta da 0.3.0 (revisões 0005 a 0008 em sequência, com backup automático antes). Pacote `Episteme-v0.4.0.zip` sem modelos de IA. Testado no Linux; **nada foi executado no Windows** (homologação em `docs/HOMOLOGACAO_WINDOWS_v0.4.0.md`).

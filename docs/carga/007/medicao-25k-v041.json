@@ -1,0 +1,226 @@
+{
+ "backend": "/home/user/episteme/backend",
+ "repeticoes": 10,
+ "latencias": {
+  "listar_biblioteca": {
+   "n": 10,
+   "mediana_ms": 175,
+   "p95_ms": 257,
+   "max_ms": 257
+  },
+  "listar_projeto": {
+   "n": 10,
+   "mediana_ms": 98,
+   "p95_ms": 113,
+   "max_ms": 113
+  },
+  "busca_lexical_palavra_comum": {
+   "n": 10,
+   "mediana_ms": 325,
+   "p95_ms": 330,
+   "max_ms": 330
+  },
+  "busca_lexical_frase": {
+   "n": 10,
+   "mediana_ms": 268,
+   "p95_ms": 355,
+   "max_ms": 355
+  },
+  "busca_lexical_booleana": {
+   "n": 10,
+   "mediana_ms": 526,
+   "p95_ms": 543,
+   "max_ms": 543
+  },
+  "busca_lexical_natural": {
+   "n": 10,
+   "mediana_ms": 3,
+   "p95_ms": 5,
+   "max_ms": 5
+  },
+  "busca_lexical_natural_sem_funcionais": {
+   "n": 10,
+   "mediana_ms": 3,
+   "p95_ms": 3,
+   "max_ms": 3
+  },
+  "busca_lexical_palavra_comum_ocultar_tipos": {
+   "n": 5,
+   "mediana_ms": 565,
+   "p95_ms": 2059,
+   "max_ms": 2059
+  },
+  "busca_lexical_agrupada": {
+   "n": 10,
+   "mediana_ms": 737,
+   "p95_ms": 831,
+   "max_ms": 831
+  },
+  "estrategia_lexical_palavra_comum": {
+   "n": 5,
+   "mediana_ms": 1382,
+   "p95_ms": 1447,
+   "max_ms": 1447
+  },
+  "estrategia_lexical_booleana": {
+   "n": 5,
+   "mediana_ms": 1763,
+   "p95_ms": 1913,
+   "max_ms": 1913
+  },
+  "estrategia_lexical_frase": {
+   "n": 5,
+   "mediana_ms": 1358,
+   "p95_ms": 1437,
+   "max_ms": 1437
+  },
+  "resultados_agrupados_pagina_1": {
+   "n": 10,
+   "mediana_ms": 563,
+   "p95_ms": 652,
+   "max_ms": 652
+  },
+  "resultados_globais_pagina_50": {
+   "n": 10,
+   "mediana_ms": 160,
+   "p95_ms": 255,
+   "max_ms": 255
+  },
+  "comparar_contagens": {
+   "n": 5,
+   "mediana_ms": 16,
+   "p95_ms": 20,
+   "max_ms": 20
+  },
+  "comparar_grupo_pagina_1": {
+   "n": 5,
+   "mediana_ms": 32,
+   "p95_ms": 32,
+   "max_ms": 32
+  },
+  "comparar_com_listas": {
+   "n": 3,
+   "mediana_ms": 842,
+   "p95_ms": 1162,
+   "max_ms": 1162
+  },
+  "busca_semantica": {
+   "n": 10,
+   "mediana_ms": 145,
+   "p95_ms": 160,
+   "max_ms": 160
+  },
+  "busca_semantica_filtros": {
+   "n": 10,
+   "mediana_ms": 171,
+   "p95_ms": 186,
+   "max_ms": 186
+  },
+  "busca_hibrida": {
+   "n": 10,
+   "mediana_ms": 173,
+   "p95_ms": 278,
+   "max_ms": 278
+  },
+  "busca_semantica_controle_negativo": {
+   "n": 3,
+   "mediana_ms": 117,
+   "p95_ms": 125,
+   "max_ms": 125
+  },
+  "estrategia_semantico": {
+   "n": 5,
+   "mediana_ms": 286,
+   "p95_ms": 558,
+   "max_ms": 558
+  },
+  "estrategia_hibrido": {
+   "n": 5,
+   "mediana_ms": 1755,
+   "p95_ms": 1888,
+   "max_ms": 1888
+  }
+ },
+ "abertura_s": 1.04,
+ "versao": "0.4.1",
+ "memoria_inicial_mb": 117.3,
+ "documentos": 528,
+ "paginas": 25000,
+ "totais": {
+  "busca_lexical_palavra_comum": 18074,
+  "busca_lexical_frase": 2004,
+  "busca_lexical_booleana": 3653,
+  "busca_lexical_natural": 0,
+  "ocultar_tipos_palavra_comum": {
+   "ocultar_tipos": [
+    "pre_textual",
+    "referencias"
+   ],
+   "antes": 18074,
+   "depois": 18074,
+   "ocultadas": {
+    "pre_textual": 0,
+    "referencias": 0
+   }
+  }
+ },
+ "semantica_disponivel": true,
+ "semantica_indice": {
+  "segmentos_ativos": 109525,
+  "documentos": {
+   "concluido": 528
+  }
+ },
+ "semantica_primeira_consulta_com_carga_ms": 1774,
+ "controle_negativo": {
+  "total": 199,
+  "diagnostico": {
+   "composicao": {
+    "so_lexical": 0,
+    "so_semantico": 199,
+    "ambos": 0
+   },
+   "similaridade": {
+    "paginas": 199,
+    "maxima": 0.8352,
+    "mediana": 0.8272,
+    "minima": 0.8262
+   },
+   "termos_consulta": {
+    "paginas_semanticas": 199,
+    "com_algum_termo": 0,
+    "por_termo": [
+     {
+      "termo": "fotossintese",
+      "paginas": 0
+     },
+     {
+      "termo": "desenvolvimento",
+      "paginas": 0
+     },
+     {
+      "termo": "radicular",
+      "paginas": 0
+     },
+     {
+      "termo": "plantas",
+      "paginas": 0
+     },
+     {
+      "termo": "tropicais",
+      "paginas": 0
+     }
+    ]
+   },
+   "aviso_termos": "Nenhuma das páginas trazidas pela parte semântica contém palavras da consulta. Isso pode indicar que o corpus não trata do assunto (a busca semântica sempre devolve os trechos mais próximos, mesmo quando pouco relevantes) ou que os documentos usam outros termos. Confira os trechos."
+  }
+ },
+ "memoria_final_mb": 779.9,
+ "memoria_pico_soma_processos_mb": 938.8,
+ "backup_s": 12.3,
+ "backup_mb": 209.4,
+ "disco_mb": {
+  "banco": 537.4,
+  "indices": 56.4
+ }
+}

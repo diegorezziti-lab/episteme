@@ -11,9 +11,10 @@ import {
   ROTULOS_EDITORIAL, ROTULOS_TIPO_DOCUMENTO, ROTULOS_TRECHO,
   type Agrupador, type Argumento, type CatalogoInvestigacao, type Conceito, type EscopoInvestigacao, type EstrategiaBusca,
   type ExecucaoBusca, type Fichamento, type Investigacao, type Matriz, type NotaInv, type ResultadoInv, type ResumoFichamento,
-  type Segmento, type ValidacaoExpressao, type VinculoInv,
+  type FiltrosRecuperacao, type Segmento, type ValidacaoExpressao, type VinculoInv,
 } from "../tipos";
 import { BotaoExportar } from "../componentes/Integridade";
+import { BotaoCopiar, ChipTipoPagina, OpcoesRecuperacao, PreviaTrecho, ResumoRecuperacao, limparFiltros } from "../componentes/Recuperacao";
 import { Modal } from "../componentes/FormularioProjeto";
 import { useDocumentosResumo } from "../componentes/SeletorFonte";
 
@@ -314,10 +315,12 @@ function CartaoEstrategia({ inv, e, aoMudar, aoExecutar }: { inv: Investigacao; 
   const [mecanismo, setMecanismo] = useState<EstrategiaBusca["mecanismo"]>(e.mecanismo ?? "lexical");
   const [consultaSem, setConsultaSem] = useState(e.parametros?.consulta_semantica ?? "");
   const [k, setK] = useState(String(e.parametros?.k ?? ""));
+  const [filtros, setFiltros] = useState<FiltrosRecuperacao>(e.parametros?.filtros ?? {});
   const v = useValidacao(mecanismo === "semantico" ? "" : expressao);
   const mecs = cat?.mecanismos ?? [];
   const mecAtual = mecs.find((m) => m.nome === mecanismo);
-  const parametros = { ...(consultaSem.trim() && mecanismo === "hibrido" ? { consulta_semantica: consultaSem.trim() } : {}), ...(k && mecanismo !== "lexical" ? { k: Number(k) } : {}) };
+  const parametros = { ...(consultaSem.trim() && mecanismo === "hibrido" ? { consulta_semantica: consultaSem.trim() } : {}), ...(k && mecanismo !== "lexical" ? { k: Number(k) } : {}),
+    ...(Object.keys(limparFiltros(filtros, mecanismo)).length ? { filtros: limparFiltros(filtros, mecanismo) } : {}) };
   const alterado = nome !== e.nome || expressao !== e.expressao || notas !== (e.notas ?? "") || JSON.stringify(escopo) !== JSON.stringify(e.escopo)
     || mecanismo !== (e.mecanismo ?? "lexical") || JSON.stringify(parametros) !== JSON.stringify(e.parametros ?? {})
     || JSON.stringify(Object.fromEntries(Object.entries(termos).map(([k, t]) => [k, t.split("\n").map((s) => s.trim()).filter(Boolean)])).valueOf()) !== JSON.stringify(e.termos);
@@ -342,9 +345,12 @@ function CartaoEstrategia({ inv, e, aoMudar, aoExecutar }: { inv: Investigacao; 
   };
   return (
     <section className="cartao secao" aria-label={`Estratégia ${e.nome}`}>
-      <div className="linha-campos">
-        <label className="campo"><span>Nome</span><input value={nome} onChange={(ev) => setNome(ev.target.value)} /></label>
-        <span className="subtitulo">versão {e.versao}{e.ultima_execucao ? ` · última execução ${formatarData(e.ultima_execucao.criado_em)} (${e.ultima_execucao.total_paginas} pág.)` : " · nunca executada"}</span>
+      <div className="cabecalho-estrategia">
+        <label className="campo"><span>Nome da estratégia (rótulo seu; não entra na busca)</span><input aria-label="Nome" value={nome} onChange={(ev) => setNome(ev.target.value)} /></label>
+        <div className="estado-estrategia" role="status">
+          <span className={`chip${alterado ? " atencao" : ""}`}>{alterado ? "alterações não salvas" : `versão ${e.versao} salva`}</span>
+          <span className="subtitulo">{e.ultima_execucao ? `última execução ${formatarData(e.ultima_execucao.criado_em)} (${e.ultima_execucao.total_paginas} pág.)` : "nunca executada"}</span>
+        </div>
       </div>
       <div className="linha-campos">
         <label className="campo"><span>Mecanismo de recuperação</span>
@@ -358,16 +364,23 @@ function CartaoEstrategia({ inv, e, aoMudar, aoExecutar }: { inv: Investigacao; 
           <input inputMode="numeric" aria-label="Número de trechos semânticos" placeholder="200" value={k} onChange={(ev) => setK(ev.target.value.replace(/\D/g, "").slice(0, 4))} /></label>}
       </div>
       {mecAtual && !mecAtual.disponivel && <div className="aviso atencao" role="note">{mecAtual.rotulo}: indisponível ({mecAtual.motivo}). A busca lexical continua disponível. Veja Configurações → Desempenho e busca semântica.</div>}
-      <label className="campo"><span>{mecanismo === "semantico" ? "Consulta em linguagem natural" : "Expressão de busca"}</span>
-        <input className={mecanismo === "semantico" ? "" : "mono"} aria-label="Expressão de busca" value={expressao} onChange={(ev) => setExpressao(ev.target.value)}
+      <label className="campo"><span>{mecanismo === "semantico" ? "Consulta em linguagem natural (o que é pesquisado)" : "Expressão de busca (o que é pesquisado)"}</span>
+        <textarea rows={2} className={`campo-expressao${mecanismo === "semantico" ? "" : " mono"}`} aria-label="Expressão de busca" value={expressao}
+          onChange={(ev) => setExpressao(ev.target.value.replace(/\n/g, " "))}
+          onKeyDown={(ev) => { if (ev.key === "Enter") { ev.preventDefault(); if ((ev.ctrlKey || ev.metaKey) && expressao.trim() && !(v != null && !v.valida) && !executando) void executar(); } }}
           placeholder={mecanismo === "semantico" ? "estratégias de enfrentamento do estresse em policiais" : '("saúde mental" OR "mental health") AND (policial OR police)'} />
+        <span className="subtitulo">Ctrl+Enter executa e registra (cada execução fica no histórico).</span>
       </label>
       {mecanismo === "hibrido" && <label className="campo"><span>Consulta semântica (opcional; em branco, usa os termos da expressão sem operadores)</span>
-        <input aria-label="Consulta semântica da busca híbrida" value={consultaSem} onChange={(ev) => setConsultaSem(ev.target.value)} /></label>}
+        <textarea rows={2} className="campo-expressao" aria-label="Consulta semântica da busca híbrida" value={consultaSem} onChange={(ev) => setConsultaSem(ev.target.value.replace(/\n/g, " "))}
+          onKeyDown={(ev) => { if (ev.key === "Enter") ev.preventDefault(); }} /></label>}
       {mecanismo !== "lexical" && <p className="subtitulo">A busca semântica devolve os trechos mais próximos da consulta segundo o modelo local. Proximidade não é prova, causalidade, qualidade metodológica nem grau de confiança. Os trechos são sempre literais e levam à página do PDF.</p>}
       {v && (v.valida
-        ? <p className="subtitulo" role="status">Interpretação: <span className="mono">{v.expressao_fts}</span></p>
+        ? <><p className="subtitulo" role="status">Interpretação: <span className="mono">{v.expressao_fts}</span></p>
+          {v.aviso_operadores && <p className="aviso informacao" role="note">{v.aviso_operadores}</p>}
+          {v.funcionais && v.funcionais.length > 0 && !filtros.ignorar_funcionais && <p className="subtitulo" role="note">Palavras funcionais exigidas na busca: {v.funcionais.join(", ")}. Cada termo é contado separadamente; para não exigi-las em consultas naturais, use “Ignorar palavras funcionais” nas opções de recuperação.</p>}</>
         : <div className="aviso erro" role="alert">{v.erro}{v.posicao != null && <div className="mono" style={{ whiteSpace: "pre" }}>{expressao}{"\n"}{" ".repeat(Math.max(0, v.posicao))}^</div>}</div>)}
+      <OpcoesRecuperacao f={filtros} aoMudar={setFiltros} mecanismo={mecanismo} />
       <details>
         <summary>Termos planejados (registro; não alteram a busca sozinhos)</summary>
         <div className="linha-campos margem-topo">
@@ -495,19 +508,39 @@ interface RespostaResultados {
 const POR_PAGINA = 100;
 const chaveResultado = (r: ResultadoInv) => r.id ?? `${r.documento_id}:${r.pagina}`;
 
+const ROTULO_MECANISMO: Record<string, string> = { lexical: "lexical", semantico: "semântico", hibrido: "híbrido" };
+const rotuloExecucao = (x: ExecucaoBusca) => `${formatarData(x.criado_em)} · ${x.estrategia_nome} (v${x.estrategia_versao}) · ${ROTULO_MECANISMO[x.mecanismo] ?? x.mecanismo} · ${x.total_paginas} pág. em ${x.total_documentos} doc.`;
+
 function ResumoExecucao({ x }: { x: ExecucaoBusca }) {
+  const cob = x.parametros?.cobertura_semantica;
   return (
-    <div className="resumo-destino">
-      <div><strong>{x.estrategia_nome}</strong> (versão {x.estrategia_versao}) · {formatarData(x.criado_em)} · mecanismo {x.mecanismo}{x.reexecucao_de && " · reexecução"}</div>
-      <div className="mono">{x.expressao}</div>
-      <div>Escopo: {x.escopo_texto} — {x.documentos_no_escopo ?? "?"} documento(s). Encontradas: {x.total_paginas} página(s) em {x.total_documentos} documento(s){x.truncada ? `; esta execução é anterior à 006-C e guardou só as ${x.resultados_guardados} mais bem pontuadas` : ""}.</div>
-      {x.instantaneo_parcial && <div className="subtitulo">Todas as {x.total_paginas} páginas estão acessíveis. As {x.resultados_guardados} primeiras têm trecho gravado no momento da execução; as demais têm o trecho recuperado ao abrir, a partir do texto atual, com a comparação página a página e os mecanismos que as encontraram; ao classificar ou vincular uma delas, o trecho é preservado nesse momento e marcado como tal.</div>}
-      {x.parametros?.modelo && <div className="subtitulo">Modelo: {x.parametros.modelo} ({x.parametros.repositorio}, revisão {x.parametros.revisao_modelo?.slice(0, 12)}) · k = {x.parametros.k} · vetores {x.parametros.quantizacao} · segmentação v{(x.parametros as { segmentacao?: { versao?: number } }).segmentacao?.versao}{x.parametros.fusao ? ` · fusão ${x.parametros.fusao.metodo} (k = ${x.parametros.fusao.k})` : ""}{x.parametros.consulta_semantica && x.mecanismo === "hibrido" ? ` · consulta semântica: “${x.parametros.consulta_semantica}”` : ""}</div>}
-      {x.parametros?.cobertura_semantica && x.parametros.cobertura_semantica.documentos_indexados < x.parametros.cobertura_semantica.documentos_no_escopo && <div className="aviso atencao margem-topo" role="note">Índice semântico incompleto: {x.parametros.cobertura_semantica.documentos_indexados} de {x.parametros.cobertura_semantica.documentos_no_escopo} documento(s) do escopo estavam indexados. Documentos não indexados não aparecem na parte semântica.</div>}
-      {x.parametros?.limite_operacional && <div className="subtitulo">Limite operacional: {x.parametros.limite_operacional}.</div>}
-      <div className="subtitulo">Corpus: assinatura {x.corpus?.assinatura.slice(0, 12)} · {x.corpus?.paginas_indexadas} página(s) indexada(s) · Episteme {x.versao_episteme} · esquema {x.revisao_esquema}</div>
-      {x.corpus_mudou && <div className="aviso informacao margem-topo">O corpus deste escopo mudou desde esta execução (documentos novos, removidos ou reindexados). Os resultados abaixo são o registro histórico; reexecute para comparar.</div>}
+    <div className="resumo-destino resumo-execucao">
+      <dl className="propriedades grade-propriedades">
+        <dt>Estratégia</dt><dd><strong>{x.estrategia_nome}</strong> (versão {x.estrategia_versao}){x.reexecucao_de && " · reexecução"}</dd>
+        <dt>Expressão pesquisada</dt><dd><code className="mono quebra">{x.expressao}</code></dd>
+        {x.parametros?.consulta_semantica && x.mecanismo === "hibrido" && <><dt>Consulta semântica</dt><dd>“{x.parametros.consulta_semantica}”</dd></>}
+        <dt>Mecanismo</dt><dd>{ROTULO_MECANISMO[x.mecanismo] ?? x.mecanismo}{x.parametros?.k ? ` · k = ${x.parametros.k} trechos semânticos candidatos` : ""}</dd>
+        <dt>Executada em</dt><dd>{formatarData(x.criado_em)}</dd>
+        <dt>Escopo</dt><dd>{x.escopo_texto} — {x.documentos_no_escopo ?? "?"} documento(s)</dd>
+        <dt>Encontradas</dt><dd>{x.total_paginas} página(s) em {x.total_documentos} documento(s){x.truncada ? `; esta execução é anterior à 006-C e guardou só as ${x.resultados_guardados} mais bem pontuadas` : ""}</dd>
+      </dl>
+      {cob && cob.documentos_indexados < cob.documentos_no_escopo && <div className="aviso atencao margem-topo" role="note">Índice semântico incompleto: {cob.documentos_indexados} de {cob.documentos_no_escopo} documento(s) do escopo estavam indexados. Documentos não indexados não aparecem na parte semântica.</div>}
+      {x.corpus_mudou && <div className="aviso informacao margem-topo" role="note">O corpus deste escopo mudou desde esta execução (documentos novos, removidos ou reindexados). Os resultados abaixo são o registro histórico; reexecute para comparar.</div>}
       {x.aviso_cobertura && <div className="aviso atencao margem-topo" role="note">{x.aviso_cobertura}</div>}
+      {x.parametros?.filtros && <p className="margem-topo"><strong>Opções de recuperação registradas:</strong> {(x.parametros.filtragem?.descricao ?? []).join("; ")}.</p>}
+      <ResumoRecuperacao filtragem={x.parametros?.filtragem} funcionais={x.parametros?.palavras_funcionais} diagnostico={x.parametros?.diagnostico} mecanismo={x.mecanismo} />
+      <details className="margem-topo">
+        <summary>Registro técnico da execução</summary>
+        {x.instantaneo_parcial && <p className="subtitulo">Todas as {x.total_paginas} páginas estão acessíveis. As {x.resultados_guardados} primeiras têm trecho gravado no momento da execução; as demais têm o trecho recuperado ao abrir, a partir do texto atual, com a comparação página a página e os mecanismos que as encontraram; ao classificar ou vincular uma delas, o trecho é preservado nesse momento e marcado como tal.</p>}
+        <dl className="propriedades grade-propriedades">
+          {x.parametros?.modelo && <><dt>Modelo</dt><dd>{x.parametros.modelo} ({x.parametros.repositorio}, revisão {x.parametros.revisao_modelo?.slice(0, 12)}) · vetores {x.parametros.quantizacao} · segmentação v{(x.parametros as { segmentacao?: { versao?: number } }).segmentacao?.versao}</dd></>}
+          {x.parametros?.fusao && <><dt>Fusão</dt><dd>{x.parametros.fusao.metodo}, constante {x.parametros.fusao.k} (não confundir com o k de trechos candidatos)</dd></>}
+          {x.parametros?.limite_operacional && <><dt>Limite operacional</dt><dd>{x.parametros.limite_operacional}</dd></>}
+          <dt>Expressão interna (FTS5)</dt><dd><code className="mono quebra">{x.expressao_fts}</code></dd>
+          <dt>Corpus</dt><dd>assinatura {x.corpus?.assinatura.slice(0, 12)} · {x.corpus?.paginas_indexadas} página(s) indexada(s)</dd>
+          <dt>Versão</dt><dd>Episteme {x.versao_episteme} · esquema {x.revisao_esquema}{x.duracao_ms != null ? ` · ${x.duracao_ms} ms` : ""}</dd>
+        </dl>
+      </details>
     </div>
   );
 }
@@ -544,25 +577,30 @@ function Resultados({ inv, execInicial }: { inv: Investigacao; execInicial: stri
   const linhas = dados?.grupos ? dados.grupos.flatMap((g) => g.paginas) : dados?.resultados ?? [];
   return (
     <>
-      <div className="filtros">
-        <label className="caixa">Execução
-          <select className="entrada" value={xid ?? ""} onChange={(e) => setXid(e.target.value)}>
-            {execs.map((x) => <option key={x.id} value={x.id}>{formatarData(x.criado_em)} · {x.estrategia_nome} · {x.total_paginas} pág.</option>)}
+      <div className="barra-execucao">
+        <label className="opcao-barra seletor-execucao"><span>Execução ({execs.length})</span>
+          <select className="entrada" aria-label="Execução" value={xid ?? ""} title={execs.find((x) => x.id === xid) ? rotuloExecucao(execs.find((x) => x.id === xid)!) : undefined} onChange={(e) => setXid(e.target.value)}>
+            {execs.map((x) => <option key={x.id} value={x.id} title={`${rotuloExecucao(x)} — ${x.expressao}`}>{rotuloExecucao(x)}</option>)}
           </select>
         </label>
+        {execs.length > 1 && (
+          <label className="opcao-barra seletor-execucao"><span>Comparar com</span>
+            <select className="entrada" aria-label="Comparar com" value={outra} onChange={(e) => setOutra(e.target.value)}>
+              <option value="">— nenhuma —</option>
+              {execs.filter((x) => x.id !== xid).map((x) => <option key={x.id} value={x.id} title={`${rotuloExecucao(x)} — ${x.expressao}`}>{rotuloExecucao(x)}</option>)}
+            </select>
+          </label>
+        )}
+      </div>
+      <div className="filtros">
+        <div className="alternador" role="radiogroup" aria-label="Organização dos resultados">
+          <label className={`chip alternavel${agrupar ? " marcado" : ""}`}><input type="radio" className="oculto-acessivel" name="organizacao-resultados" checked={agrupar} onChange={() => setAgrupar(true)} />Agrupar por documento</label>
+          <label className={`chip alternavel${!agrupar ? " marcado" : ""}`}><input type="radio" className="oculto-acessivel" name="organizacao-resultados" checked={!agrupar} onChange={() => setAgrupar(false)} />Relevância global</label>
+        </div>
         <select className="entrada" aria-label="Filtrar por classificação" value={classe} onChange={(e) => setClasse(e.target.value)}>
           <option value="">Todas as classificações</option>
           {Object.entries(cat?.classes ?? {}).map(([k, r]) => <option key={k} value={k}>{r}</option>)}
         </select>
-        <label className="caixa"><input type="checkbox" checked={agrupar} onChange={(e) => setAgrupar(e.target.checked)} /> Agrupar por documento</label>
-        {execs.length > 1 && (
-          <label className="caixa">Comparar com
-            <select className="entrada" value={outra} onChange={(e) => setOutra(e.target.value)}>
-              <option value="">—</option>
-              {execs.filter((x) => x.id !== xid).map((x) => <option key={x.id} value={x.id}>{formatarData(x.criado_em)} · {x.estrategia_nome}</option>)}
-            </select>
-          </label>
-        )}
       </div>
       {detalhe && <ResumoExecucao x={detalhe} />}
       {outra && xid && <Comparacao iid={inv.id} a={xid} b={outra} />}
@@ -625,11 +663,12 @@ function ItemResultado({ r, inv, termos, mostrarTitulo, aoMudar, aoDerivar }: {
   const link = linkDocumento(r.documento_id, r.pagina, termosDestaque(termos));
   return (
     <li>
-      {mostrarTitulo && <a className="resultado-titulo" href={link}>{r.titulo ?? "(sem título)"}</a>}
+      {mostrarTitulo && <a className="resultado-titulo" href={link} title={r.titulo ?? undefined}>{r.titulo ?? "(sem título)"}</a>}
       <a className="chip" href={link} title="Página física: posição no arquivo PDF">pág. física {r.pagina}</a>{" "}
       <span className={`chip${ed.confirmada ? " sucesso" : ""}`} title="Página editorial">{ed.inicio ? `p. ${ed.inicio}${ed.fim ? `–${ed.fim}` : ""} (editorial${ed.confirmada ? "" : ", não confirmada"})` : `editorial: ${ROTULOS_EDITORIAL[ed.origem ?? ""] ?? "não identificada"}`}</span>{" "}
+      <ChipTipoPagina t={r.tipo_pagina} />{" "}
       {r.origem_texto === "ocr" && <span className="chip atencao" title="Texto reconhecido por OCR: pode conter erros">texto de OCR</span>}{" "}
-      {r.ocorrencias != null && <span className="chip">{r.ocorrencias} ocorrência(s)</span>}{" "}
+      {r.ocorrencias != null && <span className="chip" title="Contagem por termo: cada termo encontrado conta uma ocorrência; não é o número de vezes que a expressão inteira aparece.">{r.ocorrencias} ocorrência(s) dos termos</span>}{" "}
       {r.recuperacao?.origens && r.recuperacao.origens.length > 0 && <span className="chip" title="Mecanismos que encontraram esta página">encontrada por: {r.recuperacao.origens.map((o) => ROTULOS_ORIGEM[o] ?? o).join(" e ")}</span>}{" "}
       {r.recuperacao?.segmento?.similaridade != null && <span className="chip" title="Similaridade de cosseno entre a consulta e o trecho, segundo o modelo. Serve só para ordenar; não é probabilidade, prova nem grau de confiança.">similaridade {r.recuperacao.segmento.similaridade.toFixed(3)}</span>}{" "}
       {r.recuperacao?.segmento && r.recuperacao.segmento.pagina_fim !== r.pagina && <span className="chip" title="O trecho começa nesta página e continua na seguinte">trecho continua na pág. física {r.recuperacao.segmento.pagina_fim}</span>}{" "}
@@ -646,10 +685,11 @@ function ItemResultado({ r, inv, termos, mostrarTitulo, aoMudar, aoDerivar }: {
       {r.posicao_na_execucao != null && <span className="chip" title="Posição desta página na ordem original da execução">posição {r.posicao_na_execucao}</span>}{" "}
       {r.aviso_trecho && <div className="aviso atencao" role="note">{r.aviso_trecho}</div>}
       <span className={`chip${classe === "excluido" ? " perigo" : classe === "pendente" ? "" : " acento"}`}>{cat?.classes[r.classificacao.classe] ?? r.classificacao.rotulo}</span>
-      <div className="texto-documental margem-topo"><Trecho segs={r.trecho} /></div>
+      <div className="texto-documental margem-topo"><PreviaTrecho segs={r.trecho}><Trecho segs={r.trecho} /></PreviaTrecho></div>
       <div className="grupo-botoes pequeno">
         {r.contexto && r.contexto.length > 0 && <button className="link pequeno" aria-expanded={contexto} onClick={() => setContexto((c) => !c)}>{contexto ? "Menos contexto" : "Mais contexto"}</button>}
         <a className="link pequeno" href={link}><ExternalLink aria-hidden size={12} /> Abrir no PDF</a>
+        <BotaoCopiar segs={r.trecho} />
         <button className="link pequeno" onClick={() => aoDerivar(r)}>Usar este resultado…</button>
       </div>
       {contexto && <p className="texto-pagina">…<Trecho segs={r.contexto} />…</p>}
@@ -667,20 +707,88 @@ function ItemResultado({ r, inv, termos, mostrarTitulo, aoMudar, aoDerivar }: {
   );
 }
 
+type GrupoComparacao = "so_a" | "so_b" | "ambas";
+interface RespostaComparacao {
+  a: ExecucaoBusca; b: ExecucaoBusca; aviso: string;
+  paginas: { ambas: number; so_a: number; so_b: number };
+  documentos: { ambas: number; so_a: number; so_b: number };
+  totais: { paginas_a: number; paginas_b: number; documentos_a: number; documentos_b: number };
+  documentos_com_paginas: { ambas: number; so_a: number; so_b: number };
+  diferencas: { campo: string; a: unknown; b: unknown }[];
+}
+interface DocComparado { documento_id: string; titulo: string | null; total_paginas: number; paginas: { pagina: number; posicao_a: number | null; posicao_b: number | null }[] }
+const ROTULO_GRUPO: Record<GrupoComparacao, string> = { so_a: "Só na execução A", so_b: "Só na execução B", ambas: "Nas duas execuções" };
+const POR_PAGINA_COMPARACAO = 20;
+const valorDif = (v: unknown) => v == null || v === "" ? "—" : String(v);
+
 function Comparacao({ iid, a, b }: { iid: string; a: string; b: string }) {
-  const [c, setC] = useState<{ paginas: Record<string, number>; documentos: Record<string, number>; so_a: ResultadoInv[]; so_b: ResultadoInv[]; aviso: string } | null>(null);
-  useEffect(() => { api.get<typeof c>(`/api/investigacoes/${iid}/comparar?a=${a}&b=${b}`).then(setC).catch(() => setC(null)); }, [iid, a, b]);
-  if (!c) return null;
-  const lista = (rs: ResultadoInv[]) => <ul className="lista-compacta">{rs.slice(0, 30).map((r) => <li key={chaveResultado(r)}><a href={linkDocumento(r.documento_id, r.pagina)}>{r.titulo ?? r.documento_id}</a>, pág. física {r.pagina}</li>)}</ul>;
+  const { avisarErro } = useEpisteme();
+  const [c, setC] = useState<RespostaComparacao | null>(null);
+  const [grupo, setGrupo] = useState<GrupoComparacao>("so_a");
+  useEffect(() => { setC(null); api.get<RespostaComparacao>(`/api/investigacoes/${iid}/comparar?a=${a}&b=${b}&listas=false`).then(setC).catch(avisarErro); }, [iid, a, b, avisarErro]);
+  if (!c) return <p className="subtitulo margem-topo">Comparando…</p>;
+  const n = { so_a: c.paginas.so_a, so_b: c.paginas.so_b, ambas: c.paginas.ambas };
+  const nd = c.documentos_com_paginas;
   return (
-    <div className="cartao margem-topo" aria-label="Comparação entre execuções">
-      <p>Páginas: em ambas {c.paginas.ambas} · só na selecionada {c.paginas.so_a} · só na comparada {c.paginas.so_b}. Documentos: em ambas {c.documentos.ambas} · só na selecionada {c.documentos.so_a} · só na comparada {c.documentos.so_b}.</p>
+    <section className="cartao margem-topo comparacao" aria-label="Comparação entre execuções">
+      <h3>Comparação entre execuções</h3>
+      <dl className="propriedades grade-propriedades">
+        <dt>A (selecionada)</dt><dd>{rotuloExecucao(c.a)}</dd>
+        <dt>B (comparada)</dt><dd>{rotuloExecucao(c.b)}</dd>
+      </dl>
+      <table className="tabela-resumo margem-topo">
+        <thead><tr><th></th><th scope="col">Páginas</th><th scope="col">Documentos com essas páginas</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Nas duas</th><td>{c.paginas.ambas}</td><td>{nd.ambas}</td></tr>
+          <tr><th scope="row">Só em A</th><td>{c.paginas.so_a}</td><td>{nd.so_a}</td></tr>
+          <tr><th scope="row">Só em B</th><td>{c.paginas.so_b}</td><td>{nd.so_b}</td></tr>
+          <tr><th scope="row">Total</th><td>A: {c.totais.paginas_a} · B: {c.totais.paginas_b}</td><td>A: {c.totais.documentos_a} · B: {c.totais.documentos_b} (documentos inteiros só em A: {c.documentos.so_a}; só em B: {c.documentos.so_b})</td></tr>
+        </tbody>
+      </table>
       <p className="subtitulo">{c.aviso}</p>
-      <div className="linha-campos">
-        <div><span className="rotulo-natureza">Só na execução selecionada</span>{lista(c.so_a)}</div>
-        <div><span className="rotulo-natureza">Só na execução comparada</span>{lista(c.so_b)}</div>
+      {c.diferencas.length > 0 ? (
+        <details className="margem-topo" open>
+          <summary>Diferenças entre as execuções ({c.diferencas.length})</summary>
+          <table className="tabela-resumo"><thead><tr><th scope="col">Item</th><th scope="col">A</th><th scope="col">B</th></tr></thead>
+            <tbody>{c.diferencas.map((d) => <tr key={d.campo}><th scope="row">{d.campo}</th><td className="quebra">{valorDif(d.a)}</td><td className="quebra">{valorDif(d.b)}</td></tr>)}</tbody></table>
+          {c.diferencas.some((d) => d.campo.startsWith("Corpus") || d.campo.startsWith("Páginas indexadas") || d.campo.startsWith("Cobertura")) && <p className="aviso atencao" role="note">O corpus ou a cobertura mudou entre as execuções: parte das diferenças pode vir dos documentos disponíveis, e não da estratégia.</p>}
+        </details>
+      ) : <p className="subtitulo">As duas execuções têm os mesmos parâmetros registrados e o mesmo corpus.</p>}
+      <div className="alternador margem-topo" role="tablist" aria-label="Grupo da comparação">
+        {(Object.keys(ROTULO_GRUPO) as GrupoComparacao[]).map((g) => <button key={g} role="tab" aria-selected={grupo === g} className={`chip alternavel${grupo === g ? " marcado" : ""}`} onClick={() => setGrupo(g)}>{ROTULO_GRUPO[g]} ({n[g]} pág., {nd[g]} doc.)</button>)}
       </div>
-    </div>
+      <GrupoComparado iid={iid} a={a} b={b} grupo={grupo} key={`${a}-${b}-${grupo}`} />
+    </section>
+  );
+}
+
+function GrupoComparado({ iid, a, b, grupo }: { iid: string; a: string; b: string; grupo: GrupoComparacao }) {
+  const { avisarErro } = useEpisteme();
+  const [desloc, setDesloc] = useState(0);
+  const [r, setR] = useState<{ total_paginas: number; total_documentos: number; documentos: DocComparado[] } | null>(null);
+  useEffect(() => {
+    api.get<typeof r>(`/api/investigacoes/${iid}/comparar/grupo?a=${a}&b=${b}&grupo=${grupo}&limite=${POR_PAGINA_COMPARACAO}&deslocamento=${desloc}`).then(setR).catch(avisarErro);
+  }, [iid, a, b, grupo, desloc, avisarErro]);
+  if (!r) return <p className="subtitulo">Carregando…</p>;
+  if (r.total_paginas === 0) return <p className="estado-vazio-curto" role="status">{grupo === "ambas" ? "Nenhuma página é comum às duas execuções." : `Nenhuma página aparece ${grupo === "so_a" ? "só na execução A" : "só na execução B"}: ${grupo === "so_a" ? "tudo o que A encontrou também está em B" : "tudo o que B encontrou também está em A"}.`}</p>;
+  return (
+    <>
+      <p className="subtitulo">{r.total_paginas} página(s) em {r.total_documentos} documento(s), na ordem de relevância da execução {grupo === "so_b" ? "B" : "A"}.</p>
+      <Paginacao total={r.total_documentos} desloc={desloc} limite={POR_PAGINA_COMPARACAO} unidade="documento(s)" aoMudar={setDesloc} />
+      <ul className="lista-comparacao">
+        {r.documentos.map((d) => (
+          <li key={d.documento_id}>
+            <details>
+              <summary><span className="titulo-longo" title={d.titulo ?? undefined}>{d.titulo ?? "(sem título)"}</span> <span className="chip">{d.total_paginas} página(s)</span></summary>
+              <ul className="linha-chips margem-topo">
+                {d.paginas.map((p) => <li key={p.pagina}><a className="chip" href={linkDocumento(d.documento_id, p.pagina)} title={`Abrir no PDF. Posição na execução A: ${p.posicao_a ?? "—"}; na B: ${p.posicao_b ?? "—"}`}>pág. física {p.pagina}</a></li>)}
+              </ul>
+            </details>
+          </li>
+        ))}
+      </ul>
+      <Paginacao total={r.total_documentos} desloc={desloc} limite={POR_PAGINA_COMPARACAO} unidade="documento(s)" aoMudar={setDesloc} />
+    </>
   );
 }
 

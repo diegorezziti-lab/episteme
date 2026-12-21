@@ -1,0 +1,168 @@
+{
+ "backend": "/tmp/wt040/backend",
+ "repeticoes": 10,
+ "latencias": {
+  "listar_biblioteca": {
+   "n": 10,
+   "mediana_ms": 188,
+   "p95_ms": 324,
+   "max_ms": 324
+  },
+  "listar_projeto": {
+   "n": 10,
+   "mediana_ms": 130,
+   "p95_ms": 134,
+   "max_ms": 134
+  },
+  "busca_lexical_palavra_comum": {
+   "n": 10,
+   "mediana_ms": 343,
+   "p95_ms": 467,
+   "max_ms": 467
+  },
+  "busca_lexical_frase": {
+   "n": 10,
+   "mediana_ms": 271,
+   "p95_ms": 278,
+   "max_ms": 278
+  },
+  "busca_lexical_booleana": {
+   "n": 10,
+   "mediana_ms": 523,
+   "p95_ms": 572,
+   "max_ms": 572
+  },
+  "busca_lexical_natural": {
+   "n": 10,
+   "mediana_ms": 4,
+   "p95_ms": 6,
+   "max_ms": 6
+  },
+  "busca_lexical_natural_sem_funcionais": {
+   "n": 10,
+   "mediana_ms": 3,
+   "p95_ms": 4,
+   "max_ms": 4
+  },
+  "busca_lexical_palavra_comum_ocultar_tipos": {
+   "n": 5,
+   "mediana_ms": 325,
+   "p95_ms": 336,
+   "max_ms": 336
+  },
+  "busca_lexical_agrupada": {
+   "n": 10,
+   "mediana_ms": 697,
+   "p95_ms": 861,
+   "max_ms": 861
+  },
+  "estrategia_lexical_palavra_comum": {
+   "n": 5,
+   "mediana_ms": 1914,
+   "p95_ms": 2094,
+   "max_ms": 2094
+  },
+  "estrategia_lexical_booleana": {
+   "n": 5,
+   "mediana_ms": 2345,
+   "p95_ms": 2504,
+   "max_ms": 2504
+  },
+  "estrategia_lexical_frase": {
+   "n": 5,
+   "mediana_ms": 1647,
+   "p95_ms": 1724,
+   "max_ms": 1724
+  },
+  "resultados_agrupados_pagina_1": {
+   "n": 10,
+   "mediana_ms": 767,
+   "p95_ms": 903,
+   "max_ms": 903
+  },
+  "resultados_globais_pagina_50": {
+   "n": 10,
+   "mediana_ms": 230,
+   "p95_ms": 368,
+   "max_ms": 368
+  },
+  "comparar_contagens": {
+   "n": 5,
+   "mediana_ms": 1120,
+   "p95_ms": 1195,
+   "max_ms": 1195
+  },
+  "comparar_grupo_pagina_1": {
+   "indisponivel": "HTTP 404"
+  },
+  "comparar_com_listas": {
+   "n": 3,
+   "mediana_ms": 1139,
+   "p95_ms": 1142,
+   "max_ms": 1142
+  },
+  "busca_semantica": {
+   "n": 10,
+   "mediana_ms": 93,
+   "p95_ms": 102,
+   "max_ms": 102
+  },
+  "busca_semantica_filtros": {
+   "n": 10,
+   "mediana_ms": 100,
+   "p95_ms": 106,
+   "max_ms": 106
+  },
+  "busca_hibrida": {
+   "n": 10,
+   "mediana_ms": 172,
+   "p95_ms": 293,
+   "max_ms": 293
+  },
+  "busca_semantica_controle_negativo": {
+   "n": 3,
+   "mediana_ms": 98,
+   "p95_ms": 108,
+   "max_ms": 108
+  },
+  "estrategia_semantico": {
+   "n": 5,
+   "mediana_ms": 266,
+   "p95_ms": 286,
+   "max_ms": 286
+  },
+  "estrategia_hibrido": {
+   "n": 5,
+   "mediana_ms": 2231,
+   "p95_ms": 2377,
+   "max_ms": 2377
+  }
+ },
+ "abertura_s": 11.42,
+ "versao": "0.4.0",
+ "memoria_inicial_mb": 136.7,
+ "documentos": 528,
+ "paginas": 25000,
+ "totais": {
+  "busca_lexical_palavra_comum": 18074,
+  "busca_lexical_frase": 2004,
+  "busca_lexical_booleana": 3653,
+  "busca_lexical_natural": 0
+ },
+ "semantica_disponivel": true,
+ "semantica_indice": {
+  "segmentos_ativos": 109525,
+  "documentos": {
+   "concluido": 528
+  }
+ },
+ "semantica_primeira_consulta_com_carga_ms": 1670,
+ "memoria_final_mb": 819.3,
+ "memoria_pico_soma_processos_mb": 977.4,
+ "backup_s": 11.4,
+ "backup_mb": 201.3,
+ "disco_mb": {
+  "banco": 490.4,
+  "indices": 56.4
+ }
+}

@@ -183,7 +183,7 @@ export function Configuracoes() {
           <dt>Versão</dt><dd>Episteme {estado?.versao}</dd>
           <dt>Revisão do esquema do banco</dt><dd className="mono">{estado?.revisao_esquema ?? "—"}</dd>
           <dt>Busca textual (SQLite FTS5)</dt><dd>{estado?.fts5_disponivel ? "disponível (em uso pela busca no texto)" : "indisponível neste sistema"}</dd>
-          <dt>Inteligência artificial local</dt><dd>{estado?.ia.motivo}</dd>
+          <dt>Inteligência artificial</dt><dd>{estado?.ia.motivo}</dd>
         </dl>
         <h3 className="secao-compacta">Atualizar para uma nova versão</h3>
         <p className="subtitulo">

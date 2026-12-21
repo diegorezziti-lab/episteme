@@ -141,15 +141,74 @@ def ler_manifesto(pasta: Path | None) -> dict | None:
         return None
 
 
-def modelos_instalados(cfg: Configuracao) -> list[dict]:
+def problemas_instalacao(pasta: Path, man: dict) -> list[str]:
+    """Conferência proporcional de uma instalação: cada arquivo do manifesto existe e tem o tamanho
+    registrado. Só ``stat`` (o SHA-256 integral foi conferido na instalação e não é recalculado a cada
+    consulta da interface)."""
+    out = []
+    for nome, a in (man.get("arquivos") or {}).items():
+        arq = pasta / (a.get("destino") or nome)
+        try:
+            tam = arq.stat().st_size
+        except OSError:
+            out.append(f"arquivo ausente: {nome}")
+            continue
+        if a.get("bytes") is not None and tam != int(a["bytes"]):
+            out.append(f"tamanho diferente do instalado: {nome} ({tam} de {a['bytes']} bytes)")
+    return out
+
+
+def modelos_instalados(cfg: Configuracao, incluir_incompletos: bool = False) -> list[dict]:
+    """Modelos com manifesto na pasta de modelos (ou o indicado em EPISTEME_MODELO_SEMANTICO).
+    Por padrão só os completos; com ``incluir_incompletos`` vêm também os de instalação incompleta,
+    com ``completo`` = False e a lista de ``problemas``."""
     out = []
     env = os.environ.get("EPISTEME_MODELO_SEMANTICO")
-    pastas = [Path(env)] if env else (sorted(p for p in pasta_modelos(cfg).iterdir() if p.is_dir()) if pasta_modelos(cfg).exists() else [])
+    base = pasta_modelos(cfg)
+    pastas = [Path(env)] if env else (sorted(p for p in base.iterdir() if p.is_dir() and not p.name.startswith(".")) if base.exists() else [])
     for p in pastas:
         m = ler_manifesto(p)
         if m:
-            out.append({**m, "pasta": str(p)})
+            prob = problemas_instalacao(p, m)
+            if prob and not incluir_incompletos:
+                continue
+            out.append({**m, "pasta": str(p), "completo": not prob, "problemas": prob})
     return out
+
+
+def situacao_modelo(cfg: Configuracao, conf: dict, dependencias_ok: bool) -> dict:
+    """Distingue modelos instalados, modelo selecionado e recurso ativado (PROMPT 007 §3).
+    ``situacao``: sem_dependencias | nenhum_instalado | instalacao_incompleta | nao_selecionado |
+    selecionado_ausente | pronto (o modelo a usar está definido e completo)."""
+    todos = modelos_instalados(cfg, incluir_incompletos=True)
+    completos = [m for m in todos if m["completo"]]
+    sel = conf.get("modelo")
+    env = os.environ.get("EPISTEME_MODELO_SEMANTICO")
+    resumo = [{"id": m["id"], "nome": m.get("nome") or m["id"], "completo": m["completo"], "problemas": m["problemas"]} for m in todos]
+    d = {"instalados": resumo, "selecionado": sel, "a_usar": None, "por_variavel_de_ambiente": bool(env)}
+    if not dependencias_ok:
+        d.update(situacao="sem_dependencias", mensagem="dependências opcionais não instaladas")
+    elif not todos:
+        d.update(situacao="nenhum_instalado", mensagem="nenhum modelo instalado")
+    elif not completos:
+        prob = "; ".join(f"{m['id']}: {', '.join(m['problemas'])}" for m in todos)
+        d.update(situacao="instalacao_incompleta", mensagem=f"instalação incompleta ({prob}); execute de novo o procedimento de ativação")
+    elif env:
+        d.update(situacao="pronto", a_usar=completos[0]["id"], mensagem=None)
+    elif sel:
+        m = next((x for x in todos if x["id"] == sel), None)
+        if m is None:
+            d.update(situacao="selecionado_ausente", mensagem=f"o modelo selecionado ({sel}) não está mais instalado; escolha outro")
+        elif not m["completo"]:
+            d.update(situacao="instalacao_incompleta", mensagem=f"instalação incompleta do modelo selecionado ({', '.join(m['problemas'])})")
+        else:
+            d.update(situacao="pronto", a_usar=sel, mensagem=None)
+    elif len(completos) == 1:
+        # um único modelo válido: é ele que será usado (a seleção é gravada ao ativar)
+        d.update(situacao="pronto", a_usar=completos[0]["id"], mensagem=None)
+    else:
+        d.update(situacao="nao_selecionado", mensagem="há mais de um modelo instalado; escolha qual usar")
+    return d
 
 
 # ----------------------------------------------------------------------------- segmentação
@@ -642,7 +701,30 @@ class ServicoSemantico:
         return configuracao(self.cfg)
 
     def manifesto(self) -> dict | None:
-        return ler_manifesto(pasta_modelo(self.cfg, self.conf.get("modelo")))
+        """Manifesto do modelo EM USO: o selecionado (ou o indicado pela variável de ambiente), desde que
+        a instalação esteja completa. Sem seleção gravada, nenhum (a seleção é gravada ao ativar)."""
+        c = self.conf
+        pasta = pasta_modelo(self.cfg, c.get("modelo"))
+        if pasta is None and c.get("ativa"):
+            # ativada sem seleção gravada (ex.: ativada pela variável de ambiente na v0.4.0): com um único
+            # modelo válido instalado, é ele o usado; com vários, o pesquisador precisa escolher
+            sit = situacao_modelo(self.cfg, c, True)
+            if sit["situacao"] == "pronto" and sit["a_usar"]:
+                pasta = pasta_modelos(self.cfg) / sit["a_usar"]
+        man = ler_manifesto(pasta)
+        if man and pasta is not None and problemas_instalacao(pasta, man):
+            return None
+        return man
+
+    def pasta_em_uso(self) -> Path | None:
+        c = self.conf
+        pasta = pasta_modelo(self.cfg, c.get("modelo"))
+        if pasta is None and self.manifesto():
+            pasta = pasta_modelos(self.cfg) / self.manifesto()["id"]
+        return pasta
+
+    def situacao_modelo(self) -> dict:
+        return situacao_modelo(self.cfg, self.conf, self.dependencias()[0] or self._fabrica_injetada)
 
     def disponibilidade(self) -> tuple[bool, str | None]:
         c = self.conf
@@ -652,7 +734,8 @@ class ServicoSemantico:
         if not ok:
             return False, motivo
         if not self.manifesto():
-            return False, "nenhum modelo local instalado"
+            sit = self.situacao_modelo()
+            return False, sit.get("mensagem") or "nenhum modelo local instalado"
         if self.falha_modelo:
             return False, self.falha_modelo
         try:
@@ -683,7 +766,7 @@ class ServicoSemantico:
 
     def codificador(self):
         with self._trava:
-            pasta = pasta_modelo(self.cfg, self.conf.get("modelo"))
+            pasta = self.pasta_em_uso()
             chave = (str(pasta), self.perfil()["threads"])
             proc = getattr(self._cod, "_proc", None)
             if proc is not None and proc.poll() is not None:
@@ -966,7 +1049,7 @@ class ServicoSemantico:
              "modelos_instalados": modelos_instalados(self.cfg), "perfis": PERFIS, "modelo_carregado": self.modelo_carregado(),
              "atual": self.atual, "aguardando": self.aguardando, "pausado": False, "indice": None,
              "falha_modelo": self.falha_modelo, "autoverificacao": self.autoverificacao,
-             "processo_modelo": getattr(self._cod, "pid", None)}
+             "processo_modelo": getattr(self._cod, "pid", None), "selecao_modelo": self.situacao_modelo()}
         disp, motivo = self.disponibilidade()
         d["disponivel"], d["motivo"] = disp, motivo
         if man:

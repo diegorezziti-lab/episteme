@@ -670,10 +670,40 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
                         modo: str = Query(default="final", pattern="^(final|rascunho)$"), s: Session = Depends(sessao)):
         m = _matriz(s, mid)
         d = _matriz_saida(s, m)
-        cab = [c["nome"] for c in m.colunas]
+        # 007 (§7): a coluna que identifica o documento leva o título completo (da linha, se a célula estiver
+        # vazia) e, ao lado, a referência ABNT montada só com metadados aprovados (nunca inventada).
+        cols_doc = [c["id"] for c in m.colunas if c.get("tipo") == "documento"]
+        cab = []
+        for c in m.colunas:
+            cab.append(c["nome"])
+            if c["id"] in cols_doc:
+                cab.append(f"{c['nome']}: referência (ABNT, metadados aprovados)")
+        refs_cache: dict[str, str] = {}
+
+        def _ref_doc(did: str | None) -> str:
+            if not did:
+                return ""
+            if did not in refs_cache:
+                r = abnt.referencia(s, did)
+                refs_cache[did] = r["texto"] if r["completa"] else (
+                    f"{r['texto']} [REFERÊNCIA INCOMPLETA: {'; '.join(r['pendencias'])}]" if r["texto"] else
+                    f"[REFERÊNCIA INDISPONÍVEL: {'; '.join(r['pendencias']) or 'metadados não aprovados'}]")
+            return refs_cache[did]
+
         linhas, fontes_ln, docs, pend = [], [], set(), []
         for i, ln in enumerate(d["linhas"], start=1):
-            linhas.append([_texto_celula(ln["celulas"].get(c["id"]), c) for c in m.colunas])
+            valores = []
+            for c in m.colunas:
+                cel = ln["celulas"].get(c["id"])
+                if c["id"] in cols_doc:
+                    did = (cel or {}).get("valor") if cel and isinstance(cel.get("valor"), str) and cel.get("exibicao") else ln["documento_id"]
+                    texto = _texto_celula(cel, c) if cel and cel.get("valor") not in (None, "") else (ln["documento_titulo"] or "")
+                    valores += [texto, _ref_doc(did)]
+                    if did:
+                        docs.add(did)
+                else:
+                    valores.append(_texto_celula(cel, c))
+            linhas.append(valores)
             if ln["documento_id"]:
                 docs.add(ln["documento_id"])
             for c in m.colunas:

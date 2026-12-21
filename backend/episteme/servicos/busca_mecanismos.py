@@ -34,18 +34,30 @@ def escopo_documentos(s: Session, projeto_id: str | None, documentos: list[str] 
 
 def buscar(s: Session, consulta: str, mecanismo: str, ctx: Any, *, projeto_id: str | None = None,
            documentos: list[str] | None = None, k: int | None = None, limite: int = 50, deslocamento: int = 0,
-           agrupar: bool = False, ordenar_grupos: str = "relevancia") -> dict:
+           agrupar: bool = False, ordenar_grupos: str = "relevancia", filtros: dict | None = None) -> dict:
+    from episteme.servicos import filtros_recuperacao as fr  # noqa: PLC0415
+    from episteme.servicos import palavras_funcionais, tipo_pagina  # noqa: PLC0415
+
     mec = recuperacao.obter(mecanismo)
     ok, motivo = mec.disponibilidade(ctx)
     if not ok:
         raise ErroEpisteme(f"{mec.rotulo}: indisponível ({motivo}). A busca lexical continua disponível.", status=409)
+    filtros = fr.limpar(filtros)
+    original = consulta
+    funcionais = None
     parametros: dict = {"consulta_semantica": consulta} if mecanismo == "semantico" else {}
+    if mecanismo == "hibrido" and filtros.get("ignorar_funcionais"):
+        funcionais = palavras_funcionais.remover(consulta)
+        if funcionais["aplicado"]:
+            parametros["consulta_semantica"] = consulta  # a parte semântica recebe a frase natural inteira
+            consulta = funcionais["consulta"]
     if k is not None:
         parametros["k"] = k
     prep = mec.preparar(consulta, ctx, parametros)
     ids = escopo_documentos(s, projeto_id, documentos)
     resp = mec.executar(s, prep, ids, ctx)
-    paginas = resp.paginas
+    diagnostico = fr.diagnostico(s, resp.paginas, prep.parametros.get("consulta_semantica"))
+    paginas, filtragem = fr.aplicar(s, resp.paginas, filtros, prep.parametros.get("consulta_semantica"))
 
     # trecho lexical (com realce) para as páginas sem trecho semântico (só na híbrida)
     expressao_fts = prep.fts
@@ -81,12 +93,15 @@ def buscar(s: Session, consulta: str, mecanismo: str, ctx: Any, *, projeto_id: s
                     {"q": expressao_fts, "ids": json.dumps(lote)}).all():
                 snippets[rid] = tr or ""
     titulos = busca._titulos(s, sorted({p.documento_id for p in exibidas}))
+    tipos = tipo_pagina.classificar_paginas(s, [p.pagina_id for p in exibidas])
     editoriais = busca._editoriais(s, [(p.documento_id, p.pagina) for p in exibidas])
     posicao = {(p.documento_id, p.pagina): i + 1 for i, p in enumerate(paginas)}
 
     def _pagina(p) -> dict:
         seg = p.segmento or {}
+        tp = tipos.get(p.pagina_id, ("corpo", None))
         return {
+            "tipo_pagina": {"tipo": tp[0], "motivo": tp[1]},
             "pagina_editorial": editoriais.get((p.documento_id, p.pagina)) or busca._editorial_rotulo(p.rotulo),
             "somente_variante": False,
             "documento_id": p.documento_id,
@@ -107,7 +122,7 @@ def buscar(s: Session, consulta: str, mecanismo: str, ctx: Any, *, projeto_id: s
 
     par = prep.parametros
     resposta = {
-        "consulta": consulta, "mecanismo": mecanismo, "rotulo_mecanismo": mec.rotulo, "modo": "mecanismo",
+        "consulta": original, "consulta_lexical": consulta if mecanismo == "hibrido" else None, "mecanismo": mecanismo, "rotulo_mecanismo": mec.rotulo, "modo": "mecanismo",
         "itens": [{"tipo": i["tipo"], "texto": i["texto"], "palavras": i["palavras"], "prefixo": i["prefixo"]} for i in prep.itens],
         "expressao_fts": expressao_fts, "termos": [], "total": len(paginas), "total_paginas": len(paginas),
         "total_documentos": len({p.documento_id for p in paginas}), "total_ocorrencias": None, "contagem_parcial": False,
@@ -115,6 +130,8 @@ def buscar(s: Session, consulta: str, mecanismo: str, ctx: Any, *, projeto_id: s
         "cobertura_semantica": par.get("cobertura_semantica"), "limite_operacional": resp.limite_operacional,
         "parametros": {k: par.get(k) for k in ("k", "modelo", "revisao_modelo", "fusao", "consulta_semantica", "processador")},
         "aviso": AVISO,
+        "diagnostico": diagnostico, "filtragem": filtragem if filtros else None, "palavras_funcionais": funcionais,
+        "aviso_operadores": palavras_funcionais.aviso_operadores(original) if mecanismo == "hibrido" else None,
     }
     if agrupar:
         resposta["grupos"] = [{"documento_id": g["documento_id"], "titulo": titulos.get(g["documento_id"]),

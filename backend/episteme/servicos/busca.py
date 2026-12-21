@@ -244,10 +244,88 @@ def _realces(texto: str, itens: list[dict]) -> list[tuple[int, int]]:
     return sorted(set(out))
 
 
-def contexto(texto: str, itens: list[dict], janela: int = 300) -> list[list[dict]]:
-    """Trechos ampliados (até ``janela`` caracteres de cada lado) de cada ocorrência, em segmentos."""
+def primeiro_realce(texto: str, itens: list[dict]) -> tuple[int, int] | None:
+    """O mesmo que ``_realces(texto, itens)[0]`` (ou None), mas lendo as palavras só até onde for preciso.
+    Usado no trecho sugerido de cada página da Investigação (PROMPT 007 §8: era metade do custo de
+    executar uma estratégia ampla, porque o texto inteiro era percorrido para usar só a primeira ocorrência)."""
+    alvos = []
+    for it in itens:
+        a = [dobrar(p) for p in it["palavras"]]
+        if a:
+            alvos.append((a, bool(it.get("prefixo"))))
+    if not alvos:
+        return None
+    maior = max(len(a) for a, _ in alvos)
+    pos: list[tuple[int, int, str]] = []
+    melhor: tuple[int, int] | None = None
+    for m in re.finditer(r"[^\W_]+", texto, flags=re.UNICODE):
+        pos.append((m.start(), m.end(), _dobrar_palavra(m.group(0))))
+        j = len(pos) - 1
+        for alvo, prefixo in alvos:  # ocorrências que TERMINAM na palavra j
+            n = len(alvo)
+            i = j - n + 1
+            if i < 0:
+                continue
+            w = pos[j][2]
+            if not (w.startswith(alvo[-1]) if prefixo else w == alvo[-1]):
+                continue
+            if all(pos[i + k][2] == alvo[k] for k in range(n - 1)):
+                c = (pos[i][0], pos[j][1])
+                if melhor is None or c < melhor:
+                    melhor = c
+        # nenhuma ocorrência que termine mais adiante pode começar antes de ``melhor`` quando a janela já passou
+        if melhor is not None and j - maior + 1 > 0 and pos[j - maior + 1][0] > melhor[0]:
+            break
+    return melhor
+
+
+def _realces_ate_o_primeiro_bloco(texto: str, itens: list[dict], janela: int) -> list[tuple[int, int]]:
+    """Ocorrências suficientes para montar, sem diferença, o PRIMEIRO bloco de ``contexto``: lê as palavras
+    só até nenhuma ocorrência posterior poder entrar nele (PROMPT 007 §8)."""
+    alvos = []
+    for it in itens:
+        a = [dobrar(p) for p in it["palavras"]]
+        if a:
+            alvos.append((a, bool(it.get("prefixo"))))
+    if not alvos:
+        return []
+    maior = max(len(a) for a, _ in alvos)
+    pos: list[tuple[int, int, str]] = []
+    achadas: set[tuple[int, int]] = set()
+    limite: int | None = None  # início máximo de uma ocorrência que ainda entraria no primeiro bloco
+    for m in re.finditer(r"[^\W_]+", texto, flags=re.UNICODE):
+        pos.append((m.start(), m.end(), _dobrar_palavra(m.group(0))))
+        j = len(pos) - 1
+        nova = False
+        for alvo, prefixo in alvos:
+            n = len(alvo)
+            i = j - n + 1
+            if i < 0:
+                continue
+            w = pos[j][2]
+            if not (w.startswith(alvo[-1]) if prefixo else w == alvo[-1]):
+                continue
+            if all(pos[i + k][2] == alvo[k] for k in range(n - 1)):
+                achadas.add((pos[i][0], pos[j][1])); nova = True
+        if nova:  # recalcula o fim do primeiro bloco com o que já foi achado
+            rs = sorted(achadas)
+            fim = min(len(texto), rs[0][1] + janela)
+            for ini, f in rs[1:]:
+                if max(0, ini - janela) <= fim:
+                    fim = max(fim, min(len(texto), f + janela))
+                else:
+                    break
+            limite = fim + janela
+        if limite is not None and j - maior + 1 > 0 and pos[j - maior + 1][0] > limite:
+            break
+    return sorted(achadas)
+
+
+def contexto(texto: str, itens: list[dict], janela: int = 300, so_primeiro: bool = False) -> list[list[dict]]:
+    """Trechos ampliados (até ``janela`` caracteres de cada lado) de cada ocorrência, em segmentos.
+    ``so_primeiro``: devolve só o primeiro bloco, idêntico ao primeiro da lista completa, lendo menos texto."""
     blocos: list[tuple[int, int]] = []
-    rs = _realces(texto, itens)
+    rs = _realces_ate_o_primeiro_bloco(texto, itens, janela) if so_primeiro else _realces(texto, itens)
     for ini, fim in rs:
         a, b = max(0, ini - janela), min(len(texto), fim + janela)
         if blocos and a <= blocos[-1][1]:
@@ -255,7 +333,7 @@ def contexto(texto: str, itens: list[dict], janela: int = 300) -> list[list[dict
         else:
             blocos.append((a, b))
     saida = []
-    for a, b in blocos[:20]:
+    for a, b in blocos[:1 if so_primeiro else 20]:
         segs: list[dict] = []
         cursor = a
         for ini, fim in rs:
@@ -285,9 +363,19 @@ def buscar(
     ordem_paginas: bool = False,
     agrupar: bool = False,
     ordenar_grupos: str = "relevancia",
+    ignorar_funcionais: bool = False,
+    ocultar_tipos: list[str] | None = None,
 ) -> dict:
     """Busca por página. Com ``agrupar``, a paginação (limite/deslocamento) conta documentos,
-    ordenados pela melhor relevância de suas páginas; as páginas de cada documento vêm em ordem."""
+    ordenados pela melhor relevância de suas páginas; as páginas de cada documento vêm em ordem.
+    007: ``ignorar_funcionais`` e ``ocultar_tipos`` são opções explícitas do pesquisador (ver
+    ``palavras_funcionais`` e ``tipo_pagina``); a resposta diz exatamente o que cada uma fez."""
+    from episteme.servicos import palavras_funcionais, tipo_pagina  # noqa: PLC0415
+
+    original = consulta
+    funcionais = palavras_funcionais.remover(consulta) if ignorar_funcionais else None
+    if funcionais and funcionais["aplicado"]:
+        consulta = funcionais["consulta"]
     c = traduzir(consulta)
     params: dict = {"q": c.expressao}
     escopo = _filtro_escopo(projeto_id, documentos, params)
@@ -302,6 +390,20 @@ def buscar(
         ).all()
     except Exception as exc:  # noqa: BLE001 - expressão ainda inválida para o FTS5
         raise ErroEpisteme("Não foi possível interpretar a consulta. Revise aspas e operadores.") from exc
+    ocultas: dict[str, int] = {}
+    antes = len(todas)
+    if ocultar_tipos:
+        alvo = {t for t in ocultar_tipos if t in ("referencias", "pre_textual")}
+        tipos_todas = tipo_pagina.classificar_paginas(s, [ln.id for ln in todas]) if alvo else {}
+        ocultas = {t: 0 for t in alvo}
+        mantidas = []
+        for ln in todas:
+            t = tipos_todas.get(ln.id, ("corpo", None))[0]
+            if t in alvo:
+                ocultas[t] += 1
+            else:
+                mantidas.append(ln)
+        todas = mantidas
 
     # Ocorrências por página (mesmas regras do realce no visualizador)
     ids_contar = [ln.id for ln in todas[:LIMITE_CONTAGEM]]
@@ -365,10 +467,13 @@ def buscar(
 
     titulos = _titulos(s, sorted({ln.documento_id for ln in exibidas}))
     editoriais = _editoriais(s, [(ln.documento_id, ln.numero) for ln in exibidas])
+    tipos = tipo_pagina.classificar_paginas(s, [ln.id for ln in exibidas])
 
     def _pagina(ln) -> dict:
         o = oc.get(ln.id)
+        tp = tipos.get(ln.id, ("corpo", None))
         return {
+            "tipo_pagina": {"tipo": tp[0], "motivo": tp[1]},
             "pagina_editorial": editoriais.get((ln.documento_id, ln.numero)) or _editorial_rotulo(ln.rotulo),
             # INT-006: a página foi encontrada só pela forma alternativa de um hífen sem evidência
             "somente_variante": bool(o is not None and o["total"] == 0),
@@ -398,6 +503,10 @@ def buscar(
         "contagem_parcial": len(todas) > LIMITE_CONTAGEM,
         "agrupado": agrupar,
         "cobertura": cobertura(s, projeto_id, documentos),
+        "consulta_original": original,
+        "palavras_funcionais": funcionais,
+        "aviso_operadores": palavras_funcionais.aviso_operadores(original),
+        "filtragem": {"ocultar_tipos": sorted(ocultas), "antes": antes, "depois": len(todas), "ocultadas": ocultas} if ocultar_tipos else None,
     }
     if agrupar:
         resposta["grupos"] = [

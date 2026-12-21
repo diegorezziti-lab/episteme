@@ -174,7 +174,6 @@ def test_falha_ao_carregar_o_modelo_vira_mensagem(cliente, base, tmp_path, monke
     (pasta / "tokenizer.json").write_text("{}", encoding="utf-8")
     monkeypatch.setenv("EPISTEME_MODELO_SEMANTICO", str(pasta))
     sv = cliente.app.state.semantica
-    monkeypatch.setattr(semantica, "modelos_instalados", lambda cfg: [{"id": "quebrado"}])
     pytest.importorskip("onnxruntime")
     assert cliente.put("/api/semantica/configuracao", json={"ativa": True}).status_code == 200
     cliente.post("/api/semantica/indexar", json={"tipo": "biblioteca"})

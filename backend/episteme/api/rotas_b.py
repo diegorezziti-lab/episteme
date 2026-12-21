@@ -151,11 +151,14 @@ def registrar(
             return busca_mecanismos.buscar(
                 s, dados.consulta, dados.mecanismo, getattr(app.state, "semantica", None), projeto_id=projeto_id,
                 documentos=documentos, k=dados.k, limite=dados.limite, deslocamento=dados.deslocamento, agrupar=dados.agrupar,
-                ordenar_grupos=dados.ordenar_grupos if dados.ordenar_grupos != "ocorrencias" else "relevancia")
+                ordenar_grupos=dados.ordenar_grupos if dados.ordenar_grupos != "ocorrencias" else "relevancia",
+                filtros={"ignorar_funcionais": dados.ignorar_funcionais, "ocultar_tipos": dados.ocultar_tipos,
+                         "exigir_termo": dados.exigir_termo, "similaridade_minima": dados.similaridade_minima})
         return busca.buscar(
             s, dados.consulta, projeto_id=projeto_id, documentos=documentos,
             limite=dados.limite, deslocamento=dados.deslocamento,
             ordem_paginas=dados.ordem == "pagina", agrupar=dados.agrupar, ordenar_grupos=dados.ordenar_grupos,
+            ignorar_funcionais=dados.ignorar_funcionais, ocultar_tipos=dados.ocultar_tipos,
         )
 
     @app.get("/api/busca/contexto")

@@ -76,13 +76,22 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable, sv: semantica.S
             ok, motivo = sv.dependencias()
             if not ok:
                 raise ErroEpisteme(f"Não é possível ativar: {motivo}. Siga o procedimento de ativação do README.")
-            inst = semantica.modelos_instalados(cfg)
-            if not inst:
+            sit = sv.situacao_modelo() if not mud.get("modelo") else None
+            if mud.get("modelo"):
+                pass  # escolha explícita: conferida abaixo
+            elif sit["situacao"] == "pronto":
+                if not sv.conf.get("modelo") and not sit["por_variavel_de_ambiente"]:
+                    mud["modelo"] = sit["a_usar"]  # único modelo válido: a seleção fica gravada
+            elif sit["situacao"] == "nenhum_instalado":
                 raise ErroEpisteme("Não é possível ativar: nenhum modelo local instalado. Siga o procedimento de ativação do README.")
-            if not mud.get("modelo") and not sv.conf.get("modelo"):
-                mud["modelo"] = inst[0]["id"]
-        if mud.get("modelo") and mud["modelo"] not in {m["id"] for m in semantica.modelos_instalados(cfg)}:
-            raise ErroEpisteme("Modelo não instalado.")
+            else:
+                raise ErroEpisteme(f"Não é possível ativar: {sit['mensagem']}.")
+        if mud.get("modelo"):
+            m = next((x for x in semantica.modelos_instalados(cfg, incluir_incompletos=True) if x["id"] == mud["modelo"]), None)
+            if m is None:
+                raise ErroEpisteme("Modelo não instalado.")
+            if not m["completo"]:
+                raise ErroEpisteme(f"Instalação incompleta do modelo {m['id']}: {', '.join(m['problemas'])}. Execute de novo o procedimento de ativação.")
         perfil_antes = sv.conf.get("perfil")
         semantica.salvar_configuracao(cfg, **mud)
         if "perfil" in mud and mud["perfil"] != perfil_antes:

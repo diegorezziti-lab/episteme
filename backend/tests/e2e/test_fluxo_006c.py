@@ -57,7 +57,7 @@ def test_fluxo_006c(tmp_path, capturas):
             p.reload()
             secao = p.get_by_role("region", name="Desempenho e busca semântica")
             expect(secao).to_be_visible()
-            expect(secao.get_by_text("nenhum instalado")).to_be_visible()
+            expect(secao.locator("dt:has-text('Modelos instalados') + dd")).to_have_text("nenhum")  # 007: situações separadas
             expect(secao.get_by_text("O Episteme não baixa modelos sozinho")).to_be_visible()
             expect(secao.get_by_label("Busca semântica ativada")).to_be_disabled()
             expect(secao.get_by_role("radio", name="Equilibrado")).to_be_checked()
@@ -79,7 +79,7 @@ def test_fluxo_006c(tmp_path, capturas):
 
             # 3. Resultados: 130 páginas, todas acessíveis com paginação
             expect(p.get_by_role("tab", name="Resultados")).to_have_attribute("aria-selected", "true")
-            p.get_by_label("Agrupar por documento").uncheck()
+            p.get_by_text("Relevância global", exact=True).click()  # 007: alternância documento × relevância global
             nav_pag = p.get_by_role("navigation", name="Paginação dos resultados").first
             expect(nav_pag.get_by_role("status")).to_have_text("1–100 de 130 página(s)")
             expect(p.locator(".resultados-busca > li")).to_have_count(100)

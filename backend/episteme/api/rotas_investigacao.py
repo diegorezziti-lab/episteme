@@ -55,7 +55,7 @@ from episteme.modelos import (
     RegistroVersao,
     ResultadoExecucao,
 )
-from episteme.servicos import abnt, auditoria, exportacao, fontes
+from episteme.servicos import abnt, auditoria, exportacao, fontes, tipo_pagina
 from episteme.servicos import investigacao as inv
 from episteme.servicos.consulta_booleana import analisar, validar
 from episteme.servicos.erros import ErroEpisteme, NaoEncontrado
@@ -575,6 +575,11 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             else:
                 o = {**vivos[(d, p)], "id": None, "execucao_id": x.id, "classificacao": _classificacao_saida(c)}
             out.append(o)
+        # 007 (§6.2): tipo provável da página (texto atual), só informativo
+        tipos = tipo_pagina.classificar_pares(s, [(o["documento_id"], o["pagina"]) for o in out])
+        for o in out:
+            tp = tipos.get((o["documento_id"], o["pagina"]), ("corpo", None))
+            o["tipo_pagina"] = {"tipo": tp[0], "motivo": tp[1]}
         return out
 
     @app.get("/api/execucoes/{xid}/resultados")
@@ -616,13 +621,45 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             return {**base, "total_documentos": len(ordem), "grupos": saida}
         return {**base, "resultados": _detalhes(s, x, linhas[deslocamento: deslocamento + limite], cls)}
 
-    @app.get("/api/investigacoes/{iid}/comparar")
-    def comparar_execucoes(iid: str, a: str, b: str, s: Session = Depends(sessao)):
-        """Comparação de conjuntos (páginas e documentos) entre duas execuções da investigação.
-        Não atribui superioridade a nenhuma estratégia."""
+    def _par_execucoes(s: Session, iid: str, a: str, b: str):
         xa, xb = _obter(s, ExecucaoBusca, a, "Execução"), _obter(s, ExecucaoBusca, b, "Execução")
         if xa.investigacao_id != iid or xb.investigacao_id != iid:
             raise ErroEpisteme("As execuções precisam ser da mesma investigação.")
+        return xa, xb
+
+    def _diferencas(xa: ExecucaoBusca, xb: ExecucaoBusca) -> list[dict]:
+        """007: diferenças de corpus, cobertura, mecanismo e parâmetros entre duas execuções (só registro;
+        nenhuma é tratada como melhor)."""
+        def campos(x: ExecucaoBusca) -> dict:
+            p, esc, corp = x.parametros or {}, x.escopo or {}, x.corpus or {}
+            cob = p.get("cobertura_semantica") or {}
+            fus = p.get("fusao") or {}
+            return {
+                "Estratégia": f"{x.estrategia_nome} (versão {x.estrategia_versao})",
+                "Expressão de busca": x.expressao,
+                "Mecanismo": x.mecanismo,
+                "Consulta semântica": p.get("consulta_semantica"),
+                "k (trechos semânticos candidatos)": p.get("k"),
+                "Fusão": f"{fus.get('metodo')} (constante {fus.get('k')})" if fus else None,
+                "Modelo": f"{p.get('modelo')} ({(p.get('revisao_modelo') or '')[:12]})" if p.get("modelo") else None,
+                "Escopo": esc.get("texto"),
+                "Documentos no escopo": esc.get("documentos_no_escopo"),
+                "Cobertura semântica": f"{cob.get('documentos_indexados')} de {cob.get('documentos_no_escopo')} documento(s)" if cob else None,
+                "Corpus (assinatura)": (corp.get("assinatura") or "")[:12] or None,
+                "Páginas indexadas no corpus": corp.get("paginas_indexadas"),
+                "Filtros de resultado": ", ".join(p.get("filtros") or []) or None,
+                "Versão do Episteme": x.versao_episteme,
+                "Registro parcial (anterior à 006-C)": "sim" if x.truncada else None,
+            }
+        ca, cb = campos(xa), campos(xb)
+        return [{"campo": k, "a": ca[k], "b": cb[k]} for k in ca if ca[k] != cb[k]]
+
+    @app.get("/api/investigacoes/{iid}/comparar")
+    def comparar_execucoes(iid: str, a: str, b: str, listas: bool = True, s: Session = Depends(sessao)):
+        """Comparação de conjuntos (páginas e documentos) entre duas execuções da investigação.
+        Não atribui superioridade a nenhuma estratégia. ``listas=false`` devolve só contagens e
+        diferenças; os grupos por documento vêm, paginados, de ``/comparar/grupo``."""
+        xa, xb = _par_execucoes(s, iid, a, b)
 
         def _pags(x):
             return {(d, p): sc for d, p, sc in inv.entradas(s, x)}
@@ -635,16 +672,59 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             return _detalhes(s, x, [(d, p, fonte[(d, p)]) for d, p in ordem], cls)
 
         da, db = {k[0] for k in pa}, {k[0] for k in pb}
-        return {
+        # documentos com páginas exclusivas (um documento pode estar nas duas execuções com páginas diferentes)
+        doc_so_a = {d for d, _ in pa.keys() - pb.keys()}
+        doc_so_b = {d for d, _ in pb.keys() - pa.keys()}
+        out = {
             "a": _execucao_resumo(xa), "b": _execucao_resumo(xb),
             "paginas": {"ambas": len(pa.keys() & pb.keys()), "so_a": len(pa.keys() - pb.keys()), "so_b": len(pb.keys() - pa.keys())},
             "documentos": {"ambas": len(da & db), "so_a": len(da - db), "so_b": len(db - da)},
-            "so_a": _lista(pa.keys() - pb.keys(), pa, xa), "so_b": _lista(pb.keys() - pa.keys(), pb, xb),
-            "ambas": _lista(pa.keys() & pb.keys(), pa, xa), "limite_lista": LIMITE_LISTA_COMPARACAO,
-            "aviso": "Comparação de conjuntos de páginas. Encontrar mais páginas não torna uma estratégia melhor."
-                     + (f" As listas mostram até {LIMITE_LISTA_COMPARACAO} páginas de cada grupo; as contagens consideram todas." )
+            # 007: totais e documentos que contêm páginas de cada grupo (um documento pode estar nos dois lados)
+            "totais": {"paginas_a": len(pa), "paginas_b": len(pb), "documentos_a": len(da), "documentos_b": len(db)},
+            "documentos_com_paginas": {"so_a": len(doc_so_a), "so_b": len(doc_so_b), "ambas": len({d for d, _ in pa.keys() & pb.keys()})},
+            "diferencas": _diferencas(xa, xb),
+            "limite_lista": LIMITE_LISTA_COMPARACAO,
+            "aviso": "Comparação de conjuntos de páginas. Contagens não indicam qualidade: encontrar mais páginas não torna uma estratégia melhor."
+                     + (f" As listas mostram até {LIMITE_LISTA_COMPARACAO} páginas de cada grupo; as contagens consideram todas." if listas else "")
                      + (" Ao menos uma execução é anterior à 006-C e guardou só parte das páginas." if xa.truncada or xb.truncada else ""),
         }
+        if listas:
+            out.update({"so_a": _lista(pa.keys() - pb.keys(), pa, xa), "so_b": _lista(pb.keys() - pa.keys(), pb, xb),
+                        "ambas": _lista(pa.keys() & pb.keys(), pa, xa)})
+        return out
+
+    @app.get("/api/investigacoes/{iid}/comparar/grupo")
+    def comparar_grupo(iid: str, a: str, b: str, grupo: str = Query(pattern="^(so_a|so_b|ambas)$"),
+                       limite: int = Query(default=20, ge=1, le=200), deslocamento: int = Query(default=0, ge=0),
+                       s: Session = Depends(sessao)):
+        """007: um grupo da comparação (só na A, só na B, em ambas) agrupado por documento e paginado por
+        documento. Cada documento traz todas as suas páginas do grupo (números de página física) e a posição
+        de cada uma na execução de origem. Nenhuma execução é alterada."""
+        xa, xb = _par_execucoes(s, iid, a, b)
+        ea, eb = inv.entradas(s, xa), inv.entradas(s, xb)
+        pos_a = {(d, p): i + 1 for i, (d, p, _) in enumerate(ea)}
+        pos_b = {(d, p): i + 1 for i, (d, p, _) in enumerate(eb)}
+        if grupo == "so_a":
+            chaves, origem = [k for k in pos_a if k not in pos_b], pos_a
+        elif grupo == "so_b":
+            chaves, origem = [k for k in pos_b if k not in pos_a], pos_b
+        else:
+            chaves, origem = [k for k in pos_a if k in pos_b], pos_a
+        por_doc: dict[str, list] = {}
+        for d, p in chaves:  # na ordem de relevância da execução de origem
+            por_doc.setdefault(d, []).append(p)
+        ordem = list(por_doc.items())
+        visiveis = ordem[deslocamento: deslocamento + limite]
+        from episteme.servicos import busca as _busca
+        titulos = _busca._titulos(s, [d for d, _ in visiveis])
+        docs = []
+        for d, pags in visiveis:
+            docs.append({"documento_id": d, "titulo": titulos.get(d), "total_paginas": len(pags),
+                         "paginas": [{"pagina": p, "posicao_a": pos_a.get((d, p)), "posicao_b": pos_b.get((d, p))}
+                                     for p in sorted(pags)],
+                         "melhor_posicao": min(origem[(d, p)] for p in pags)})
+        return {"grupo": grupo, "total_paginas": len(chaves), "total_documentos": len(ordem),
+                "deslocamento": deslocamento, "limite": limite, "documentos": docs}
 
     # ------------------------------------------------------------------ classificação
     @app.put("/api/investigacoes/{iid}/classificacoes")
