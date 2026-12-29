@@ -2,7 +2,7 @@
 // booleanas, escopo documental, execuções registradas (imutáveis), classificação manual dos
 // resultados, registros derivados rastreáveis, área de trabalho e exportação.
 // O sistema não conclui nem classifica: contagens são informativas; decisões são do pesquisador.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { Archive, ArchiveRestore, Copy, ExternalLink, History, Play, Plus, RotateCcw, Save, Search, Trash2 } from "lucide-react";
 import { api, formatarData } from "../api";
 import { useEpisteme } from "../contexto";
@@ -532,14 +532,15 @@ function ResumoExecucao({ x }: { x: ExecucaoBusca }) {
       <details className="margem-topo">
         <summary>Registro técnico da execução</summary>
         {x.instantaneo_parcial && <p className="subtitulo">Todas as {x.total_paginas} páginas estão acessíveis. As {x.resultados_guardados} primeiras têm trecho gravado no momento da execução; as demais têm o trecho recuperado ao abrir, a partir do texto atual, com a comparação página a página e os mecanismos que as encontraram; ao classificar ou vincular uma delas, o trecho é preservado nesse momento e marcado como tal.</p>}
-        <dl className="propriedades grade-propriedades">
-          {x.parametros?.modelo && <><dt>Modelo</dt><dd>{x.parametros.modelo} ({x.parametros.repositorio}, revisão {x.parametros.revisao_modelo?.slice(0, 12)}) · vetores {x.parametros.quantizacao} · segmentação v{(x.parametros as { segmentacao?: { versao?: number } }).segmentacao?.versao}</dd></>}
-          {x.parametros?.fusao && <><dt>Fusão</dt><dd>{x.parametros.fusao.metodo}, constante {x.parametros.fusao.k} (não confundir com o k de trechos candidatos)</dd></>}
-          {x.parametros?.limite_operacional && <><dt>Limite operacional</dt><dd>{x.parametros.limite_operacional}</dd></>}
-          <dt>Expressão interna (FTS5)</dt><dd><code className="mono quebra">{x.expressao_fts}</code></dd>
-          <dt>Corpus</dt><dd>assinatura {x.corpus?.assinatura.slice(0, 12)} · {x.corpus?.paginas_indexadas} página(s) indexada(s)</dd>
-          <dt>Versão</dt><dd>Episteme {x.versao_episteme} · esquema {x.revisao_esquema}{x.duracao_ms != null ? ` · ${x.duracao_ms} ms` : ""}</dd>
-        </dl>
+        {(x.registro ?? []).map((sec) => (
+          <div key={sec.titulo} className="margem-topo">
+            <h4 className="subtitulo-secao">{sec.titulo}</h4>
+            <dl className="propriedades grade-propriedades">
+              {sec.campos.map((c) => <Fragment key={c.rotulo}><dt>{c.rotulo}</dt><dd className="quebra">{c.valor}</dd></Fragment>)}
+            </dl>
+          </div>
+        ))}
+        <p className="subtitulo margem-topo">É o mesmo registro que vai para a exportação DOCX/Markdown; nada é recalculado com o corpus atual.</p>
       </details>
     </div>
   );
@@ -714,8 +715,13 @@ interface RespostaComparacao {
   documentos: { ambas: number; so_a: number; so_b: number };
   totais: { paginas_a: number; paginas_b: number; documentos_a: number; documentos_b: number };
   documentos_com_paginas: { ambas: number; so_a: number; so_b: number };
-  diferencas: { campo: string; a: unknown; b: unknown }[];
+  diferencas: { campo: string; a: unknown; b: unknown; grupo?: string; tipo?: "configuracao" | "corpus" | "diagnostico"; indisponivel?: boolean }[];
 }
+const GRUPOS_DIF: [string, string, string | null][] = [
+  ["configuracao", "Configuração da estratégia e do mecanismo", null],
+  ["corpus", "Corpus e cobertura", "O corpus ou a cobertura mudou entre as execuções: parte da diferença nos resultados pode vir dos documentos disponíveis, e não da estratégia."],
+  ["diagnostico", "Diagnóstico registrado", "Descreve o que cada execução devolveu; não indica qual é melhor."],
+];
 interface DocComparado { documento_id: string; titulo: string | null; total_paginas: number; paginas: { pagina: number; posicao_a: number | null; posicao_b: number | null }[] }
 const ROTULO_GRUPO: Record<GrupoComparacao, string> = { so_a: "Só na execução A", so_b: "Só na execução B", ambas: "Nas duas execuções" };
 const POR_PAGINA_COMPARACAO = 20;
@@ -748,10 +754,20 @@ function Comparacao({ iid, a, b }: { iid: string; a: string; b: string }) {
       <p className="subtitulo">{c.aviso}</p>
       {c.diferencas.length > 0 ? (
         <details className="margem-topo" open>
-          <summary>Diferenças entre as execuções ({c.diferencas.length})</summary>
-          <table className="tabela-resumo"><thead><tr><th scope="col">Item</th><th scope="col">A</th><th scope="col">B</th></tr></thead>
-            <tbody>{c.diferencas.map((d) => <tr key={d.campo}><th scope="row">{d.campo}</th><td className="quebra">{valorDif(d.a)}</td><td className="quebra">{valorDif(d.b)}</td></tr>)}</tbody></table>
-          {c.diferencas.some((d) => d.campo.startsWith("Corpus") || d.campo.startsWith("Páginas indexadas") || d.campo.startsWith("Cobertura")) && <p className="aviso atencao" role="note">O corpus ou a cobertura mudou entre as execuções: parte das diferenças pode vir dos documentos disponíveis, e não da estratégia.</p>}
+          <summary>Diferenças entre os registros das execuções ({c.diferencas.length})</summary>
+          {GRUPOS_DIF.map(([tipo, titulo, nota]) => {
+            const ds = c.diferencas.filter((d) => (d.tipo ?? "configuracao") === tipo);
+            if (!ds.length) return null;
+            return (
+              <div key={tipo} className="margem-topo">
+                <h4 className="subtitulo-secao">{titulo} ({ds.length})</h4>
+                {nota && <p className="aviso atencao" role="note">{nota}</p>}
+                <table className="tabela-resumo"><thead><tr><th scope="col">Item</th><th scope="col">Execução A</th><th scope="col">Execução B</th></tr></thead>
+                  <tbody>{ds.map((d) => <tr key={`${d.grupo}-${d.campo}`}><th scope="row">{d.campo}{d.grupo && <span className="subtitulo"> · {d.grupo}</span>}</th><td className="quebra">{valorDif(d.a)}</td><td className="quebra">{valorDif(d.b)}</td></tr>)}</tbody></table>
+              </div>
+            );
+          })}
+          {c.diferencas.some((d) => d.indisponivel) && <p className="subtitulo">“não registrado nesta execução” indica campo que a versão que gravou a execução não registrava; não significa que o valor era diferente.</p>}
         </details>
       ) : <p className="subtitulo">As duas execuções têm os mesmos parâmetros registrados e o mesmo corpus.</p>}
       <div className="alternador margem-topo" role="tablist" aria-label="Grupo da comparação">

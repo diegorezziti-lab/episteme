@@ -573,3 +573,6 @@ ul.linha-chips { list-style: none; padding-left: 0; }
 @media (max-width: 600px) { .caixa { flex-wrap: wrap; } .caixa select { max-width: 100%; min-width: 0; } }
 .abas.pequenas { flex-wrap: wrap; }
 @media (max-width: 1100px) { .duas-colunas { grid-template-columns: minmax(0, 1fr); } }
+
+/* 008: títulos das seções do registro de execução e do comparador */
+.subtitulo-secao { font-size: 0.95rem; font-weight: 600; margin: 0 0 0.25rem; color: var(--texto-secundario, inherit); }

@@ -665,6 +665,13 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
         v = cel.get("exibicao") or cel.get("valor")
         return "" if v is None else str(v)
 
+    def _papel_celula(col: dict, cel: dict) -> str:
+        """008 (§4): distingue a célula que só identifica o documento da linha da célula documental que exige fonte."""
+        if col.get("tipo") == "documento":
+            return "Identifica o documento da linha (não exige fonte)"
+        return {"documental": "Conteúdo documental (exige fonte)", "autoral": "Formulação do pesquisador (fonte opcional)",
+                "metadado": "Metadados aprovados do documento", "nao_informada": "Não informada"}.get(cel["natureza"], cel["natureza"])
+
     @app.get("/api/matrizes/{mid}/exportar")
     def exportar_matriz(mid: str, formato: str = Query(default="xlsx", pattern="^(xlsx|md)$"),
                         modo: str = Query(default="final", pattern="^(final|rascunho)$"), s: Session = Depends(sessao)):
@@ -710,14 +717,17 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
                 cel = ln["celulas"].get(c["id"])
                 if not cel:
                     continue
+                papel = _papel_celula(c, cel)
                 if not cel["fontes"]:
                     if cel["valor"] not in (None, "") or cel.get("estado_preenchimento") in ("nao_informado", "nao_aplicavel"):
-                        fontes_ln.append([i, c["nome"], ROTULOS_NATUREZA.get(cel["natureza"], cel["natureza"]),
-                                          "SEM SUPORTE DOCUMENTAL" if cel["sem_suporte_documental"] else
-                                          ROTULOS_PREENCHIMENTO.get(cel.get("estado_preenchimento") or "", ""),
-                                          "", "", "", "", "", "", "", cel["observacao"] or ""])
+                        situacao = ("SEM SUPORTE DOCUMENTAL: conteúdo documental sem fonte vinculada" if cel["sem_suporte_documental"] else
+                                    ROTULOS_PREENCHIMENTO.get(cel.get("estado_preenchimento") or "", "") or
+                                    ("não exige fonte" if c.get("tipo") == "documento" or cel["natureza"] in ("autoral", "metadado") else "sem fonte vinculada"))
+                        fontes_ln.append([i, c["nome"], ROTULOS_NATUREZA.get(cel["natureza"], cel["natureza"]), papel, "—",
+                                          "", "", "", "", "", situacao, "", "", cel["observacao"] or ""])
                     continue
-                for fo in cel["fontes"]:
+                nf = len(cel["fontes"])
+                for k, fo in enumerate(cel["fontes"], start=1):
                     if fo["documento_id"]:
                         docs.add(fo["documento_id"])
                     integ = fo.get("integridade") or {"estado": "nao_se_aplica", "motivos": []}
@@ -725,18 +735,21 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
                         pend.append({"linha": i, "coluna": c["nome"], "fonte_id": fo["id"], "trecho": (fo["trecho"] or "")[:160],
                                      "motivos": integ["motivos"]})
                     fontes_ln.append([
-                        i, c["nome"], ROTULOS_NATUREZA.get(cel["natureza"], cel["natureza"]), fo.get("documento_titulo") or fo["documento_id"] or "documento removido",
+                        i, c["nome"], ROTULOS_NATUREZA.get(cel["natureza"], cel["natureza"]), papel, f"{k} de {nf}",
+                        fo.get("documento_titulo") or fo["documento_id"] or "documento removido",
                         fo["pagina"] or "", f"{fo['pagina_editorial'] or '—'} ({ROTULOS_EDITORIAL.get(fo['pagina_editorial_origem'], '')})",
-                        fo["trecho"], fo["origem_texto"], ROTULOS_VERIFICACAO.get(fo["verificacao"], fo["verificacao"]),
-                        "sim" if fo["conferido_em"] else "não",
+                        fo["trecho"], fontes.ROTULOS_ORIGEM_TEXTO.get(fo["origem_texto"] or "", fo["origem_texto"] or "—"),
+                        fontes.estado_verificacao(fo, integ),
+                        ROTULOS_VERIFICACAO.get(fo["verificacao"], fo["verificacao"]) or "—",
                         ("NÃO VERIFICADA — " + "; ".join(integ["motivos"])) if integ["estado"] == "bloqueada" else
-                        ("válida" if integ["estado"] == "valida" else "—"),
+                        ("válida" if integ["estado"] == "valida" else "não se aplica"),
                         "; ".join(x for x in (fo.get("nota"), fo.get("conferencia_justificativa"), cel["observacao"]) if x),
                     ])
         refs = [abnt.referencia(s, did) for did in sorted(docs)]
         verificar_exportacao(pend, modo)
-        cab_f = ["Linha", "Coluna", "Natureza", "Documento", "Página física", "Página editorial (origem)", "Trecho",
-                 "Origem do texto", "Conferência automática", "Conferido pelo pesquisador", "Integridade da citação", "Notas"]
+        cab_f = ["Linha", "Coluna", "Natureza do conteúdo", "Papel da célula", "Fonte (n de N)", "Documento", "Página física",
+                 "Página editorial (origem)", "Trecho", "Origem do texto", "Estado de verificação", "Conferência automática (detalhe)",
+                 "Integridade da citação", "Notas"]
         cab_r = ["Referência (ABNT, metadados aprovados)", "Completa", "Pendências"]
         lin_r = [[r["texto"], "sim" if r["completa"] else "não", "; ".join(r["pendencias"])] for r in sorted(refs, key=lambda r: r["texto"].casefold())]
         nome = "".join(ch if ch.isalnum() or ch in "-_ " else "_" for ch in m.titulo)[:80].strip() or "matriz"

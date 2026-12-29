@@ -270,6 +270,25 @@ def integridade(f: FonteDocumental | None, citacao_direta: bool) -> dict:
     return {"estado": "bloqueada" if motivos else "valida", "motivos": motivos, "exige_justificativa": exige}
 
 
+ROTULOS_ORIGEM_TEXTO = {"camada_texto": "Camada de texto do PDF", "normalizado": "Texto normalizado pelo Episteme",
+                        "ocr": "OCR local", "manual": "Digitado pelo pesquisador"}
+VERIFICADA_AUTOMATICA = "Verificada automaticamente (localização literal)"
+CONFERIDA_PESQUISADOR = "Conferida no original pelo pesquisador"
+VERIFICACAO_PENDENTE = "Verificação pendente"
+
+
+def estado_verificacao(fo: dict | None, integ: dict) -> str:
+    """008 (§4): estado de verificação em linguagem do pesquisador, a partir da saída de ``fonte_saida``
+    e de ``integridade``. Não muda a regra (E45): localização literal vale sem conferência humana."""
+    if integ.get("estado") == "nao_se_aplica":
+        return "Não se aplica (fonte sem trecho transcrito)"
+    if fo and fo.get("conferencia_resultado") == "diverge":
+        return "Divergente: o pesquisador registrou que o trecho não confere com o original"
+    if integ.get("estado") == "valida":
+        return CONFERIDA_PESQUISADOR if fo and fo.get("conferido_em") else VERIFICADA_AUTOMATICA
+    return VERIFICACAO_PENDENTE + (" — " + "; ".join(integ.get("motivos") or []) if integ.get("motivos") else "")
+
+
 def registrar_conferencia(
     f: FonteDocumental, conferida: bool, nota: str | None, resultado: str | None = None, justificativa: str | None = None,
 ) -> None:

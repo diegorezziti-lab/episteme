@@ -1,0 +1,224 @@
+"""Testes da v0.4.3 (PROMPT 008). Dados sintéticos."""
+
+from __future__ import annotations
+
+import io
+import re
+import zipfile
+
+from conftest import importar, indexar
+from pdf_sintetico import gerar_pdf
+from sqlalchemy import update
+from sqlalchemy.orm import Session
+
+from episteme.modelos import ExecucaoBusca
+from episteme.servicos import registro_execucao as regx
+
+
+def _proj_inv(cliente):
+    pid = cliente.post("/api/projetos", json={"titulo": "P008", "tipo": "livre"}).json()["id"]
+    iid = cliente.post(f"/api/projetos/{pid}/investigacoes", json={"titulo": "Inv 008"}).json()["id"]
+    return pid, iid
+
+
+def _estrategia(cliente, iid, expr, nome, parametros=None):
+    corpo = {"nome": nome, "expressao": expr, "escopo": {"base": "biblioteca"}}
+    if parametros:
+        corpo["parametros"] = parametros
+    return cliente.post(f"/api/investigacoes/{iid}/estrategias", json=corpo).json()
+
+
+def _md(cliente, iid) -> str:
+    r = cliente.get(f"/api/investigacoes/{iid}/exportar?formato=md")
+    assert r.status_code == 200
+    return r.text
+
+
+def _docx_texto(cliente, iid) -> str:
+    r = cliente.get(f"/api/investigacoes/{iid}/exportar?formato=docx")
+    assert r.status_code == 200
+    xml = zipfile.ZipFile(io.BytesIO(r.content)).read("word/document.xml").decode()
+    return xml
+
+
+def _corpus(cliente):
+    importar(cliente, "a.pdf", gerar_pdf([["saúde mental dos policiais e estresse"], ["policiais bombeiros"], ["REFERÊNCIAS\nSILVA, A. Título. 2020.\nSOUZA, B. Outro. 2019."]]))
+    importar(cliente, "b.pdf", gerar_pdf([["estresse ocupacional de policiais"]]))
+    indexar(cliente)
+
+
+# ------------------------------------------------------------------ §4 P0: exportação do histórico de execuções
+def test_exportacao_usa_registro_da_execucao_e_nao_a_estrategia_atual(cliente):
+    _corpus(cliente)
+    _, iid = _proj_inv(cliente)
+    e = _estrategia(cliente, iid, "policiais", "Ampla", {"filtros": {"ignorar_funcionais": True, "ocultar_tipos": ["referencias"]}})
+    x1 = cliente.post(f"/api/estrategias/{e['id']}/executar").json()
+    # a estratégia muda DEPOIS da execução: o histórico deve continuar mostrando o que foi executado
+    cliente.put(f"/api/estrategias/{e['id']}", json={"expressao": "estresse", "motivo": "teste"})
+    x2 = cliente.post(f"/api/estrategias/{e['id']}/executar").json()
+    md = _md(cliente, iid)
+    hist = md[md.index("### Histórico de execuções"):]
+    assert "Execução 1: Ampla (versão 1)" in hist and "Execução 2: Ampla (versão 2)" in hist
+    bloco1 = hist[hist.index("Execução 1:"):hist.index("Execução 2:")]
+    assert "**Expressão original do pesquisador:** policiais" in bloco1
+    assert "estresse" not in bloco1.split("#### Resultados")[0].split("#### Consulta")[1].split("#### Escopo")[0]
+    assert x1["id"] in bloco1 and x2["id"] not in bloco1
+    # opções registradas, inclusive as desligadas e as que não se aplicam ao mecanismo
+    assert "**Ignorar palavras funcionais:**" in bloco1
+    assert "**Ocultar tipos de página:** prováveis listas de referências" in bloco1
+    assert "**Exigir termo da consulta nas páginas só semânticas:** não se aplica a este mecanismo" in bloco1
+    assert "**Páginas antes das opções:**" in bloco1 and "**Páginas depois das opções:**" in bloco1
+    assert "**Expressão interna \\(FTS5\\):**" in bloco1 or "**Expressão interna (FTS5):**" in bloco1
+    assert "**Assinatura do corpus:** " + x1["corpus"]["assinatura"] in bloco1
+    assert "**Versão do Episteme:**" in bloco1 and "**Revisão do esquema do banco:**" in bloco1
+    assert "UTC" in bloco1  # fuso horário explícito
+    assert "não certificam relevância" in hist
+    # tabela-resumo antes dos detalhes
+    assert hist.index("| Nº | Data | Estratégia") < hist.index("Execução 1:")
+    # o DOCX usa a mesma representação (tabela real do Word)
+    xml = _docx_texto(cliente, iid)
+    assert "<w:tbl>" in xml and "Expressão original do pesquisador" in xml and x1["id"] in xml
+    assert "Ocultar tipos de página" in xml
+
+
+def test_execucao_legada_mostra_nao_registrado_sem_inferir(cliente):
+    _corpus(cliente)
+    _, iid = _proj_inv(cliente)
+    e = _estrategia(cliente, iid, "policiais", "Legada")
+    x = cliente.post(f"/api/estrategias/{e['id']}/executar").json()
+    # simula um registro gravado por versão antiga: sem opções, sem corpus de cobertura, sem esquema
+    with Session(cliente.app.state.engine) as s:
+        s.execute(update(ExecucaoBusca).where(ExecucaoBusca.id == x["id"]).values(
+            parametros={}, versao_episteme="0.4.0", revisao_esquema=None, cobertura={}, corpus={}))
+        s.commit()
+    md = _md(cliente, iid)
+    bloco = md[md.index("Execução 1:"):]
+    assert "**Opções de recuperação:** opções de recuperação não existiam na versão 0.4.0" in bloco
+    assert f"**Revisão do esquema do banco:** {regx.NAO_REGISTRADO}" in bloco
+    assert f"**Assinatura do corpus:** {regx.NAO_REGISTRADO}" in bloco
+    assert f"**Cobertura textual:** {regx.NAO_REGISTRADO}" in bloco
+    assert "gravado pela versão 0.4.0" in bloco
+    # versão 0.4.1/0.4.2 sem "filtros" significa "nenhuma opção ativa" (era só gravado quando ativo)
+    with Session(cliente.app.state.engine) as s:
+        s.execute(update(ExecucaoBusca).where(ExecucaoBusca.id == x["id"]).values(versao_episteme="0.4.2"))
+        s.commit()
+    bloco = _md(cliente, iid)
+    assert "só gravava opções ativas; nenhuma estava ativa" in bloco
+    assert "**Ocultar tipos de página:** desligado" in bloco
+
+
+def test_registro_novo_grava_opcoes_desligadas_e_consulta_lexical(cliente):
+    _corpus(cliente)
+    _, iid = _proj_inv(cliente)
+    e = _estrategia(cliente, iid, "os policiais", "Sem opções")
+    x = cliente.post(f"/api/estrategias/{e['id']}/executar").json()
+    p = x["parametros"]
+    assert p["registro"] == regx.REGISTRO_VERSAO and p["filtros"] == {} and p["consulta_lexical"] == "os policiais"
+    assert p["filtragem"]["antes"] == p["filtragem"]["depois"] == x["total_paginas"]
+    e2 = _estrategia(cliente, iid, "os policiais", "Com funcionais", {"filtros": {"ignorar_funcionais": True}})
+    x2 = cliente.post(f"/api/estrategias/{e2['id']}/executar").json()
+    assert x2["parametros"]["consulta_lexical"] == "policiais"
+    # API devolve o mesmo registro legível usado na exportação
+    secoes = {s["titulo"]: {c["rotulo"]: c["valor"] for c in s["campos"]} for s in x2["registro"]}
+    assert secoes["Consulta"]["Consulta lexical efetivamente executada"] == "policiais"
+    assert secoes["Opções de recuperação"]["Ignorar palavras funcionais"].startswith("ligada; ignoradas: os")
+
+
+def test_comparador_diferencas_rotuladas_e_agrupadas(cliente):
+    _corpus(cliente)
+    _, iid = _proj_inv(cliente)
+    a = _estrategia(cliente, iid, "policiais", "A")
+    b = _estrategia(cliente, iid, "policiais", "B", {"filtros": {"ocultar_tipos": ["referencias", "pre_textual"]}})
+    xa = cliente.post(f"/api/estrategias/{a['id']}/executar").json()
+    xb = cliente.post(f"/api/estrategias/{b['id']}/executar").json()
+    c = cliente.get(f"/api/investigacoes/{iid}/comparar", params={"a": xa["id"], "b": xb["id"], "listas": "false"}).json()
+    d = {x["campo"]: x for x in c["diferencas"]}
+    assert d["Ocultar tipos de página"]["a"] == "desligado"
+    assert d["Ocultar tipos de página"]["b"] == "prováveis listas de referências; prováveis páginas pré-textuais"
+    assert d["Ocultar tipos de página"]["tipo"] == "configuracao"
+    # nenhuma chave interna aparece como rótulo
+    assert not any(re.search(r"[a-z]_[a-z]", x["campo"]) for x in c["diferencas"])
+    # mudança de corpus aparece separada da configuração
+    importar(cliente, "c.pdf", gerar_pdf([["policiais militares"]]))
+    indexar(cliente)
+    xc = cliente.post(f"/api/estrategias/{a['id']}/executar").json()
+    c2 = cliente.get(f"/api/investigacoes/{iid}/comparar", params={"a": xa["id"], "b": xc["id"], "listas": "false"}).json()
+    tipos = {x["campo"]: x["tipo"] for x in c2["diferencas"]}
+    assert tipos["Assinatura do corpus"] == "corpus" and tipos["Documentos no escopo"] == "corpus"
+    assert all(t != "configuracao" for t in tipos.values())
+
+
+# ------------------------------------------------------------------ §4 P0: matriz XLSX/MD
+def _matriz_exemplo(cliente):
+    did = importar(cliente, "m.pdf", gerar_pdf([["O estresse ocupacional afeta a saude mental dos policiais militares."],
+                                                ["Segunda pagina com outro trecho literal de apoio."]]))["documento_id"]
+    indexar(cliente)
+    pid = cliente.post("/api/projetos", json={"titulo": "PM", "tipo": "livre"}).json()["id"]
+    m = cliente.post(f"/api/projetos/{pid}/matrizes", json={"titulo": "Matriz 008", "modelo": "livre"}).json()
+    m = cliente.post(f"/api/matrizes/{m['id']}/linhas", json={"documento_id": did}).json()
+    lid = m["linhas"][0]["id"]
+    url = f"/api/matrizes/linhas/{lid}/celulas/observacao"
+    cliente.put(url, json={"valor": "=HYPERLINK(\"http://x\",\"clique\")", "natureza": "documental"})
+    f1 = cliente.post(f"{url}/fontes", json={"fonte": {"documento_id": did, "pagina": 1, "trecho": "afeta a saude mental dos policiais"}}).json()
+    f2 = cliente.post(f"{url}/fontes", json={"fonte": {"documento_id": did, "pagina": 2, "trecho": "outro trecho literal"}}).json()
+    return m, did, f1, f2
+
+
+def _xlsx(conteudo: bytes) -> dict[str, str]:
+    with zipfile.ZipFile(io.BytesIO(conteudo)) as z:
+        return {n: z.read(n).decode() for n in z.namelist() if n.endswith(".xml")}
+
+
+def test_matriz_estados_de_verificacao_papel_da_celula_e_varias_fontes(cliente):
+    m, did, f1, f2 = _matriz_exemplo(cliente)
+    fid2 = next(fo["id"] for c in [cliente.get(f"/api/matrizes/{m['id']}").json()["linhas"][0]["celulas"]["observacao"]]
+                for fo in c["fontes"] if fo["pagina"] == 2)
+    r = cliente.put(f"/api/fontes/{fid2}/conferencia", json={"conferida": True, "resultado": "confere"})
+    assert r.status_code == 200, r.text
+    md = cliente.get(f"/api/matrizes/{m['id']}/exportar?formato=md").text
+    rastreio = md[md.index("Rastreabilidade por célula"):]
+    assert "Verificada automaticamente (localização literal)" in rastreio
+    assert "Conferida no original pelo pesquisador" in rastreio
+    assert "1 de 2" in rastreio and "2 de 2" in rastreio
+    assert "Camada de texto do PDF" in rastreio and "camada\\_texto" not in rastreio and "camada_texto" not in rastreio
+    assert "Conteúdo documental (exige fonte)" in rastreio
+    x = _xlsx(cliente.get(f"/api/matrizes/{m['id']}/exportar?formato=xlsx").content)
+    folha = x["xl/worksheets/sheet2.xml"]
+    assert "Estado de verificação" in folha and "Papel da célula" in folha
+
+
+def test_matriz_celula_identificadora_e_pendente(cliente):
+    did = importar(cliente, "n.pdf", gerar_pdf([["texto qualquer de apoio"]]))["documento_id"]
+    indexar(cliente)
+    pid = cliente.post("/api/projetos", json={"titulo": "PN", "tipo": "livre"}).json()["id"]
+    m = cliente.post(f"/api/projetos/{pid}/matrizes", json={"titulo": "N", "modelo": "livre"}).json()
+    m = cliente.post(f"/api/matrizes/{m['id']}/linhas", json={"documento_id": did}).json()
+    lid = m["linhas"][0]["id"]
+    cliente.put(f"/api/matrizes/linhas/{lid}/celulas/documento", json={"valor": did})
+    cliente.put(f"/api/matrizes/linhas/{lid}/celulas/observacao", json={"valor": "afirmação sem fonte", "natureza": "documental"})
+    md = cliente.get(f"/api/matrizes/{m['id']}/exportar?formato=md").text
+    rastreio = md[md.index("Rastreabilidade por célula"):]
+    linha_doc = next(ln for ln in rastreio.splitlines() if "Identifica o documento da linha" in ln)
+    assert "SEM SUPORTE" not in linha_doc and "não exige fonte" in linha_doc
+    linha_obs = next(ln for ln in rastreio.splitlines() if "afirmação" in ln or "Conteúdo documental" in ln)
+    assert "SEM SUPORTE DOCUMENTAL" in linha_obs
+    # fonte com trecho que não está no documento: pendente e bloqueia a exportação final
+    cliente.post(f"/api/matrizes/linhas/{lid}/celulas/observacao/fontes",
+                 json={"fonte": {"documento_id": did, "pagina": 1, "trecho": "frase inexistente no texto"}})
+    assert cliente.get(f"/api/matrizes/{m['id']}/exportar?formato=md").status_code == 409
+    md = cliente.get(f"/api/matrizes/{m['id']}/exportar?formato=md&modo=rascunho").text
+    assert "Verificação pendente — conferência automática: não localizada" in md
+
+
+def test_xlsx_texto_que_parece_formula_continua_texto(cliente):
+    m, *_ = _matriz_exemplo(cliente)
+    x = _xlsx(cliente.get(f"/api/matrizes/{m['id']}/exportar?formato=xlsx").content)
+    folha = x["xl/worksheets/sheet1.xml"]
+    assert "<f>" not in folha and "<f " not in folha  # nenhuma fórmula gravada
+    cel = re.search(r'<c r="[A-Z]+\d+" s="(\d+)" t="inlineStr"><is><t xml:space="preserve">=HYPERLINK', folha)
+    assert cel and int(cel.group(1)) >= 3  # estilo com quotePrefix
+    assert 'quotePrefix="1"' in x["xl/styles.xml"]
+    from episteme.servicos import exportacao
+    b = exportacao.xlsx([("T", ["A"], [["=1+1"], ["+SOMA(A1)"], ["-2+3"], ["@x"], ["normal"], [5]])])
+    f = _xlsx(b)["xl/worksheets/sheet1.xml"]
+    assert f.count('t="inlineStr"') == 6 and "<v>5</v>" in f and "<f>" not in f

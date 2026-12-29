@@ -746,7 +746,7 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
                 loc = [f"Documento: {fo.get('documento_titulo') or fo['documento_id'] or 'removido'}",
                        f"página física {fo['pagina']}" if fo["pagina"] else "página física não informada",
                        f"página editorial {fo['pagina_editorial'] or '—'} ({ROTULOS_EDITORIAL.get(fo['pagina_editorial_origem'], '')})",
-                       f"origem do texto: {fo['origem_texto']}",
+                       f"origem do texto: {fontes.ROTULOS_ORIGEM_TEXTO.get(fo['origem_texto'] or '', fo['origem_texto'])}",
                        f"conferência automática: {ROTULOS_VERIFICACAO.get(fo['verificacao'], fo['verificacao'])}",
                        "conferido pelo pesquisador no original" if fo["conferido_em"] else "não conferido pelo pesquisador"]
                 B.append(("nota", "; ".join(loc) + "."))

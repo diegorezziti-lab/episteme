@@ -365,6 +365,7 @@ def executar(s: Session, investigacao_id: str, projeto_id: str, estrategia, meca
         raise ErroEpisteme(f"{m.rotulo}: indisponível ({motivo}). A busca lexical continua disponível.")
     from episteme.servicos import filtros_recuperacao as fr  # noqa: PLC0415
     from episteme.servicos import palavras_funcionais  # noqa: PLC0415
+    from episteme.servicos import registro_execucao  # noqa: PLC0415
 
     inicio = time.monotonic()
     par_est = dict(getattr(estrategia, "parametros", None) or {})
@@ -395,9 +396,15 @@ def executar(s: Session, investigacao_id: str, projeto_id: str, estrategia, meca
     parametros = dict(consulta.parametros or {})
     if resp.limite_operacional:
         parametros["limite_operacional"] = resp.limite_operacional
-    if filtros:
-        parametros["filtros"] = filtros
-        parametros["filtragem"] = filtragem  # 007: o que cada filtro escolhido ocultou (contagens exatas)
+    # 008 (§4): opções SEMPRE gravadas, inclusive vazias (desligadas), e a consulta lexical efetiva
+    parametros["registro"] = registro_execucao.REGISTRO_VERSAO
+    parametros["filtros"] = filtros
+    parametros["filtragem"] = filtragem  # 007: o que cada filtro escolhido ocultou (contagens exatas)
+    if m.nome in ("lexical", "hibrido"):
+        parametros["consulta_lexical"] = expressao
+    if filtros.get("ocultar_tipos"):
+        from episteme.servicos import tipo_pagina  # noqa: PLC0415
+        parametros["heuristica_tipo_pagina"] = tipo_pagina.VERSAO_REGRAS
     if funcionais is not None:
         parametros["palavras_funcionais"] = funcionais
     if diagnostico:

@@ -17,7 +17,7 @@ from types import SimpleNamespace
 from fastapi import Depends, FastAPI, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from episteme.api.rotas_fichamentos import (
     ROTULOS_EDITORIAL,
@@ -57,6 +57,7 @@ from episteme.modelos import (
 )
 from episteme.servicos import abnt, auditoria, exportacao, fontes, tipo_pagina
 from episteme.servicos import investigacao as inv
+from episteme.servicos import registro_execucao as regx
 from episteme.servicos.consulta_booleana import analisar, validar
 from episteme.servicos.erros import ErroEpisteme, NaoEncontrado
 
@@ -245,6 +246,8 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             "cobertura": x.cobertura, "aviso_cobertura": inv.aviso_cobertura(x.cobertura or {}), "corpus": x.corpus,
             "versao_episteme": x.versao_episteme, "revisao_esquema": x.revisao_esquema, "duracao_ms": x.duracao_ms,
             "criado_em": x.criado_em, "reexecucao_de": esc.get("reexecucao_de"),
+            # 008: o registro legível, idêntico ao da exportação (seções de rótulo e valor)
+            "registro": [{"titulo": t, "campos": [{"rotulo": r, "valor": v} for r, v in c]} for t, c in regx.secoes(x)],
         }
 
     def _ultimas(s: Session, iid: str) -> dict[str, ExecucaoBusca]:
@@ -628,31 +631,9 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
         return xa, xb
 
     def _diferencas(xa: ExecucaoBusca, xb: ExecucaoBusca) -> list[dict]:
-        """007: diferenças de corpus, cobertura, mecanismo e parâmetros entre duas execuções (só registro;
-        nenhuma é tratada como melhor)."""
-        def campos(x: ExecucaoBusca) -> dict:
-            p, esc, corp = x.parametros or {}, x.escopo or {}, x.corpus or {}
-            cob = p.get("cobertura_semantica") or {}
-            fus = p.get("fusao") or {}
-            return {
-                "Estratégia": f"{x.estrategia_nome} (versão {x.estrategia_versao})",
-                "Expressão de busca": x.expressao,
-                "Mecanismo": x.mecanismo,
-                "Consulta semântica": p.get("consulta_semantica"),
-                "k (trechos semânticos candidatos)": p.get("k"),
-                "Fusão": f"{fus.get('metodo')} (constante {fus.get('k')})" if fus else None,
-                "Modelo": f"{p.get('modelo')} ({(p.get('revisao_modelo') or '')[:12]})" if p.get("modelo") else None,
-                "Escopo": esc.get("texto"),
-                "Documentos no escopo": esc.get("documentos_no_escopo"),
-                "Cobertura semântica": f"{cob.get('documentos_indexados')} de {cob.get('documentos_no_escopo')} documento(s)" if cob else None,
-                "Corpus (assinatura)": (corp.get("assinatura") or "")[:12] or None,
-                "Páginas indexadas no corpus": corp.get("paginas_indexadas"),
-                "Filtros de resultado": ", ".join(p.get("filtros") or []) or None,
-                "Versão do Episteme": x.versao_episteme,
-                "Registro parcial (anterior à 006-C)": "sim" if x.truncada else None,
-            }
-        ca, cb = campos(xa), campos(xb)
-        return [{"campo": k, "a": ca[k], "b": cb[k]} for k in ca if ca[k] != cb[k]]
+        """008: diferenças rótulo a rótulo, da MESMA representação usada na exportação, com o grupo
+        (configuração × corpus e cobertura × diagnóstico). Só registro; nenhuma é tratada como melhor."""
+        return regx.diferencas(xa, xb)
 
     @app.get("/api/investigacoes/{iid}/comparar")
     def comparar_execucoes(iid: str, a: str, b: str, listas: bool = True, s: Session = Depends(sessao)):
@@ -938,7 +919,7 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
         return "; ".join([
             f"página física {fo.pagina}" if fo.pagina else "página física não informada",
             f"página editorial {fo.pagina_editorial or '—'} ({ROTULOS_EDITORIAL.get(fo.pagina_editorial_origem, '')})",
-            f"origem do texto: {fo.origem_texto}",
+            f"origem do texto: {fontes.ROTULOS_ORIGEM_TEXTO.get(fo.origem_texto or '', fo.origem_texto)}",
             f"conferência automática: {ROTULOS_VERIFICACAO.get(fo.verificacao, fo.verificacao)}",
             "conferido pelo pesquisador no original" if fo.conferido_em else "não conferido pelo pesquisador",
         ]) + "."
@@ -977,7 +958,9 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             B.append(p_(seg(c["nome"] + ": ", True), (i.protocolo or {}).get(c["id"]) or "não registrado"))
 
         B.append(("secao", "Estratégias de busca e execuções"))
-        execs = s.execute(select(ExecucaoBusca).where(ExecucaoBusca.investigacao_id == iid).order_by(ExecucaoBusca.criado_em)).scalars().all()
+        # sem carregar as páginas compactadas (podem ser grandes): o registro não precisa delas
+        execs = s.execute(select(ExecucaoBusca).options(defer(ExecucaoBusca.paginas_compactadas))
+                          .where(ExecucaoBusca.investigacao_id == iid).order_by(ExecucaoBusca.criado_em)).scalars().all()
         for e in d["estrategias"]:
             B.append(("subsecao", e["nome"]))
             B.append(p_(seg("Expressão: ", True), e["expressao"] or "—"))
@@ -988,23 +971,25 @@ def registrar(app: FastAPI, cfg: Configuracao, sessao: Callable) -> None:
             if e["notas"]:
                 B.append(p_(seg("Notas: ", True), e["notas"]))
         if execs:
+            # 008 (§4): tudo vem do registro gravado em cada execução (mesma representação do comparador e da
+            # interface); nada é copiado da estratégia atual nem recalculado com o corpus atual.
             B.append(("subsecao", "Histórico de execuções"))
-            linhas = []
-            for x in execs:
-                pm = x.parametros or {}
-                mec_txt = x.mecanismo + (f" ({pm['modelo']}, revisão {str(pm.get('revisao_modelo') or '')[:12]}, k = {pm.get('k')}"
-                                         + (f", fusão {pm['fusao']['metodo']}" if pm.get("fusao") else "") + ")" if pm.get("modelo") else "")
-                linhas.append([f"{x.criado_em:%d/%m/%Y %H:%M}", x.estrategia_nome, x.expressao, mec_txt, (x.escopo or {}).get("texto", ""),
-                               f"{x.total_paginas} pág. / {x.total_documentos} doc." + (" (guardadas só as mais relevantes)" if x.truncada else ""),
-                               inv.aviso_cobertura(x.cobertura or {}) or "corpus do escopo pesquisável",
-                               (x.corpus or {}).get("assinatura", "")[:12]])
+            B.append(("nota", f"{len(execs)} execução(ões), da mais antiga para a mais recente. Resumo a seguir; o registro completo de "
+                              "cada execução vem depois. Campos que a versão que gravou a execução não registrava aparecem como "
+                              f"“{regx.NAO_REGISTRADO}”."))
+            B.append(("grade", (["Nº"] + regx.CABECALHO_RESUMO, [[str(n)] + regx.resumo_linha(x) for n, x in enumerate(execs, 1)])))
+            B.append(("nota", AVISO_CONTAGENS))
+            for n, x in enumerate(execs, 1):
+                B.append(("subsecao", f"Execução {n}: {x.estrategia_nome} (versão {x.estrategia_versao})"))
+                for titulo, campos in regx.secoes(x):
+                    B.append(("subsubsecao", titulo))
+                    B.append(("campos", campos))
                 av = inv.aviso_cobertura(x.cobertura or {})
                 if av:
-                    limitacoes.append(f"Execução de {x.criado_em:%d/%m/%Y %H:%M} ({x.estrategia_nome}): {av}")
+                    limitacoes.append(f"Execução {n} ({x.estrategia_nome}): {av}")
                 if x.truncada:
-                    limitacoes.append(f"Execução de {x.criado_em:%d/%m/%Y %H:%M}: só as {x.resultados_guardados} páginas mais bem pontuadas foram guardadas.")
-            B.append(("tabela", (["Data", "Estratégia", "Expressão", "Mecanismo", "Escopo", "Resultados", "Cobertura", "Corpus (assinatura)"], linhas)))
-            B.append(("nota", AVISO_CONTAGENS))
+                    limitacoes.append(f"Execução {n}: só as {x.resultados_guardados} páginas mais bem pontuadas foram guardadas.")
+            B.append(("nota", regx.AVISO))
         else:
             B.append(p_("Nenhuma execução registrada."))
 

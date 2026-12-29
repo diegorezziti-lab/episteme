@@ -514,6 +514,7 @@ export interface ExecucaoBusca {
   documentos_no_escopo: number | null; total_paginas: number; total_documentos: number; resultados_guardados: number; truncada: boolean;
   cobertura: Cobertura | null; aviso_cobertura: string | null; corpus: { assinatura: string; documentos: number; paginas_indexadas: number } | null;
   versao_episteme: string | null; revisao_esquema: string | null; duracao_ms: number | null; criado_em: string; reexecucao_de: string | null;
+  registro?: { titulo: string; campos: { rotulo: string; valor: string }[] }[];
   corpus_mudou?: boolean;
   paginas_acessiveis?: number; instantaneo_parcial?: boolean; parametros?: ParametrosExecucao;
 }

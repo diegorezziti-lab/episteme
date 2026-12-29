@@ -174,8 +174,8 @@ def test_comparador_vazio_parcial_e_diferencas(cliente):
     assert c["documentos_com_paginas"] == {"so_a": 2, "so_b": 1, "ambas": 1}
     assert "so_a" not in c and "não indicam qualidade" in c["aviso"]
     campos = {d["campo"]: d for d in c["diferencas"]}
-    assert campos["Expressão de busca"]["a"] == "alfa" and campos["Expressão de busca"]["b"] == "beta"
-    assert "Mecanismo" not in campos and "Corpus (assinatura)" not in campos
+    assert campos["Expressão original do pesquisador"]["a"] == "alfa" and campos["Expressão original do pesquisador"]["b"] == "beta"
+    assert "Mecanismo" not in campos and "Assinatura do corpus" not in campos
     # grupo agrupado por documento, todas as páginas do documento
     g = cliente.get(f"{url}/grupo", params={"a": xa["id"], "b": xb["id"], "grupo": "so_a"}).json()
     assert g["total_paginas"] == 2 and g["total_documentos"] == 2
@@ -386,7 +386,8 @@ def test_xlsx_estilos_efetivos_em_todas_as_celulas_e_abas():
     p = _partes(exportacao.xlsx(abas, "T"))
     est = p["xl/styles.xml"]
     xfs = _re.search(r"<cellXfs[^>]*>(.*?)</cellXfs>", est).group(1)
-    assert xfs.count('wrapText="1"') == 3 and xfs.count('vertical="top"') == 3 and xfs.count('applyAlignment="1"') == 3
+    # 008: 3 estilos + 3 cópias com quotePrefix (texto que parece fórmula)
+    assert xfs.count('wrapText="1"') == 6 and xfs.count('vertical="top"') == 6 and xfs.count('applyAlignment="1"') == 6
     assert "<cellStyles" in est
     for nome in ("xl/worksheets/sheet1.xml", "xl/worksheets/sheet2.xml"):
         f = p[nome]

@@ -77,6 +77,19 @@ def markdown(blocos: list[tuple]) -> str:
             linhas += [f"## {_md_esc(conteudo)}", ""]
         elif tipo == "subsecao":
             linhas += [f"### {_md_esc(conteudo)}", ""]
+        elif tipo == "subsubsecao":
+            linhas += [f"#### {_md_esc(conteudo)}", ""]
+        elif tipo == "campos":  # 008: pares rótulo/valor (detalhe de um registro)
+            for rot, val in conteudo:
+                linhas.append(f"- **{_md_esc(str(rot))}:** " + _md_esc(str(val)).replace("\n", "<br>"))
+            linhas.append("")
+        elif tipo == "grade":  # 008: tabela de verdade (no DOCX vira tabela do Word)
+            cab, linhas_t = conteudo
+            linhas.append("| " + " | ".join(_md_esc(str(c)) for c in cab) + " |")
+            linhas.append("|" + "---|" * len(cab))
+            for ln in linhas_t:
+                linhas.append("| " + " | ".join(_md_esc(str(c)).replace("\n", "<br>") for c in ln) + " |")
+            linhas.append("")
         elif tipo == "paragrafo":
             partes = []
             for s in conteudo:
@@ -133,6 +146,8 @@ _ESTILOS_DOCX = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="left"/><w:spacing w:after="240"/></w:pPr><w:rPr><w:b/><w:sz w:val="32"/></w:rPr></w:style>
 <w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:jc w:val="left"/><w:spacing w:before="240" w:after="120"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="26"/></w:rPr></w:style>
 <w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:jc w:val="left"/><w:spacing w:before="200" w:after="80"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="24"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:jc w:val="left"/><w:spacing w:before="160" w:after="60"/><w:outlineLvl w:val="2"/></w:pPr><w:rPr><w:b/><w:i/><w:sz w:val="22"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Celula"><w:name w:val="Célula de tabela"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="left"/></w:pPr><w:rPr><w:sz w:val="18"/></w:rPr></w:style>
 <w:style w:type="paragraph" w:styleId="CitacaoLonga"><w:name w:val="Citação longa (ABNT)"/><w:basedOn w:val="Normal"/><w:pPr><w:ind w:left="2268"/><w:spacing w:line="240" w:lineRule="auto" w:after="120"/></w:pPr><w:rPr><w:sz w:val="20"/></w:rPr></w:style>
 <w:style w:type="paragraph" w:styleId="Alerta"><w:name w:val="Pendência de integridade"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="left"/><w:pBdr><w:left w:val="single" w:sz="18" w:space="6" w:color="B42318"/></w:pBdr><w:spacing w:line="240" w:lineRule="auto" w:after="120"/></w:pPr><w:rPr><w:b/><w:color w:val="B42318"/><w:sz w:val="20"/></w:rPr></w:style>
 <w:style w:type="paragraph" w:styleId="NotaRastreio"><w:name w:val="Nota de rastreabilidade"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="left"/><w:spacing w:line="240" w:lineRule="auto" w:after="120"/></w:pPr><w:rPr><w:color w:val="595959"/><w:sz w:val="18"/></w:rPr></w:style>
@@ -168,6 +183,32 @@ def _par(segs: list[dict], estilo: str | None = None) -> str:
     return f"<w:p>{ppr}{''.join(_run(s) for s in segs)}</w:p>"
 
 
+_LARGURA_UTIL = 9071  # A4 com margens ABNT (3 cm + 2 cm), em twips
+
+
+def _tabela_docx(cab: list[str] | None, linhas: list[list[dict]], larguras: list[int] | None = None) -> str:
+    """Tabela real do Word (bordas simples, cabeçalho repetido em cada página, linhas que podem quebrar)."""
+    n = len(cab) if cab else (len(linhas[0]) if linhas else 1)
+    larg = larguras or [_LARGURA_UTIL // n] * n
+    borda = "".join(f'<w:{b} w:val="single" w:sz="4" w:space="0" w:color="999999"/>' for b in ("top", "left", "bottom", "right", "insideH", "insideV"))
+    out = [f'<w:tbl><w:tblPr><w:tblW w:w="{sum(larg)}" w:type="dxa"/><w:tblBorders>{borda}</w:tblBorders>'
+           '<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="60" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar>'
+           '</w:tblPr><w:tblGrid>' + "".join(f'<w:gridCol w:w="{w}"/>' for w in larg) + "</w:tblGrid>"]
+
+    def linha(celulas: list[dict], cabecalho: bool = False) -> str:
+        trpr = "<w:trPr><w:tblHeader/></w:trPr>" if cabecalho else ""
+        cs = "".join(f'<w:tc><w:tcPr><w:tcW w:w="{larg[i] if i < len(larg) else larg[-1]}" w:type="dxa"/>'
+                     + ('<w:shd w:val="clear" w:color="auto" w:fill="E7E6E6"/>' if cabecalho else "") + "</w:tcPr>"
+                     + _par([c], "Celula") + "</w:tc>" for i, c in enumerate(celulas))
+        return f"<w:tr>{trpr}{cs}</w:tr>"
+    if cab:
+        out.append(linha([_seg(c, negrito=True) for c in cab], True))
+    for ln in linhas:
+        out.append(linha(ln))
+    out.append("</w:tbl>")
+    return "".join(out) + _par([_seg("")])
+
+
 def docx(blocos: list[tuple], titulo: str = "Episteme") -> bytes:
     corpo: list[str] = []
     for tipo, conteudo in blocos:
@@ -177,6 +218,13 @@ def docx(blocos: list[tuple], titulo: str = "Episteme") -> bytes:
             corpo.append(_par([_seg(conteudo)], "Heading1"))
         elif tipo == "subsecao":
             corpo.append(_par([_seg(conteudo)], "Heading2"))
+        elif tipo == "subsubsecao":
+            corpo.append(_par([_seg(conteudo)], "Heading3"))
+        elif tipo == "campos":
+            corpo.append(_tabela_docx(None, [[_seg(str(r), negrito=True), _seg(str(v))] for r, v in conteudo], [2800, 6271]))
+        elif tipo == "grade":
+            cab, linhas_t = conteudo
+            corpo.append(_tabela_docx([str(c) for c in cab], [[_seg(str(c)) for c in ln] for ln in linhas_t]))
         elif tipo == "paragrafo":
             corpo.append(_par(conteudo))
         elif tipo == "citacao":
@@ -289,6 +337,9 @@ def _alerta(v) -> bool:
     return t.startswith(("SEM SUPORTE", "[RASCUNHO", "NÃO VERIFICADA", "BLOQUEADA"))
 
 
+_INICIO_FORMULA = set("=+-@\t\r")
+
+
 def xlsx(abas: list[tuple[str, list[str], list[list]]], titulo: str = "Episteme") -> bytes:
     """``abas``: [(nome, cabeçalho, linhas)]. Valores numéricos viram números; o resto, texto.
 
@@ -313,12 +364,19 @@ def xlsx(abas: list[tuple[str, list[str], list[list]]], titulo: str = "Episteme"
         '<border><left style="thin"><color rgb="FFC8CDD5"/></left><right style="thin"><color rgb="FFC8CDD5"/></right>'
         '<top style="thin"><color rgb="FFC8CDD5"/></top><bottom style="thin"><color rgb="FFC8CDD5"/></bottom><diagonal/></border></borders>'
         '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-        '<cellXfs count="3">'
+        '<cellXfs count="6">'
         '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1">'
         '<alignment horizontal="left" vertical="top" wrapText="1"/></xf>'
         '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">'
         '<alignment horizontal="left" vertical="top" wrapText="1"/></xf>'
         '<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">'
+        '<alignment horizontal="left" vertical="top" wrapText="1"/></xf>'
+        # 008: cópias dos 3 estilos com quotePrefix (texto que começa como fórmula continua texto ao editar)
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1" quotePrefix="1">'
+        '<alignment horizontal="left" vertical="top" wrapText="1"/></xf>'
+        '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1" quotePrefix="1">'
+        '<alignment horizontal="left" vertical="top" wrapText="1"/></xf>'
+        '<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1" quotePrefix="1">'
         '<alignment horizontal="left" vertical="top" wrapText="1"/></xf>'
         '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
         "</styleSheet>"
@@ -337,6 +395,9 @@ def xlsx(abas: list[tuple[str, list[str], list[list]]], titulo: str = "Episteme"
                      "Texto integral na exportação Markdown ou DOCX.]")
             notas.append([aba, ref, len(t), "texto cortado no limite de caracteres da célula do Excel (marcado no fim da célula)"])
             t = t[: LIMITE_CELULA - len(aviso)] + aviso
+        # 008: texto nunca vira fórmula. Célula inlineStr não é avaliada; quotePrefix mantém o texto ao editar/colar.
+        if t[:1] in _INICIO_FORMULA:
+            estilo += 3
         return f'<c r="{ref}" s="{estilo}" t="inlineStr"><is><t xml:space="preserve">{escape(t)}</t></is></c>'
 
     def folha(nome_aba: str, cab: list, linhas: list[list], verificar: bool) -> str:
