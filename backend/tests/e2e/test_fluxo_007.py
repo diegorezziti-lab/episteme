@@ -203,7 +203,7 @@ def test_fluxo_007(tmp_path, capturas, monkeypatch):  # noqa: F811
             expect(p.locator(".grupo-busca").first).to_be_visible()
             p.get_by_label("Comparar com").select_option(xs[1]["id"])
             cmp = p.get_by_role("region", name="Comparação entre execuções")
-            expect(cmp).to_contain_text("Expressão de busca")  # diferenças de parâmetros
+            expect(cmp).to_contain_text("Expressão original do pesquisador")  # diferenças de parâmetros (rótulo PT-BR)
             expect(cmp.get_by_role("tab", name="Só na execução A", exact=False)).to_have_attribute("aria-selected", "true")
             cmp.locator(".lista-comparacao summary").first.click()
             expect(cmp.locator(".lista-comparacao a.chip").first).to_be_visible()

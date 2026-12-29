@@ -575,4 +575,9 @@ ul.linha-chips { list-style: none; padding-left: 0; }
 @media (max-width: 1100px) { .duas-colunas { grid-template-columns: minmax(0, 1fr); } }
 
 /* 008: títulos das seções do registro de execução e do comparador */
-.subtitulo-secao { font-size: 0.95rem; font-weight: 600; margin: 0 0 0.25rem; color: var(--texto-secundario, inherit); }
+.subtitulo-secao { font-size: 0.95rem; font-weight: 600; margin: 0 0 0.25rem; color: var(--cor-texto-suave); }
+.campo-similaridade { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-left: 0.4rem; }
+.entrada.invalida { border-color: var(--cor-perigo); }
+.erro-campo { color: var(--cor-perigo); font-size: 0.85rem; }
+.comparacao .tabela-resumo { width: 100%; table-layout: fixed; }
+.comparacao .tabela-resumo th, .comparacao .tabela-resumo td { overflow-wrap: anywhere; word-break: break-word; }

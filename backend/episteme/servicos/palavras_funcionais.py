@@ -54,24 +54,51 @@ def consulta_natural(consulta: str) -> bool:
     return True
 
 
+def _funcionais_em_frase(t: str) -> list[str]:
+    return [p for p in re.findall(r"[^\W_]+", t[1:-1] if len(t) > 1 else "", flags=re.UNICODE) if eh_funcional(p)]
+
+
 def remover(consulta: str) -> dict:
-    """Devolve ``{"consulta", "ignoradas", "aplicado", "motivo"}``; nunca altera frases entre aspas."""
+    """Devolve ``{"consulta", "ignoradas", "aplicado", "motivo", "situacao", "preservadas"}``; nunca altera
+    frases entre aspas.
+
+    008 (§5.4): ``situacao`` distingue ``removidas`` (alguma retirada), ``preservadas_sintaxe`` (há
+    palavras funcionais, mas dentro de frases entre aspas, com prefixo ou numa expressão com operadores) e
+    ``nenhuma`` (não há palavra funcional). ``preservadas`` lista cada uma com o motivo."""
     consulta = (consulta or "").strip()
+    tokens = _RE.findall(consulta)
+    preservadas: list[dict] = []
+    for t in tokens:
+        if t[0] in "\"“":
+            preservadas += [{"palavra": p, "motivo": "dentro de frase entre aspas"} for p in _funcionais_em_frase(t)]
     if not consulta_natural(consulta):
-        return {"consulta": consulta, "ignoradas": [], "aplicado": False,
-                "motivo": "expressão com operadores, parênteses ou negação: preservada como escrita"}
+        for t in tokens:
+            if t[0] not in "\"“" and t not in OPERADORES and eh_funcional(t.lstrip("-(").rstrip(")")):
+                preservadas.append({"palavra": t.strip("()-"), "motivo": "expressão com operadores, parênteses ou negação"})
+        return {"consulta": consulta, "ignoradas": [], "aplicado": False, "preservadas": preservadas,
+                "situacao": "preservadas_sintaxe" if preservadas else "nenhuma",
+                "motivo": "expressão com operadores, parênteses ou negação: preservada como escrita"
+                          + ("" if preservadas else "; não há palavra funcional nela")}
     manter, ignoradas = [], []
-    for t in _RE.findall(consulta):
+    for t in tokens:
         if t[0] not in "\"“" and not t.endswith("*") and eh_funcional(t):
             ignoradas.append(t)
         else:
+            if t[0] not in "\"“" and t.endswith("*") and eh_funcional(t[:-1]):
+                preservadas.append({"palavra": t, "motivo": "termo com prefixo (*)"})
             manter.append(t)
     if not ignoradas:
-        return {"consulta": consulta, "ignoradas": [], "aplicado": False, "motivo": "nenhuma palavra funcional na consulta"}
+        if preservadas:
+            return {"consulta": consulta, "ignoradas": [], "aplicado": False, "preservadas": preservadas, "situacao": "preservadas_sintaxe",
+                    "motivo": "palavras funcionais só dentro de frases entre aspas ou com prefixo: preservadas pela sintaxe"}
+        return {"consulta": consulta, "ignoradas": [], "aplicado": False, "preservadas": [], "situacao": "nenhuma",
+                "motivo": "nenhuma palavra funcional na consulta"}
     if not manter:
-        return {"consulta": consulta, "ignoradas": [], "aplicado": False,
+        return {"consulta": consulta, "ignoradas": [], "aplicado": False, "situacao": "preservadas_sintaxe",
+                "preservadas": [{"palavra": p, "motivo": "a consulta só tem palavras funcionais"} for p in ignoradas],
                 "motivo": "a consulta só tem palavras funcionais: preservada como escrita"}
-    return {"consulta": " ".join(manter), "ignoradas": ignoradas, "aplicado": True, "motivo": None}
+    return {"consulta": " ".join(manter), "ignoradas": ignoradas, "aplicado": True, "motivo": None,
+            "situacao": "removidas", "preservadas": preservadas}
 
 
 def operadores_minusculos(consulta: str) -> list[str]:

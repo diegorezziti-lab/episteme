@@ -222,3 +222,92 @@ def test_xlsx_texto_que_parece_formula_continua_texto(cliente):
     b = exportacao.xlsx([("T", ["A"], [["=1+1"], ["+SOMA(A1)"], ["-2+3"], ["@x"], ["normal"], [5]])])
     f = _xlsx(b)["xl/worksheets/sheet1.xml"]
     assert f.count('t="inlineStr"') == 6 and "<v>5</v>" in f and "<f>" not in f
+
+
+# ------------------------------------------------------------------ §5.4: diagnóstico de palavras funcionais e operadores
+def test_palavras_funcionais_situacoes_distintas():
+    from episteme.servicos import palavras_funcionais as pf
+
+    r = pf.remover('"saúde mental dos policiais"')
+    assert r["situacao"] == "preservadas_sintaxe" and not r["aplicado"]
+    assert r["preservadas"] == [{"palavra": "dos", "motivo": "dentro de frase entre aspas"}]
+    assert "nenhuma palavra funcional" not in r["motivo"]
+    r = pf.remover('"saúde mental" AND policiais NOT bombeiros')
+    assert r["situacao"] == "nenhuma" and r["consulta"] == '"saúde mental" AND policiais NOT bombeiros'
+    r = pf.remover('policiais AND saúde OR "estresse do trabalho"')
+    assert r["situacao"] == "preservadas_sintaxe" and {"palavra": "do", "motivo": "dentro de frase entre aspas"} in r["preservadas"]
+    r = pf.remover("saúde mental dos policiais")
+    assert r["situacao"] == "removidas" and r["ignoradas"] == ["dos"] and r["consulta"] == "saúde mental policiais"
+    r = pf.remover("estresse policial")
+    assert r["situacao"] == "nenhuma" and r["preservadas"] == []
+    r = pf.remover('"saúde dos policiais" e estresse')
+    assert r["situacao"] == "removidas" and r["ignoradas"] == ["e"] and r["preservadas"][0]["palavra"] == "dos"
+
+
+def _busca(cliente, q, **kw):
+    r = cliente.post("/api/busca", json={"consulta": q, "escopo": "biblioteca", **kw})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _paginas(resp) -> set[tuple[str, int]]:
+    return {(x["documento_id"], x["pagina"]) for x in resp["resultados"]}
+
+
+def test_operadores_booleanos_contra_conjunto_conhecido(cliente):
+    """Conjunto conhecido: cada página tem um conteúdo controlado; as respostas são comparadas página a página."""
+    paginas = [
+        ["A saúde mental dos policiais militares exige cuidado."],               # 1: frase + policiais
+        ["Saúde mental de bombeiros e de policiais em ocorrências."],            # 2: frase + policiais + bombeiros
+        ["Policiais relatam estresse; a saúde é tema, mas não a mental."],       # 3: policiais, sem a frase
+        ["Bombeiros e saúde mental no atendimento pré-hospitalar."],             # 4: frase + bombeiros
+        ["Texto sem relação com o tema pesquisado."],                            # 5
+    ]
+    did = importar(cliente, "booleano.pdf", gerar_pdf(paginas))["documento_id"]
+    indexar(cliente)
+    t = did
+
+    def conj(q, **kw):
+        return {pg for tt, pg in _paginas(_busca(cliente, q, **kw)) if tt == t}
+    assert conj('"saúde mental" AND policiais NOT bombeiros') == {1}
+    assert conj('"saúde mental" AND policiais') == {1, 2}
+    assert conj('"saúde mental" OR estresse') == {1, 2, 3, 4}
+    assert conj('policiais NOT bombeiros') == {1, 3}
+    assert conj('"saúde mental" NOT (policiais OR bombeiros)') == set()
+    assert conj('"saude mental" E policiais NAO bombeiros') == {1}  # operadores em português, sem acento
+    # com "ignorar palavras funcionais" ligado, a expressão booleana fica idêntica e o resultado também
+    r = _busca(cliente, '"saúde mental" AND policiais NOT bombeiros', ignorar_funcionais=True)
+    assert {pg for tt, pg in _paginas(r) if tt == t} == {1}
+    assert r["palavras_funcionais"]["situacao"] == "nenhuma"
+    r = _busca(cliente, '"saúde mental dos policiais"', ignorar_funcionais=True)
+    assert {pg for tt, pg in _paginas(r) if tt == t} == {1}
+    assert r["palavras_funcionais"]["situacao"] == "preservadas_sintaxe"
+
+
+# ------------------------------------------------------------------ §5.3: ordenação real na semântica/híbrida
+from test_007 import _instalar, injetado, sem_env  # noqa: E402,F401  (fixtures reutilizadas)
+
+
+def _semantica_pronta(cliente, cfg, paginas_por_doc):
+    _instalar(cfg, "unico")
+    for n, pags in enumerate(paginas_por_doc):
+        importar(cliente, f"s{n}.pdf", gerar_pdf([[t] for t in pags]))
+    indexar(cliente)
+    assert cliente.put("/api/semantica/configuracao", json={"ativa": True}).status_code == 200
+    cliente.post("/api/semantica/indexar", json={"tipo": "biblioteca"})
+    cliente.app.state.semantica.processar_pendentes()
+
+
+def test_ordenacao_por_pagina_na_hibrida(cliente, cfg, injetado, sem_env):  # noqa: F811
+    _semantica_pronta(cliente, cfg, [["saúde mental de policiais", "estresse policial", "apoio psicológico a policiais"],
+                                     ["policiais e saúde", "saúde mental no trabalho"]])
+    for mec in ("hibrido", "semantico"):
+        rel = _busca(cliente, "saúde mental de policiais", mecanismo=mec)
+        pag = _busca(cliente, "saúde mental de policiais", mecanismo=mec, ordem="pagina")
+        assert rel["ordem"] == "relevancia" and pag["ordem"] == "pagina"
+        chaves = [(x["documento_id"], x["pagina"]) for x in pag["resultados"]]
+        assert chaves == sorted(chaves) and len(chaves) == rel["total"]
+        assert {(x["documento_id"], x["pagina"]) for x in rel["resultados"]} == set(chaves)
+        # a posição por relevância continua informada, igual nas duas ordens
+        pos = {(x["documento_id"], x["pagina"]): x["posicao"] for x in rel["resultados"]}
+        assert all(pos[(x["documento_id"], x["pagina"])] == x["posicao"] for x in pag["resultados"])

@@ -205,7 +205,11 @@ export interface DiagnosticoRecuperacao {
 }
 export interface FiltrosRecuperacao { ignorar_funcionais?: boolean; ocultar_tipos?: string[]; exigir_termo?: boolean; similaridade_minima?: number }
 export interface Filtragem { filtros?: FiltrosRecuperacao; descricao?: string[]; antes: number; depois: number; ocultadas: Record<string, number>; ocultar_tipos?: string[] }
-export interface PalavrasFuncionais { consulta: string; ignoradas: string[]; aplicado: boolean; motivo: string | null }
+export interface PalavrasFuncionais {
+  consulta: string; ignoradas: string[]; aplicado: boolean; motivo: string | null;
+  /** 008: removidas | preservadas_sintaxe | nenhuma (ausente em registros anteriores) */
+  situacao?: "removidas" | "preservadas_sintaxe" | "nenhuma"; preservadas?: { palavra: string; motivo: string }[];
+}
 
 export interface ResultadoBusca {
   tipo_pagina?: TipoPagina;

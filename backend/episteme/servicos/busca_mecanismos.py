@@ -34,7 +34,8 @@ def escopo_documentos(s: Session, projeto_id: str | None, documentos: list[str] 
 
 def buscar(s: Session, consulta: str, mecanismo: str, ctx: Any, *, projeto_id: str | None = None,
            documentos: list[str] | None = None, k: int | None = None, limite: int = 50, deslocamento: int = 0,
-           agrupar: bool = False, ordenar_grupos: str = "relevancia", filtros: dict | None = None) -> dict:
+           agrupar: bool = False, ordenar_grupos: str = "relevancia", filtros: dict | None = None,
+           ordem_paginas: bool = False) -> dict:
     from episteme.servicos import filtros_recuperacao as fr  # noqa: PLC0415
     from episteme.servicos import palavras_funcionais, tipo_pagina  # noqa: PLC0415
 
@@ -80,7 +81,9 @@ def buscar(s: Session, consulta: str, mecanismo: str, ctx: Any, *, projeto_id: s
         exibidas = [p for g in visiveis for p in sorted(g["paginas"], key=lambda x: x.pagina)[:100]]
     else:
         visiveis = []
-        exibidas = paginas[off:off + lim]
+        # 008 (§5.3): ordenação real também na semântica/híbrida (a posição por relevância continua informada)
+        base = sorted(paginas, key=lambda x: (x.documento_id, x.pagina)) if ordem_paginas else paginas
+        exibidas = base[off:off + lim]
 
     snippets: dict[int, str] = {}
     sem_trecho = [p.pagina_id for p in exibidas if p.trecho is None and p.pagina_id is not None]
@@ -126,7 +129,7 @@ def buscar(s: Session, consulta: str, mecanismo: str, ctx: Any, *, projeto_id: s
         "itens": [{"tipo": i["tipo"], "texto": i["texto"], "palavras": i["palavras"], "prefixo": i["prefixo"]} for i in prep.itens],
         "expressao_fts": expressao_fts, "termos": [], "total": len(paginas), "total_paginas": len(paginas),
         "total_documentos": len({p.documento_id for p in paginas}), "total_ocorrencias": None, "contagem_parcial": False,
-        "agrupado": agrupar, "cobertura": busca.cobertura(s, projeto_id, documentos),
+        "agrupado": agrupar, "ordem": "pagina" if ordem_paginas and not agrupar else "relevancia", "cobertura": busca.cobertura(s, projeto_id, documentos),
         "cobertura_semantica": par.get("cobertura_semantica"), "limite_operacional": resp.limite_operacional,
         "parametros": {k: par.get(k) for k in ("k", "modelo", "revisao_modelo", "fusao", "consulta_semantica", "processador")},
         "aviso": AVISO,

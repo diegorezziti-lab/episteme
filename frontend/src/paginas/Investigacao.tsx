@@ -527,8 +527,8 @@ function ResumoExecucao({ x }: { x: ExecucaoBusca }) {
       {cob && cob.documentos_indexados < cob.documentos_no_escopo && <div className="aviso atencao margem-topo" role="note">Índice semântico incompleto: {cob.documentos_indexados} de {cob.documentos_no_escopo} documento(s) do escopo estavam indexados. Documentos não indexados não aparecem na parte semântica.</div>}
       {x.corpus_mudou && <div className="aviso informacao margem-topo" role="note">O corpus deste escopo mudou desde esta execução (documentos novos, removidos ou reindexados). Os resultados abaixo são o registro histórico; reexecute para comparar.</div>}
       {x.aviso_cobertura && <div className="aviso atencao margem-topo" role="note">{x.aviso_cobertura}</div>}
-      {x.parametros?.filtros && <p className="margem-topo"><strong>Opções de recuperação registradas:</strong> {(x.parametros.filtragem?.descricao ?? []).join("; ")}.</p>}
-      <ResumoRecuperacao filtragem={x.parametros?.filtragem} funcionais={x.parametros?.palavras_funcionais} diagnostico={x.parametros?.diagnostico} mecanismo={x.mecanismo} />
+      {x.parametros?.filtros && <p className="margem-topo"><strong>Opções de recuperação registradas:</strong> {(x.parametros.filtragem?.descricao ?? []).join("; ") || "nenhuma ativa"}.</p>}
+      <ResumoRecuperacao filtragem={x.parametros?.filtragem} funcionais={x.parametros?.palavras_funcionais} diagnostico={x.parametros?.diagnostico} mecanismo={x.mecanismo} historico />
       <details className="margem-topo">
         <summary>Registro técnico da execução</summary>
         {x.instantaneo_parcial && <p className="subtitulo">Todas as {x.total_paginas} páginas estão acessíveis. As {x.resultados_guardados} primeiras têm trecho gravado no momento da execução; as demais têm o trecho recuperado ao abrir, a partir do texto atual, com a comparação página a página e os mecanismos que as encontraram; ao classificar ou vincular uma delas, o trecho é preservado nesse momento e marcado como tal.</p>}

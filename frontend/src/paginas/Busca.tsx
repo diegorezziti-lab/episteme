@@ -277,12 +277,14 @@ export function Busca({ q, escopo: escopoRota, docs, agrupar = false, ordem = "r
           {resp.total > 0 && (
             <div className="grupo-botoes" style={{ marginBottom: 8 }}>
               <label className="caixa"><input type="checkbox" checked={agrupar} onChange={(e) => mudarExibicao({ agrupar: e.target.checked })} /> Agrupar por documento</label>
-              <label className="caixa" htmlFor="ordem-busca">Ordenar
-                <select id="ordem-busca" className="entrada" style={{ width: "auto" }} value={ordem} onChange={(e) => mudarExibicao({ ordem: e.target.value })} disabled={agrupar || !!resp.mecanismo}>
-                  <option value="relevancia">por relevância</option>
-                  <option value="pagina">por documento e página</option>
-                </select>
-              </label>
+              {!agrupar ? (
+                <label className="caixa" htmlFor="ordem-busca">Ordenar
+                  <select id="ordem-busca" className="entrada" style={{ width: "auto" }} value={ordem} onChange={(e) => mudarExibicao({ ordem: e.target.value })}>
+                    <option value="relevancia">{resp.mecanismo === "semantico" ? "por proximidade (modelo)" : resp.mecanismo === "hibrido" ? "pela fusão (RRF)" : "por relevância"}</option>
+                    <option value="pagina">por documento e página</option>
+                  </select>
+                </label>
+              ) : <span className="subtitulo">Ordem: documentos conforme o seletor ao lado; páginas em ordem crescente dentro de cada documento.</span>}
               {agrupar && resp.grupos && (
                 <>
                   <label className="caixa" htmlFor="ordem-grupos">Documentos
@@ -295,7 +297,6 @@ export function Busca({ q, escopo: escopoRota, docs, agrupar = false, ordem = "r
                   </label>
                   <button className="botao discreto" onClick={() => salvarRecolhidos(new Set())}>Expandir todos</button>
                   <button className="botao discreto" onClick={() => salvarRecolhidos(new Set(resp.grupos!.map((g) => g.documento_id)))}>Recolher todos</button>
-                  <span className="subtitulo">Páginas em ordem dentro de cada documento.</span>
                 </>
               )}
             </div>
