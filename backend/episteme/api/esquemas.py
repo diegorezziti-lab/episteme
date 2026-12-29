@@ -351,4 +351,5 @@ class BuscaEntrada(BaseModel):
     ignorar_funcionais: bool = False
     ocultar_tipos: list[str] = Field(default_factory=list, max_length=2)
     exigir_termo: bool = False
+    termos_discriminativos: bool = False  # 008
     similaridade_minima: float | None = Field(default=None, gt=0, lt=1)

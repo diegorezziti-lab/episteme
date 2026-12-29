@@ -200,11 +200,12 @@ export interface TipoPagina { tipo: "referencias" | "pre_textual" | "corpo"; mot
 export interface DiagnosticoRecuperacao {
   composicao?: { so_lexical: number; so_semantico: number; ambos: number };
   similaridade?: { paginas: number; maxima: number; mediana: number; minima: number };
-  termos_consulta?: { paginas_semanticas: number; com_algum_termo: number; por_termo: { termo: string; paginas: number }[] };
+  termos_consulta?: { paginas_semanticas: number; com_algum_termo: number; com_termo_discriminativo?: number; paginas_biblioteca?: number;
+    por_termo: { termo: string; paginas: number; paginas_biblioteca?: number; idf?: number | null; discriminativo?: boolean }[] };
   aviso_termos?: string;
 }
-export interface FiltrosRecuperacao { ignorar_funcionais?: boolean; ocultar_tipos?: string[]; exigir_termo?: boolean; similaridade_minima?: number }
-export interface Filtragem { filtros?: FiltrosRecuperacao; descricao?: string[]; antes: number; depois: number; ocultadas: Record<string, number>; ocultar_tipos?: string[] }
+export interface FiltrosRecuperacao { ignorar_funcionais?: boolean; ocultar_tipos?: string[]; exigir_termo?: boolean; termos_discriminativos?: boolean; similaridade_minima?: number }
+export interface Filtragem { filtros?: FiltrosRecuperacao; descricao?: string[]; antes: number; depois: number; ocultadas: Record<string, number>; ocultar_tipos?: string[]; termos_discriminativos?: string[]; aviso_discriminativos?: string }
 export interface PalavrasFuncionais {
   consulta: string; ignoradas: string[]; aplicado: boolean; motivo: string | null;
   /** 008: removidas | preservadas_sintaxe | nenhuma (ausente em registros anteriores) */

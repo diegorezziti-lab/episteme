@@ -16,9 +16,21 @@ Regras (escolhidas para errar para o lado de "corpo"):
   CONTENTS com ao menos 4 linhas terminadas em número de página, AGRADECIMENTOS, DEDICATÓRIA, LISTA DE…);
 - todo o resto: "corpo" (texto não identificado como referências nem pré-textual).
 
-Limitações declaradas: cabeçalhos/rodapés repetidos e metadados de publicação (ISSN, "Recebido em")
-dividem a página com o texto do artigo e não são classificados como tipo de página; páginas de
-referências sem nenhuma entrada no formato SOBRENOME, X. (ex.: estilo numérico [1]) continuam "corpo".
+Versão 2 das regras (PROMPT 008, §6.1):
+
+- entradas também no estilo autor-data em linha ("Silva, A. B., & Souza, C. (2019).") e numérico
+  ("[12] Silva AB," / "12. Silva AB,"), e linhas com DOI;
+- cabeçalhos e rodapés repetidos (linhas iguais, a menos dos números, no topo ou no pé das páginas
+  vizinhas do mesmo documento) são desconsiderados antes de contar linhas;
+- página MISTA: texto do corpo seguido do título de referências e de entradas (ou entradas no topo,
+  continuando a lista anterior, seguidas de texto). Fica com o tipo "mista", que NÃO é ocultado pelo
+  filtro de referências (tem texto do corpo); o motivo diz o que foi visto;
+- continuação: página sem título, mas com entradas de referência, logo depois de uma página de
+  referências ou mista do mesmo documento, é "referencias" com o motivo "continuação da página N".
+
+Limitações declaradas: metadados de publicação (ISSN, "Recebido em") dividem a página com o texto do
+artigo e não são classificados; listas sem nenhum dos formatos de entrada acima continuam "corpo";
+a continuação só olha a página anterior imediata.
 """
 
 from __future__ import annotations
@@ -28,9 +40,10 @@ import re
 TIPOS = {
     "referencias": "provável lista de referências",
     "pre_textual": "provável página pré-textual",
+    "mista": "provável página mista (corpo do texto e parte de uma lista de referências)",
     "corpo": "corpo do texto (não identificado como referências nem pré-textual)",
 }
-VERSAO_REGRAS = 1
+VERSAO_REGRAS = 2
 
 _TITULO_REF = re.compile(r"^\s*(\d+(\.\d+)*\s*)?(REFER[ÊE]NCIAS(\s+BIBLIOGR[ÁA]FICAS)?|BIBLIOGRAFIA|REFERENCES|BIBLIOGRAPHY|OBRAS\s+CITADAS"
                          r"|Refer[êe]ncias(\s+bibliogr[áa]ficas)?|Bibliografia|References|Bibliography)\s*$")
@@ -49,22 +62,101 @@ _TITULO_PRE = re.compile(r"^\s*(AGRADECIMENTOS?|DEDICAT[ÓO]RIA|EP[ÍI]GRAFE|ACK
 LIMITE_PRE_TEXTUAL = 15
 
 
-def classificar(texto: str | None, numero: int) -> tuple[str, str | None]:
-    """(tipo, motivo). ``motivo`` explica a regra que identificou o tipo; None para "corpo"."""
-    linhas = [ln for ln in (texto or "").splitlines() if ln.strip()]
+# 008: estilo autor-data em linha e numérico; DOI
+_APA = re.compile(r"[A-ZÀ-Ý][a-zà-ÿ'’\-]+,\s+(?:[A-ZÀ-Ý]\.\s*){1,3}(?:,\s*(?:&|and|e)?\s*|\s*\((?:19|20)\d\d[a-z]?\)|\s*&)")
+_NUMERICA = re.compile(r"^\s*(\[\d{1,3}\]|\d{1,3}\.)\s+[A-ZÀ-Ý][A-Za-zà-ÿ'’\-]+,?\s+[A-Z]{1,3}[,.\s]")
+_DOI = re.compile(r"\bdoi\b|doi\.org/|\b10\.\d{4,9}/", re.IGNORECASE)
+_ANO_PAREN = re.compile(r"\((?:19|20)\d\d[a-z]?\)")
+
+
+def _entrada(ln: str) -> bool:
+    return bool(_ENTRADA.match(ln) or _NUMERICA.match(ln) or _APA.match(ln.lstrip()))
+
+
+def _sinais(ln: str) -> int:
+    """Quantos indícios de referência a linha tem (entrada no início, entrada em linha, DOI)."""
+    return int(_entrada(ln)) + len(_APA.findall(ln)) // 2 + int(bool(_DOI.search(ln)))
+
+
+def _chave_linha(ln: str) -> str:
+    return re.sub(r"\d+", "#", ln.strip().casefold())
+
+
+def remover_repetidas(linhas: list[str], vizinhas: list[str | None]) -> tuple[list[str], int]:
+    """Tira do topo e do pé (até 2 linhas de cada lado) as linhas que se repetem, a menos dos números,
+    no topo ou no pé de uma página vizinha (cabeçalho/rodapé corrido)."""
+    topo: set[str] = set()
+    pe: set[str] = set()
+    for v in vizinhas:
+        if v:
+            ls = [x for x in v.splitlines() if x.strip()]
+            topo.update(_chave_linha(x) for x in ls[:3])
+            pe.update(_chave_linha(x) for x in ls[-3:])
+    if not topo:
+        return linhas, 0
+    # cabeçalho se compara com o topo das vizinhas; rodapé, com o pé (texto corrido não se confunde)
+    ini, fim = 0, len(linhas)
+    while ini < min(2, fim) and _chave_linha(linhas[ini]) in topo and len(linhas[ini]) <= 120:
+        ini += 1
+    while fim > ini and len(linhas) - fim < 2 and _chave_linha(linhas[fim - 1]) in pe and len(linhas[fim - 1]) <= 120:
+        fim -= 1
+    return linhas[ini:fim], ini + len(linhas) - fim
+
+
+def _prosa(ln: str) -> bool:
+    return len(ln.strip()) >= 40 and not _sinais(ln) and not _ANO.search(ln)
+
+
+def _densa(linhas: list[str], texto: str) -> tuple[bool, int]:
+    entradas = sum(1 for ln in linhas if _entrada(ln))
+    sinais = sum(_sinais(ln) for ln in linhas)
+    anos = len(_ANO.findall(texto))
+    if entradas >= 4 and entradas / len(linhas) >= 0.2 and anos >= 3:
+        return True, entradas
+    # entradas quebradas em várias linhas (colunas): densidade de indícios + anos entre parênteses ou DOI
+    if sinais >= 5 and sinais / len(linhas) >= 0.15 and anos >= 3 and (len(_ANO_PAREN.findall(texto)) >= 3 or len(_DOI.findall(texto)) >= 2):
+        return True, entradas
+    return False, entradas
+
+
+def classificar(texto: str | None, numero: int, anterior: str | None = None, seguinte: str | None = None,
+                tipo_anterior: str | None = None) -> tuple[str, str | None]:
+    """(tipo, motivo). ``motivo`` explica a regra que identificou o tipo; None para "corpo".
+    ``anterior``/``seguinte``: texto das páginas vizinhas do mesmo documento (cabeçalhos/rodapés);
+    ``tipo_anterior``: tipo da página anterior (continuação de lista)."""
+    brutas = [ln for ln in (texto or "").splitlines() if ln.strip()]
+    if not brutas:
+        return "corpo", None
+    linhas, repetidas = remover_repetidas(brutas, [anterior, seguinte])
     if not linhas:
         return "corpo", None
-    entradas = sum(1 for ln in linhas if _ENTRADA.match(ln))
-    anos = len(_ANO.findall(texto or ""))
+    txt = "\n".join(linhas)
+    obs = f" ({repetidas} linha(s) de cabeçalho/rodapé repetido desconsiderada(s))" if repetidas else ""
     for i, ln in enumerate(linhas):
-        if _TITULO_REF.match(ln) and sum(1 for x in linhas[i + 1:] if _ENTRADA.match(x)) >= 2:
-            return "referencias", f"título “{ln.strip()}” seguido de entradas de referência"
-    if entradas >= 4 and entradas / len(linhas) >= 0.2 and anos >= 3:
-        return "referencias", f"{entradas} de {len(linhas)} linhas começam como entrada de referência (SOBRENOME, X.)"
+        if _TITULO_REF.match(ln) and sum(1 for x in linhas[i + 1:] if _entrada(x)) >= 2:
+            prosa_antes = sum(1 for x in linhas[:i] if _prosa(x))
+            if prosa_antes >= 3 and prosa_antes >= 0.25 * len(linhas):
+                return "mista", f"{prosa_antes} linha(s) de texto antes do título “{ln.strip()}” e das entradas de referência{obs}"
+            return "referencias", f"título “{ln.strip()}” seguido de entradas de referência{obs}"
+    densa, entradas = _densa(linhas, txt)
+    if densa:
+        return "referencias", f"{entradas} de {len(linhas)} linhas começam como entrada de referência{obs}" if entradas >= 4 else \
+            f"indícios de referência em {sum(1 for x in linhas if _sinais(x))} de {len(linhas)} linhas, com anos e DOI{obs}"
+    if tipo_anterior in ("referencias", "mista"):
+        # continuação: entradas no começo da página, logo depois de uma página de referências
+        topo = linhas[: max(4, len(linhas) // 2)]
+        ent_topo = sum(1 for x in topo if _entrada(x))
+        if ent_topo >= 2 and len(_ANO.findall("\n".join(topo))) >= 2:
+            depois = linhas[len(topo):]
+            prosa_depois = sum(1 for x in depois if _prosa(x))
+            ent_depois = sum(1 for x in depois if _entrada(x))
+            if prosa_depois >= 3 and ent_depois == 0:
+                return "mista", f"entradas de referência no topo, continuando a página {numero - 1}, seguidas de {prosa_depois} linha(s) de texto{obs}"
+            return "referencias", f"continuação da lista de referências da página {numero - 1} ({ent_topo} entrada(s) no topo){obs}"
     if numero <= LIMITE_PRE_TEXTUAL:
-        if _CATALOGO.search(texto or ""):
+        if _CATALOGO.search(txt):
             return "pre_textual", "ficha catalográfica"
-        if _ISBN.search(texto or "") and _DIREITOS.search(texto or ""):
+        if _ISBN.search(txt) and _DIREITOS.search(txt):
             return "pre_textual", "página de créditos (ISBN e direitos reservados)"
         for i, ln in enumerate(linhas):
             if _TITULO_SUMARIO.match(ln) and sum(1 for x in linhas[i + 1:] if _LINHA_SUMARIO.search(x)) >= 4:
@@ -74,35 +166,45 @@ def classificar(texto: str | None, numero: int) -> tuple[str, str | None]:
     return "corpo", None
 
 
-_CACHE: dict[tuple[int, str | None], tuple[str, str | None]] = {}
+_CACHE: dict[tuple, tuple[str, str | None]] = {}
 _CACHE_MAX = 200_000  # só o resultado (tipo, motivo) fica em memória, não o texto
 
 
-def _cache(pagina_id: int, impressao: str | None, numero: int, texto: str) -> tuple[str, str | None]:
-    if impressao is None:  # sem identificação do texto: não há como invalidar, calcula sempre
-        return classificar(texto, numero)
-    ch = (pagina_id, impressao)
-    r = _CACHE.get(ch)
-    if r is None:
-        if len(_CACHE) >= _CACHE_MAX:
-            _CACHE.clear()
-        r = _CACHE[ch] = classificar(texto, numero)
-    return r
-
-
 def classificar_paginas(s, ids: list[int]) -> dict[int, tuple[str, str | None]]:
-    """Tipo provável de cada página (por id), lendo o texto atual. Cache em memória por
-    (id, impressão do texto): reindexar a página invalida a entrada."""
+    """Tipo provável de cada página (por id), lendo o texto atual dela e das vizinhas (cabeçalhos,
+    continuação). Cache em memória por (id, impressões da página e das vizinhas, versão das regras):
+    reindexar qualquer uma invalida a entrada."""
+    import json
+
     from sqlalchemy import text as sql
 
     out: dict[int, tuple[str, str | None]] = {}
     ids = [i for i in dict.fromkeys(ids) if i is not None]
-    for i in range(0, len(ids), 500):
-        lote = ids[i:i + 500]
-        ps = {f"i{n}": v for n, v in enumerate(lote)}
-        for pid, numero, imp, txt in s.execute(sql(
-                f"SELECT id, numero, impressao, texto FROM pagina WHERE id IN ({', '.join(':' + k for k in ps)})"), ps).all():
-            out[pid] = _cache(pid, imp, numero, txt or "")
+    for i in range(0, len(ids), 400):
+        lote = ids[i:i + 400]
+        alvo = s.execute(sql("SELECT p.id, p.documento_id, p.numero, p.impressao, p.texto FROM pagina p "
+                             "WHERE p.id IN (SELECT value FROM json_each(:ids))"), {"ids": json.dumps(lote)}).all()
+        # vizinhas: página anterior (e a anterior a ela, para o tipo da anterior) e a seguinte
+        chaves = {(d, n + k) for _, d, n, _, _ in alvo for k in (-2, -1, 1)} - {(d, n) for _, d, n, _, _ in alvo}
+        viz: dict[tuple[str, int], tuple[str | None, str]] = {(d, n): (imp, t or "") for _, d, n, imp, t in alvo}
+        if chaves:
+            for d, n, imp, t in s.execute(sql(
+                    "SELECT p.documento_id, p.numero, p.impressao, p.texto FROM pagina p JOIN json_each(:k) j "
+                    "ON p.documento_id = json_extract(j.value, '$[0]') AND p.numero = json_extract(j.value, '$[1]')"),
+                    {"k": json.dumps([list(x) for x in chaves])}).all():
+                viz[(d, n)] = (imp, t or "")
+        for pid, d, n, imp, txt in alvo:
+            ant, ant2, seg = viz.get((d, n - 1)), viz.get((d, n - 2)), viz.get((d, n + 1))
+            ch = (pid, imp, ant and ant[0], ant2 and ant2[0], seg and seg[0], VERSAO_REGRAS)
+            r = _CACHE.get(ch) if imp is not None else None
+            if r is None:
+                tipo_ant = classificar(ant[1], n - 1, ant2 and ant2[1], txt)[0] if ant else None
+                r = classificar(txt or "", n, ant and ant[1], seg and seg[1], tipo_ant)
+                if imp is not None:
+                    if len(_CACHE) >= _CACHE_MAX:
+                        _CACHE.clear()
+                    _CACHE[ch] = r
+            out[pid] = r
     return out
 
 

@@ -6,7 +6,9 @@ Uso (na pasta backend, com o extra "semantica" e um modelo instalado em uma past
 
 Roda o Episteme no próprio processo, em pasta temporária: importa o corpus, indexa texto e vetores
 e executa cada consulta como estratégia de investigação (registro completo) com os três mecanismos.
-Métricas por consulta: P@5, P@10, R@10 e MRR (posição recíproca do primeiro relevante), sobre páginas.
+Métricas por consulta: P@5, P@10, R@10, MRR (posição recíproca do primeiro relevante) e nDCG@10
+(relevância binária), sobre páginas. 008: a mesma ferramenta roda na 0.4.2 e na 0.4.3 (opções que a
+versão não conhece são descartadas por ela e aparecem iguais à configuração sem a opção).
 
 Resultados neste corpus sintético NÃO provam validade científica geral; mostram o comportamento
 dos mecanismos nas situações descritas no corpus.
@@ -40,7 +42,11 @@ def _rss_mb() -> float | None:
 
 def metricas(ranking: list[tuple[str, int]], relevantes: set[tuple[str, int]]) -> dict:
     if not relevantes:  # controle negativo: não há o que acertar; registra-se o que foi devolvido
-        return {"P@5": None, "P@10": None, "R@10": None, "MRR": None, "R@todos": None, "devolvidas": len(ranking)}
+        return {"P@5": None, "P@10": None, "R@10": None, "MRR": None, "nDCG@10": None, "R@todos": None, "devolvidas": len(ranking)}
+    import math
+
+    dcg = sum(1 / math.log2(i + 1) for i, x in enumerate(ranking[:10], start=1) if x in relevantes)
+    idcg = sum(1 / math.log2(i + 1) for i in range(1, min(10, len(relevantes)) + 1))
 
     def p_at(k):
         return sum(1 for x in ranking[:k] if x in relevantes) / k
@@ -52,7 +58,7 @@ def metricas(ranking: list[tuple[str, int]], relevantes: set[tuple[str, int]]) -
             break
     return {"P@5": round(p_at(5), 3), "P@10": round(p_at(10), 3),
             "R@10": round(sum(1 for x in ranking[:10] if x in relevantes) / len(relevantes), 3), "MRR": round(rr, 3),
-            "R@todos": round(sum(1 for x in ranking if x in relevantes) / len(relevantes), 3), "devolvidas": len(ranking)}
+            "nDCG@10": round(dcg / idcg, 3), "R@todos": round(sum(1 for x in ranking if x in relevantes) / len(relevantes), 3), "devolvidas": len(ranking)}
 
 
 def main() -> None:
@@ -129,6 +135,9 @@ def main() -> None:
         ("semantico+ocultar+exigir_termo", "semantico", lambda q: q["consulta"], {"k": a.k, "filtros": {**ocultar, "exigir_termo": True}}),
         ("hibrido", "hibrido", lambda q: q["lexical"], {"k": a.k}),
         ("hibrido+ocultar", "hibrido", lambda q: q["lexical"], {"k": a.k, "filtros": ocultar}),
+        # 008: termos discriminativos (opção explícita; a 0.4.2 não a conhece e a descarta)
+        ("semantico+ocultar+discriminativos", "semantico", lambda q: q["consulta"], {"k": a.k, "filtros": {**ocultar, "termos_discriminativos": True}}),
+        ("hibrido+ocultar+discriminativos", "hibrido", lambda q: q["lexical"], {"k": a.k, "filtros": {**ocultar, "termos_discriminativos": True}}),
     ]
     por_consulta = []
     tempos: dict[str, list] = {nome: [] for nome, *_ in configs}
@@ -168,11 +177,14 @@ def main() -> None:
     def media(nome, chave):
         return round(statistics.mean(x[nome][chave] for x in positivas), 3)
 
-    resumo = {nome: {k: media(nome, k) for k in ("P@5", "P@10", "R@10", "MRR", "R@todos")} | {
+    resumo = {nome: {k: media(nome, k) for k in ("P@5", "P@10", "R@10", "MRR", "nDCG@10", "R@todos")} | {
         "distratores_top10_total": sum(x[nome]["distratores_top10"] for x in positivas)} for nome, *_ in configs}
     resumo_negativos = {x["id"]: {nome: {k: x[nome].get(k) for k in ("devolvidas", "similaridade", "paginas_com_termo") if k in x[nome]}
                                   for nome, *_ in configs} for x in negativas}
+    from episteme import __version__
+
     saida = {
+        "versao_episteme": __version__,
         "modelo": est["modelo"], "perfil": a.perfil, "k": a.k, "documentos": len(DOCUMENTOS),
         "paginas": sum(len(d["paginas"]) for d in DOCUMENTOS.values()), "consultas": len(CONSULTAS),
         "consultas_positivas": len(positivas), "controles_negativos": len(negativas),

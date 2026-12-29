@@ -153,7 +153,8 @@ def registrar(
                 documentos=documentos, k=dados.k, limite=dados.limite, deslocamento=dados.deslocamento, agrupar=dados.agrupar,
                 ordenar_grupos=dados.ordenar_grupos if dados.ordenar_grupos != "ocorrencias" else "relevancia",
                 filtros={"ignorar_funcionais": dados.ignorar_funcionais, "ocultar_tipos": dados.ocultar_tipos,
-                         "exigir_termo": dados.exigir_termo, "similaridade_minima": dados.similaridade_minima},
+                         "exigir_termo": dados.exigir_termo, "similaridade_minima": dados.similaridade_minima,
+                         "termos_discriminativos": dados.termos_discriminativos},
                 ordem_paginas=dados.ordem == "pagina")
         return busca.buscar(
             s, dados.consulta, projeto_id=projeto_id, documentos=documentos,

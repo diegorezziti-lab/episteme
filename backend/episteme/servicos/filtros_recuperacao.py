@@ -12,11 +12,21 @@ Filtros:
 - ``exigir_termo``: entre as páginas encontradas SÓ pela parte semântica, mantém as que contêm ao
   menos uma palavra de conteúdo da consulta;
 - ``similaridade_minima``: entre as páginas encontradas SÓ pela parte semântica, mantém as de
-  similaridade igual ou maior que o valor escolhido pelo pesquisador (sem valor padrão).
+  similaridade igual ou maior que o valor escolhido pelo pesquisador (sem valor padrão);
+- ``termos_discriminativos`` (008, §6.2): entre as páginas encontradas SÓ pela parte semântica, mantém
+  as que contêm ao menos um termo DISCRIMINATIVO da consulta: termo de conteúdo presente em no máximo
+  ``LIMITE_DISCRIMINATIVO`` das páginas com texto da biblioteca (frequência documental; IDF = ln(N/df)).
+  Palavras muito comuns no acervo ("desenvolvimento", "policiais" num acervo de segurança pública) não
+  bastam. Se a consulta não tiver termo discriminativo, a opção NÃO oculta nada e o diagnóstico diz.
+  Atenção declarada: oculta resultados em outro idioma (a página traduzida não contém os termos).
+
+O diagnóstico mostra sempre, para cada termo de conteúdo, em quantas páginas da biblioteca ele aparece
+e se seria discriminativo; isso nunca exclui nada sozinho.
 """
 
 from __future__ import annotations
 
+import math
 import re
 import statistics
 
@@ -32,7 +42,9 @@ ROTULOS_FILTRO = {
     "ocultar_tipos": "páginas de tipo oculto",
     "exigir_termo": "só semânticas com ao menos um termo da consulta",
     "similaridade_minima": "similaridade mínima nas semânticas",
+    "termos_discriminativos": "só semânticas com ao menos um termo discriminativo da consulta",
 }
+LIMITE_DISCRIMINATIVO = 0.05  # termo em no máximo 5% das páginas com texto da biblioteca
 
 
 def limpar(f: dict | None) -> dict:
@@ -45,6 +57,8 @@ def limpar(f: dict | None) -> dict:
         out["ocultar_tipos"] = sorted(set(tipos))
     if f.get("exigir_termo") is True:
         out["exigir_termo"] = True
+    if f.get("termos_discriminativos") is True:
+        out["termos_discriminativos"] = True
     v = f.get("similaridade_minima")
     if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 < float(v) < 1:
         out["similaridade_minima"] = round(float(v), 4)
@@ -60,6 +74,9 @@ def descrever(f: dict) -> list[str]:
                                            .replace("página pré-textual", "páginas pré-textuais") for t in f["ocultar_tipos"]))
     if f.get("exigir_termo"):
         d.append("páginas só semânticas precisam conter ao menos um termo da consulta")
+    if f.get("termos_discriminativos"):
+        d.append(f"páginas só semânticas precisam conter um termo discriminativo da consulta (presente em até "
+                 f"{LIMITE_DISCRIMINATIVO:.0%} das páginas da biblioteca)")
     if f.get("similaridade_minima") is not None:
         d.append(f"páginas só semânticas com similaridade ≥ {f['similaridade_minima']}")
     return d
@@ -85,6 +102,22 @@ def _textos(s: Session, ids: list[int]) -> dict[int, str]:
     return out
 
 
+def frequencia_corpus(s: Session, termos: list[str]) -> tuple[int, dict[str, int]]:
+    """(N, {termo: df}): páginas com texto na biblioteca e em quantas cada termo aparece (índice FTS5)."""
+    n = s.execute(text("SELECT COUNT(*) FROM pagina WHERE COALESCE(texto, '') <> ''")).scalar() or 0
+    df: dict[str, int] = {}
+    for t in termos:
+        try:
+            df[t] = s.execute(text("SELECT COUNT(*) FROM pagina_fts WHERE pagina_fts MATCH :q"), {"q": '"' + t.replace('"', "") + '"'}).scalar() or 0
+        except Exception:  # noqa: BLE001  termo que o FTS5 não aceita: sem frequência
+            df[t] = 0
+    return n, df
+
+
+def discriminativos(n: int, df: dict[str, int]) -> list[str]:
+    return [t for t, v in df.items() if n and v / n <= LIMITE_DISCRIMINATIVO]
+
+
 def _tokens_pagina(txt: str) -> set[str]:
     return set(re.findall(r"[^\W_]+", busca.dobrar_texto(txt), flags=re.UNICODE))
 
@@ -107,8 +140,14 @@ def diagnostico(s: Session, paginas: list[PaginaEncontrada], consulta_semantica:
         txt = _textos(s, [p.pagina_id for p in sem])
         toks = {p.pagina_id: _tokens_pagina(txt.get(p.pagina_id, "")) for p in sem}
         com_algum = sum(1 for t in toks.values() if any(x in t for x in termos))
+        n, df = frequencia_corpus(s, termos)
+        disc = discriminativos(n, df)
         out["termos_consulta"] = {"paginas_semanticas": len(sem), "com_algum_termo": com_algum,
-                                  "por_termo": [{"termo": x, "paginas": sum(1 for t in toks.values() if x in t)} for x in termos]}
+                                  "com_termo_discriminativo": sum(1 for t in toks.values() if any(x in t for x in disc)),
+                                  "paginas_biblioteca": n, "limite_discriminativo": LIMITE_DISCRIMINATIVO,
+                                  "por_termo": [{"termo": x, "paginas": sum(1 for t in toks.values() if x in t),
+                                                 "paginas_biblioteca": df[x], "idf": round(math.log(n / df[x]), 3) if n and df[x] else None,
+                                                 "discriminativo": x in disc} for x in termos]}
         if com_algum == 0:
             out["aviso_termos"] = ("Nenhuma das páginas trazidas pela parte semântica contém palavras da consulta. Isso pode indicar "
                                    "que o corpus não trata do assunto (a busca semântica sempre devolve os trechos mais próximos, "
@@ -120,7 +159,7 @@ def aplicar(s: Session, paginas: list[PaginaEncontrada], filtros: dict, consulta
     """Aplica os filtros escolhidos, na ordem: tipo de página, termo da consulta, similaridade mínima.
     Devolve as páginas mantidas (ordem preservada) e o relatório com o que cada filtro ocultou."""
     rel = {"filtros": filtros, "descricao": descrever(filtros), "antes": len(paginas), "ocultadas": {}}
-    if not any(k in filtros for k in ("ocultar_tipos", "exigir_termo", "similaridade_minima")):
+    if not any(k in filtros for k in ("ocultar_tipos", "exigir_termo", "similaridade_minima", "termos_discriminativos")):
         rel["depois"] = len(paginas)
         return paginas, rel
     manter = list(paginas)
@@ -144,6 +183,22 @@ def aplicar(s: Session, paginas: list[PaginaEncontrada], filtros: dict, consulta
         fora = {id(p) for p in so_sem if termos and not any(x in _tokens_pagina(txt.get(p.pagina_id, "")) for x in termos)}
         manter = [p for p in manter if id(p) not in fora]
         rel["ocultadas"]["sem_termo"] = len(fora)
+    if filtros.get("termos_discriminativos"):
+        so_sem = [p for p in manter if (p.origens or []) == ["semantico"]]
+        termos = termos_de_conteudo(consulta_semantica or "")
+        n, df = frequencia_corpus(s, termos)
+        disc = discriminativos(n, df)
+        rel["termos_discriminativos"] = disc
+        if not disc:
+            rel["aviso_discriminativos"] = ("A consulta não tem termo discriminativo (todos aparecem em mais de "
+                                            f"{LIMITE_DISCRIMINATIVO:.0%} das páginas da biblioteca): a opção não ocultou nada.")
+        elif so_sem:
+            txt = _textos(s, [p.pagina_id for p in so_sem])
+            fora = {id(p) for p in so_sem if not any(x in _tokens_pagina(txt.get(p.pagina_id, "")) for x in disc)}
+            manter = [p for p in manter if id(p) not in fora]
+            rel["ocultadas"]["sem_termo_discriminativo"] = len(fora)
+        else:
+            rel["ocultadas"]["sem_termo_discriminativo"] = 0
     if filtros.get("similaridade_minima") is not None:
         lim = filtros["similaridade_minima"]
         fora = {id(p) for p in manter if (p.origens or []) == ["semantico"] and p.segmento

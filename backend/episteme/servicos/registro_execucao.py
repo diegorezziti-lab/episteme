@@ -17,7 +17,8 @@ ROTULO_MECANISMO = {"lexical": "Lexical (palavras escritas)", "semantico": "Sem�
                     "hibrido": "Híbrida (lexical + semântica, fusão RRF)"}
 ROTULO_TIPO = {"referencias": "prováveis listas de referências", "pre_textual": "prováveis páginas pré-textuais"}
 ROTULO_OCULTADA = {"referencias": "prováveis listas de referências", "pre_textual": "prováveis páginas pré-textuais",
-                   "sem_termo": "só semânticas sem termo da consulta", "abaixo_similaridade": "só semânticas abaixo da similaridade mínima"}
+                   "sem_termo": "só semânticas sem termo da consulta",
+                   "sem_termo_discriminativo": "só semânticas sem termo discriminativo", "abaixo_similaridade": "só semânticas abaixo da similaridade mínima"}
 AVISO = ("Contagens, similaridades e composição descrevem o que o mecanismo devolveu nas condições registradas; "
          "não certificam relevância nem qualidade das evidências.")
 

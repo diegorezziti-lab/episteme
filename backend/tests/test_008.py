@@ -311,3 +311,125 @@ def test_ordenacao_por_pagina_na_hibrida(cliente, cfg, injetado, sem_env):  # no
         # a posição por relevância continua informada, igual nas duas ordens
         pos = {(x["documento_id"], x["pagina"]): x["posicao"] for x in rel["resultados"]}
         assert all(pos[(x["documento_id"], x["pagina"])] == x["posicao"] for x in pag["resultados"])
+
+
+# ------------------------------------------------------------------ §6.1: classificador de tipo de página, versão 2
+from episteme.servicos import tipo_pagina as tp  # noqa: E402
+
+CORPO_LONGO = [
+    "The present meta-analysis examined the effects of psychological interventions on police officers.",
+    "Results indicate small to moderate effects on stress and burnout, with substantial heterogeneity across studies.",
+    "Future research should include longer follow-up periods and active control groups in organizational settings.",
+    "In conclusion, interventions appear promising but the quality of the evidence remains limited at present.",
+]
+APA_QUEBRADA = [  # entradas APA quebradas em várias linhas (PDF em duas colunas)
+    "Arble, E., Daugherty, A. M., & Arnetz, B. (2018). Differential effects of physiological",
+    "arousal following acute stress on police officer performance in a simulated critical",
+    "incident. Frontiers in Psychology, 9, 759. https://doi.org/10.3389/fpsyg.2018.00759",
+    "Christopher, M. S., Goerling, R. J., & Rogers, B. S. (2016). Mindfulness-based resilience",
+    "training to reduce health risk, stress reactivity, and aggression among law enforcement",
+    "officers: A feasibility and preliminary efficacy trial. Psychiatry Research, 264, 104-115.",
+    "Patterson, G. T., Chung, I. W., & Swan, P. W. (2014). Stress management interventions for",
+    "police officers and recruits: A meta-analysis. Journal of Experimental Criminology, 10, 487-513.",
+    "doi:10.1007/s11292-014-9214-7",
+]
+
+
+def test_pagina_mista_corpo_e_inicio_das_referencias():
+    t = "\n".join([*CORPO_LONGO, "References", *APA_QUEBRADA[:6]])
+    tipo, motivo = tp.classificar(t, 17)
+    assert tipo == "mista" and "antes do título “References”" in motivo
+
+
+def test_continuacao_de_referencias_quebradas_em_colunas():
+    # sem título, entradas quebradas: só a densidade + continuação identificam
+    t = "\n".join(APA_QUEBRADA)
+    assert tp.classificar(t, 18)[0] == "referencias"
+    # continuação com poucas entradas no topo, depois de página mista
+    curta = "\n".join([APA_QUEBRADA[0], APA_QUEBRADA[1], APA_QUEBRADA[3], APA_QUEBRADA[4]])
+    assert tp.classificar(curta, 18)[0] == "corpo"
+    tipo, motivo = tp.classificar(curta, 18, tipo_anterior="mista")
+    assert tipo == "referencias" and "continuação" in motivo and "página 17" in motivo
+
+
+def test_estilo_numerico_e_corpo_com_citacoes_continua_corpo():
+    num = ["[1] Silva AB, Souza C. Saúde mental policial. Rev Psicol. 2019;12:1-9.",
+           "[2] Lima D, Costa E. Estresse ocupacional. Cad Saude. 2020;3:20-30.",
+           "[3] Rocha F. Burnout em policiais. J Police. 2018;5:44-50.",
+           "[4] Alves G, Nunes H. Intervenções. Psychol Res. 2021;8:100-9."]
+    assert tp.classificar("\n".join(num), 30)[0] == "referencias"
+    corpo = ["Estudos recentes (SILVA, 2019; SOUZA, 2020; LIMA, 2018) apontam o estresse como fator central.",
+             "Segundo Patterson, Chung e Swan (2014), intervenções têm efeito moderado em 2014 e 2016.",
+             "Arble et al. (2018) observaram desempenho pior sob estresse agudo em simulação de 2018.",
+             "Essas evidências sustentam o acompanhamento psicológico contínuo dos policiais militares."]
+    assert tp.classificar("\n".join(corpo), 9) == ("corpo", None)
+
+
+def test_cabecalho_repetido_nao_conta_como_linha():
+    cab = "Journal of Police and Criminal Psychology (2019) 34:110-121"
+    rod = "Página 12 de 20"
+    pag = "\n".join([cab, *CORPO_LONGO, rod])
+    viz = "\n".join([cab.replace("110", "112"), "Outra página com texto diferente sobre o mesmo estudo e seus achados.", rod.replace("12", "13")])
+    tipo, _ = tp.classificar(pag, 12, viz, viz)
+    assert tipo == "corpo"
+    linhas, n = tp.remover_repetidas(pag.splitlines(), [viz])
+    assert n == 2 and linhas == CORPO_LONGO
+    # referências com cabeçalho repetido: o motivo declara o que foi desconsiderado
+    refs = "\n".join([cab, "REFERÊNCIAS", "SILVA, A. Título. 2019.", "SOUZA, B. Outro. 2020."])
+    tipo, motivo = tp.classificar(refs, 15, viz, None)
+    assert tipo == "referencias" and "cabeçalho/rodapé" in motivo
+
+
+def test_classificador_no_banco_usa_paginas_vizinhas_e_nao_altera_indice(cliente):
+    paginas = [["Introduction to the review of interventions for police officers and their outcomes in practice."],
+               [*CORPO_LONGO, "References", *APA_QUEBRADA[:6]],
+               [*APA_QUEBRADA[6:9], "Violanti, J. M., & Burchfiel, C. M. (2017). Police stress and health outcomes.",
+                "Annual Review of Public Health, 38, 45-60."]]
+    did = importar(cliente, "meta.pdf", gerar_pdf(paginas))["documento_id"]
+    indexar(cliente)
+    from sqlalchemy import text as sql
+    with Session(cliente.app.state.engine) as s:
+        ids = [r[0] for r in s.execute(sql("SELECT id FROM pagina WHERE documento_id = :d ORDER BY numero"), {"d": did})]
+        antes = s.execute(sql("SELECT COUNT(*) FROM pagina_fts")).scalar()
+        tipos = tp.classificar_paginas(s, ids)
+        assert [tipos[i][0] for i in ids] == ["corpo", "mista", "referencias"]
+        assert "continuação" in tipos[ids[2]][1]
+        assert s.execute(sql("SELECT COUNT(*) FROM pagina_fts")).scalar() == antes
+    # ocultar referências: some só a página de referências; a mista (tem texto do corpo) continua
+    r = _busca(cliente, "police OR officers OR Psychology", ocultar_tipos=["referencias"])
+    assert {pg for d, pg in _paginas(r) if d == did} == {1, 2}
+    _, iid = _proj_inv(cliente)
+    e = _estrategia(cliente, iid, "police OR officers OR Psychology", "Refs", {"filtros": {"ocultar_tipos": ["referencias"]}})
+    x = cliente.post(f"/api/estrategias/{e['id']}/executar").json()
+    assert x["parametros"]["heuristica_tipo_pagina"] == tp.VERSAO_REGRAS == 2
+
+
+# ------------------------------------------------------------------ §6.2: termos discriminativos (opção explícita)
+def test_termos_discriminativos_diagnostico_e_opcao(cliente, cfg, injetado, sem_env):  # noqa: F811
+    comum = "O desenvolvimento institucional dos policiais e o desenvolvimento das equipes."
+    pags = [[comum]] * 30 + [["Raízes de plantas e fotossíntese em clima tropical."], ["Saúde mental dos policiais militares."]]
+    _instalar(cfg, "unico")
+    importar(cliente, "acervo.pdf", gerar_pdf(pags))
+    indexar(cliente)
+    assert cliente.put("/api/semantica/configuracao", json={"ativa": True}).status_code == 200
+    cliente.post("/api/semantica/indexar", json={"tipo": "biblioteca"})
+    cliente.app.state.semantica.processar_pendentes()
+    q = "Fotossíntese e desenvolvimento radicular de plantas tropicais"
+    base = _busca(cliente, q, mecanismo="semantico", k=200)
+    tc = base["diagnostico"]["termos_consulta"]
+    por = {t["termo"]: t for t in tc["por_termo"]}
+    assert tc["paginas_biblioteca"] == 32
+    assert por["desenvolvimento"]["paginas_biblioteca"] == 30 and not por["desenvolvimento"]["discriminativo"]
+    assert por["fotossintese"]["paginas_biblioteca"] == 1 and por["fotossintese"]["discriminativo"] and por["fotossintese"]["idf"] > 3
+    # só o diagnóstico não oculta nada
+    assert base["filtragem"] is None
+    exigir = _busca(cliente, q, mecanismo="semantico", k=200, exigir_termo=True)
+    disc = _busca(cliente, q, mecanismo="semantico", k=200, termos_discriminativos=True)
+    # "exigir termo" aceita a palavra comum; "discriminativo" só aceita as raras
+    assert exigir["total"] > disc["total"]
+    assert disc["filtragem"]["termos_discriminativos"] == ["fotossintese", "plantas"] or set(disc["filtragem"]["termos_discriminativos"]) >= {"fotossintese"}
+    assert disc["total"] <= 1
+    assert disc["filtragem"]["ocultadas"]["sem_termo_discriminativo"] == base["total"] - disc["total"]
+    # consulta só com palavras comuns: a opção não oculta nada e diz por quê
+    r = _busca(cliente, "desenvolvimento dos policiais", mecanismo="semantico", k=200, termos_discriminativos=True)
+    assert "aviso_discriminativos" in r["filtragem"] and r["total"] == r["filtragem"]["antes"]

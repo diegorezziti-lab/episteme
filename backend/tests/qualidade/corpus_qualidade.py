@@ -161,6 +161,30 @@ DOCUMENTOS: dict[str, dict] = {
          "OITAVO, I. Sofrimento psíquico e psicodinâmica do trabalho. Cidade: Editora, 2014.",
          "NONO, J. Fadiga e privação de sono em turnos noturnos. Revista Sintética, v. 4, p. 2-8, 2023."],
     ]},
+    # 008 (§6.1): página MISTA (texto + início das referências) e continuação de referências quebradas
+    # em linhas (estilo autor-data em duas colunas); página sobre bombeiros para o operador NOT.
+    "D24": {"titulo": "Revisão sintética de intervenções psicológicas para policiais", "paginas": [
+        ["Intervenções psicológicas breves para policiais, como treino de manejo do estresse e atenção plena,",
+         "mostraram redução moderada de sintomas de estresse e de esgotamento em comparação com grupos de espera.",
+         "Os efeitos foram menores em estudos com acompanhamento longo e grupos de controle ativos."],
+        ["A qualidade metodológica das intervenções psicológicas avaliadas ainda é limitada e heterogênea,",
+         "o que recomenda cautela na adoção institucional e ensaios com acompanhamento de pelo menos um ano.",
+         "Programas contínuos parecem preferíveis a ações pontuais após ocorrências críticas.",
+         "REFERÊNCIAS",
+         "Primeira, A. B., & Segunda, C. (2018). Intervenções psicológicas para policiais: ensaio sintético.",
+         "Revista Sintética de Psicologia, 9, 759-770. https://doi.org/10.0000/sintetico.2018.001",
+         "Terceira, D. E., Quarta, F., & Quinta, G. (2016). Atenção plena e estresse em policiais:"],
+        ["estudo de viabilidade com agentes de segurança. Revista Sintética, 264, 104-115.",
+         "Sexta, H. T., Setima, I. W., & Oitava, P. W. (2014). Manejo do estresse em policiais e",
+         "recrutas: metanálise sintética. Jornal Sintético de Criminologia, 10, 487-513.",
+         "doi:10.0000/sintetico.2014.002",
+         "Nona, J. M., & Decima, K. M. (2017). Estresse policial e desfechos de saúde mental.",
+         "Revisão Sintética de Saúde Pública, 38, 45-60. https://doi.org/10.0000/sintetico.2017.003"],
+    ]},
+    "D25": {"titulo": "Saúde mental de bombeiros e policiais em ocorrências", "paginas": [
+        "A saúde mental de bombeiros e de policiais que atendem ocorrências com vítimas é afetada pela exposição repetida a "
+        "cenas traumáticas, com relatos de insônia e lembranças intrusivas nos dias seguintes ao atendimento.",
+    ]},
 }
 
 # Consultas com gabarito definido previamente: (documento, página física) relevantes.
@@ -202,6 +226,13 @@ CONSULTAS: list[dict] = [
      "relevantes": [("D01", 2), ("D06", 1), ("D11", 1)], "situacao": "conceito próximo (sofrimento no trabalho)"},
     {"id": "Q18", "consulta": "erosão do solo agrícola", "lexical": "erosão",
      "relevantes": [("D18", 1)], "situacao": "documento sem relação com o tema, em inglês"},
+    # 008 (§6): página mista, booleana com NOT, ambígua
+    {"id": "Q19", "consulta": "intervenções psicológicas para redução do estresse em policiais", "lexical": "intervenções AND policiais",
+     "relevantes": [("D24", 1), ("D24", 2)], "situacao": "página mista (corpo + início das referências) e continuação de referências"},
+    {"id": "Q20", "consulta": "saúde mental de policiais, exceto bombeiros", "lexical": '"saúde mental" AND (policial OR policiais) NOT bombeiros',
+     "relevantes": [("D01", 2), ("D02", 2), ("D11", 1), ("D12", 1), ("D08", 1)], "situacao": "booleana com NOT (D25 menciona bombeiros)"},
+    {"id": "Q21", "consulta": "estresse e fadiga", "lexical": "estresse AND fadiga",
+     "relevantes": [("D21", 1)], "situacao": "ambígua (fadiga humana × fadiga de materiais em D14)"},
     # 007 (§6.3): controles negativos (assunto ausente do corpus; gabarito vazio)
     {"id": "N01", "consulta": "Fotossíntese e desenvolvimento radicular de plantas tropicais", "lexical": "fotossíntese OR radicular",
      "relevantes": [], "situacao": "controle negativo (assunto ausente)"},
