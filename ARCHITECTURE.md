@@ -198,6 +198,14 @@ Componentes: `servicos/consulta_booleana.py` (analisador recursivo → FTS5, E54
 - **XLSX** (`servicos/exportacao.xlsx`): duas passagens (larguras pelo conteúdo, depois alturas), estilo explícito em todas as células, aba "Notas da exportação" quando algo excede os limites do formato.
 - **Interface**: `componentes/Recuperacao.tsx` (opções, resumo do diagnóstico, prévia expansível, copiar trecho, tipo de página) reutilizado na Busca e na Investigação.
 
+### Registro das execuções, interface e recuperação (0.4.3, PROMPT 008, E98–E106)
+
+- **Registro de execução** (`servicos/registro_execucao.py`): `secoes(x)` produz as seções rótulo/valor do registro de uma `ExecucaoBusca` só com o que foi gravado nela (`NAO_REGISTRADO` para campos que a versão gravadora não tinha); `diferencas(xa, xb)` compara dois registros e classifica cada diferença em `configuracao`, `corpus` ou `diagnostico`; `resumo_linha` alimenta a tabela-resumo. Usado por `exportar_investigacao` (DOCX/MD), pelo comparador (`/comparar`) e pela API (`registro` em cada execução), que a interface mostra no "Registro técnico da execução". `investigacao.executar` grava `registro: 2`, `filtros` (inclusive vazio), `filtragem`, `consulta_lexical` e `heuristica_tipo_pagina`.
+- **Exportação** (`servicos/exportacao.py`): blocos novos `subsubsecao`, `campos` (pares rótulo/valor) e `grade` (tabela real do Word em DOCX; tabela em MD). XLSX: estilos com `quotePrefix` para textos que começam com `= + - @` (células continuam `inlineStr`, nunca fórmula).
+- **Tipo de página v2** (`servicos/tipo_pagina.py`, `VERSAO_REGRAS = 2`): `classificar(texto, numero, anterior, seguinte, tipo_anterior)`; `classificar_paginas` lê também as páginas vizinhas (n−2, n−1, n+1) num único lote e guarda o resultado em cache por (id, impressões da página e das vizinhas, versão). Tipos: `referencias`, `pre_textual`, `mista` (não ocultável), `corpo`.
+- **Termos discriminativos** (`filtros_recuperacao.frequencia_corpus/discriminativos`): frequência documental de cada termo no índice FTS5 da biblioteca; opção `termos_discriminativos` aplicada depois do tipo e do "exigir termo", antes da similaridade mínima.
+- **Interface**: `CampoSimilaridade` (texto × número confirmado), `PreviaTrecho` com medição de transbordamento, `BotaoCopiar` com estado de falha; comparador agrupado por tipo de diferença.
+
 ### Consolidação (006-D, E76–E82)
 
 - **Processo auxiliar do modelo** (`semantica.CodificadorProcesso` ↔ `episteme/semantica_processo.py`): o `Codificador` roda num processo filho aberto sob demanda; protocolo de quadros (4 bytes de tamanho + cabeçalho JSON, depois N×D float32). Liberar o modelo encerra o processo e devolve a memória. Morte do processo → `ErroModelo` (409) e `falha_modelo` no serviço; a fila espera o pesquisador ("Tentar novamente" = `retomar`).

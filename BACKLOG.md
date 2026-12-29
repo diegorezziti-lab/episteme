@@ -1,6 +1,28 @@
 # Backlog
 
-Atualizado em 21/12/2026, com a v0.4.1 (PROMPT 007) fechada e empacotada. A ordem e o escopo seguem o ROADMAP aprovado; nada aqui está autorizado sem aprovação do Product Owner.
+Atualizado em 29/12/2026, com a candidata v0.4.3 (PROMPT 008) empacotada no Linux. A ordem e o escopo seguem o ROADMAP aprovado; nada aqui está autorizado sem aprovação do Product Owner.
+
+## v0.4.3 — candidata corretiva (PROMPT 008); aguarda homologação no Windows
+
+### Homologação (PO, no Windows)
+- [ ] Seguir `docs/HOMOLOGACAO_WINDOWS_v0.4.3.md` (atualização 0.4.2 → 0.4.3 pelo `atualizar.cmd`, cenários de reprodução do RELATORIO_008, exportações abertas no Word e no Excel).
+- [ ] Conferir no acervo real a heurística de tipo de página v2 (pág. 17/18 do artigo de metanálise) e a opção de termos discriminativos (controle negativo com 25 documentos).
+
+### Pendências e limites conhecidos (PROMPT 008)
+| Item | Prioridade | Condição para fazer | Impacto |
+|---|---|---|---|
+| Opção "termos discriminativos" reduz muito a revocação no corpus sintético (limite fixo de 5% das páginas) | Média | Medir no acervo real; decidir se o limite deve ser escolhido pelo pesquisador | Opção não é padrão; o diagnóstico mostra a frequência de cada termo |
+| Heurística v2 validada só em casos sintéticos | Média | Homologação com o acervo real | Pode errar em layouts atípicos (o índice nunca muda) |
+| Classificação de tipo de página lê as vizinhas (3× mais texto lido na primeira consulta com "ocultar tipos") | Baixa | Se a medição no Windows incomodar; alternativa: gravar o tipo na indexação (exige migração) | Ver medições em `docs/carga/008/` |
+| Reordenação (reranking) | — | Só estudo (RELATORIO_008, §6); nada implementado | — |
+
+## Incremento C — preparação (somente documentação; nada autorizado)
+
+- OCR das 373 páginas sem texto do acervo real (Tesseract local, sob demanda, já existente desde a 0.3.0; falta instalar no Windows e decidir o lote).
+- Classificação de seções (introdução, método, resultados, discussão, referências) como evolução da heurística de tipo de página, gravada na indexação (migração) e versionada.
+- Avaliação de recuperação com gabarito do acervo real definido pelo pesquisador (mesmas métricas de `tests/qualidade/`).
+- Reranking local (modelo cruzado pequeno) só após a avaliação, como opção explícita, sem substituir a ordem registrada.
+- Carga de 100 mil páginas reais e estratégia de crescimento (índice semântico por partes, ANN só se a busca exata passar da meta).
 
 ## v0.4.2 — correção para o Smart App Control; aguarda homologação no Windows
 

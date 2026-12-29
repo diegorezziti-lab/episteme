@@ -1,0 +1,36 @@
+[
+ {
+  "segmentos": 100000,
+  "documentos": 250,
+  "criacao_s": 7.6,
+  "carga_mapa_s": 0.07,
+  "busca_ms_mediana": {
+   "biblioteca": 32,
+   "10%": 4
+  },
+  "disco_mb": 47.5,
+  "bytes_por_segmento": 475.2,
+  "rss_mb": {
+   "apos_mapa": 293.1,
+   "apos_buscas": 312.5,
+   "pico": 502.8
+  }
+ },
+ {
+  "segmentos": 500000,
+  "documentos": 1250,
+  "criacao_s": 37.5,
+  "carga_mapa_s": 0.38,
+  "busca_ms_mediana": {
+   "biblioteca": 199,
+   "10%": 23
+  },
+  "disco_mb": 221.1,
+  "bytes_por_segmento": 442.1,
+  "rss_mb": {
+   "apos_mapa": 373.6,
+   "apos_buscas": 393.3,
+   "pico": 1092.9
+  }
+ }
+]

@@ -108,15 +108,45 @@ def _prosa(ln: str) -> bool:
 
 
 def _densa(linhas: list[str], texto: str) -> tuple[bool, int]:
+    # mesmas condições da 0.4.3 inicial, avaliadas da mais barata para a mais cara (sem anos, nada a contar)
+    if len(_ANO.findall(texto)) < 3:
+        return False, 0
     entradas = sum(1 for ln in linhas if _entrada(ln))
-    sinais = sum(_sinais(ln) for ln in linhas)
-    anos = len(_ANO.findall(texto))
-    if entradas >= 4 and entradas / len(linhas) >= 0.2 and anos >= 3:
+    if entradas >= 4 and entradas / len(linhas) >= 0.2:
         return True, entradas
     # entradas quebradas em várias linhas (colunas): densidade de indícios + anos entre parênteses ou DOI
-    if sinais >= 5 and sinais / len(linhas) >= 0.15 and anos >= 3 and (len(_ANO_PAREN.findall(texto)) >= 3 or len(_DOI.findall(texto)) >= 2):
-        return True, entradas
+    if len(_ANO_PAREN.findall(texto)) >= 3 or len(_DOI.findall(texto)) >= 2:
+        sinais = sum(_sinais(ln) for ln in linhas)
+        if sinais >= 5 and sinais / len(linhas) >= 0.15:
+            return True, entradas
     return False, entradas
+
+
+def candidata(texto: str, numero: int) -> bool:
+    """Página que PODE não ser corpo: só para ela as vizinhas são lidas. Sem título de referências, com
+    menos de 2 entradas, menos de 2 anos entre parênteses ou DOI e fora das primeiras páginas, o resultado
+    é "corpo" com ou sem as vizinhas (mesmas regras de ``classificar``)."""
+    if numero <= LIMITE_PRE_TEXTUAL:
+        return True
+    n = 0
+    for _ in _ANO_PAREN.finditer(texto):
+        n += 1
+        if n >= 2:
+            return True
+    if "10." in texto or "doi" in texto.lower():  # pré-teste barato antes da expressão do DOI
+        for _ in _DOI.finditer(texto):
+            n += 1
+            if n >= 2:
+                return True
+    n = 0
+    for ln in texto.splitlines():
+        if _TITULO_REF.match(ln):
+            return True
+        if ln.strip() and _entrada(ln):
+            n += 1
+            if n >= 2:
+                return True
+    return False
 
 
 def classificar(texto: str | None, numero: int, anterior: str | None = None, seguinte: str | None = None,
@@ -170,40 +200,91 @@ _CACHE: dict[tuple, tuple[str, str | None]] = {}
 _CACHE_MAX = 200_000  # só o resultado (tipo, motivo) fica em memória, não o texto
 
 
+_CANDIDATA: dict[tuple[int, str], bool] = {}
+
+
 def classificar_paginas(s, ids: list[int]) -> dict[int, tuple[str, str | None]]:
-    """Tipo provável de cada página (por id), lendo o texto atual dela e das vizinhas (cabeçalhos,
-    continuação). Cache em memória por (id, impressões da página e das vizinhas, versão das regras):
-    reindexar qualquer uma invalida a entrada."""
+    """Tipo provável de cada página (por id), lendo o texto atual dela e, só para as candidatas, das
+    vizinhas (cabeçalhos, continuação). Cache em memória por (id, impressões da página e das vizinhas,
+    versão das regras): reindexar qualquer uma invalida a entrada. Com o cache cheio, o texto não é lido."""
     import json
 
     from sqlalchemy import text as sql
 
+    def guardar(ch, r):
+        if len(_CACHE) >= _CACHE_MAX:
+            _CACHE.clear()
+            _CANDIDATA.clear()
+        _CACHE[ch] = r
+
     out: dict[int, tuple[str, str | None]] = {}
     ids = [i for i in dict.fromkeys(ids) if i is not None]
-    for i in range(0, len(ids), 400):
-        lote = ids[i:i + 400]
-        alvo = s.execute(sql("SELECT p.id, p.documento_id, p.numero, p.impressao, p.texto FROM pagina p "
+    for i in range(0, len(ids), 500):
+        lote = ids[i:i + 500]
+        meta = s.execute(sql("SELECT p.id, p.documento_id, p.numero, p.impressao FROM pagina p "
                              "WHERE p.id IN (SELECT value FROM json_each(:ids))"), {"ids": json.dumps(lote)}).all()
-        # vizinhas: página anterior (e a anterior a ela, para o tipo da anterior) e a seguinte
-        chaves = {(d, n + k) for _, d, n, _, _ in alvo for k in (-2, -1, 1)} - {(d, n) for _, d, n, _, _ in alvo}
-        viz: dict[tuple[str, int], tuple[str | None, str]] = {(d, n): (imp, t or "") for _, d, n, imp, t in alvo}
+        faltam, cand = [], []
+        for pid, d, n, imp in meta:
+            c = _CANDIDATA.get((pid, imp)) if imp is not None else None
+            if c is False:
+                out[pid] = ("corpo", None)  # sem indício nenhum: corpo, qualquer que seja a vizinha
+            elif c is True:
+                cand.append((pid, d, n, imp, None))  # texto só será lido se faltar no cache
+            else:
+                faltam.append((pid, d, n, imp))
+        if faltam:
+            textos = dict(s.execute(sql("SELECT p.id, p.texto FROM pagina p WHERE p.id IN (SELECT value FROM json_each(:ids))"),
+                                    {"ids": json.dumps([x[0] for x in faltam])}).all())
+            for pid, d, n, imp in faltam:
+                txt = textos.get(pid) or ""
+                c = candidata(txt, n)
+                if imp is not None:
+                    _CANDIDATA[(pid, imp)] = c
+                if c:
+                    cand.append((pid, d, n, imp, txt))
+                else:
+                    out[pid] = ("corpo", None)
+        if not cand:
+            continue
+        # vizinhas (anterior, a anterior a ela e a seguinte) só das páginas candidatas: primeiro só as
+        # impressões (chave do cache); o texto delas só é lido para as páginas que faltam no cache
+        imp_viz: dict[tuple[str, int], str | None] = {(d, n): imp for _, d, n, imp, _ in cand}
+        chaves = {(d, n + k) for _, d, n, _, _ in cand for k in (-2, -1, 1)} - set(imp_viz)
+        sql_viz = ("SELECT p.documento_id, p.numero, p.impressao{} FROM pagina p JOIN json_each(:k) j "
+                   "ON p.documento_id = json_extract(j.value, '$[0]') AND p.numero = json_extract(j.value, '$[1]')")
         if chaves:
-            for d, n, imp, t in s.execute(sql(
-                    "SELECT p.documento_id, p.numero, p.impressao, p.texto FROM pagina p JOIN json_each(:k) j "
-                    "ON p.documento_id = json_extract(j.value, '$[0]') AND p.numero = json_extract(j.value, '$[1]')"),
-                    {"k": json.dumps([list(x) for x in chaves])}).all():
-                viz[(d, n)] = (imp, t or "")
-        for pid, d, n, imp, txt in alvo:
-            ant, ant2, seg = viz.get((d, n - 1)), viz.get((d, n - 2)), viz.get((d, n + 1))
-            ch = (pid, imp, ant and ant[0], ant2 and ant2[0], seg and seg[0], VERSAO_REGRAS)
+            for d, n, imp in s.execute(sql(sql_viz.format("")), {"k": json.dumps([list(x) for x in chaves])}).all():
+                imp_viz[(d, n)] = imp
+        pend = []
+        for pid, d, n, imp, txt in cand:
+            ch = (pid, imp, imp_viz.get((d, n - 1)), imp_viz.get((d, n - 2)), imp_viz.get((d, n + 1)), VERSAO_REGRAS)
             r = _CACHE.get(ch) if imp is not None else None
             if r is None:
-                tipo_ant = classificar(ant[1], n - 1, ant2 and ant2[1], txt)[0] if ant else None
-                r = classificar(txt or "", n, ant and ant[1], seg and seg[1], tipo_ant)
-                if imp is not None:
-                    if len(_CACHE) >= _CACHE_MAX:
-                        _CACHE.clear()
-                    _CACHE[ch] = r
+                pend.append((pid, d, n, imp, txt, ch))
+            else:
+                out[pid] = r
+        if not pend:
+            continue
+        sem_texto = [x[0] for x in pend if x[4] is None]
+        if sem_texto:
+            textos = dict(s.execute(sql("SELECT p.id, p.texto FROM pagina p WHERE p.id IN (SELECT value FROM json_each(:ids))"),
+                                    {"ids": json.dumps(sem_texto)}).all())
+            pend = [(pid, d, n, imp, txt if txt is not None else (textos.get(pid) or ""), ch) for pid, d, n, imp, txt, ch in pend]
+        viz: dict[tuple[str, int], str] = {(d, n): t for _, d, n, _, t, _ in pend}
+        faltam_viz = {(d, n + k) for _, d, n, _, _, _ in pend for k in (-2, -1, 1)} - set(viz)
+        for _, d, n, _, t in cand:
+            if t is not None and (d, n) in faltam_viz:
+                viz[(d, n)] = t
+                faltam_viz.discard((d, n))
+        if faltam_viz:
+            for d, n, _imp, t in s.execute(sql(sql_viz.format(", p.texto")), {"k": json.dumps([list(x) for x in faltam_viz])}).all():
+                viz[(d, n)] = t or ""
+        for pid, d, n, imp, txt, ch in pend:
+            ant, ant2, seg = viz.get((d, n - 1)), viz.get((d, n - 2)), viz.get((d, n + 1))
+            tipo_ant = classificar(ant, n - 1, ant2, txt)[0] if ant is not None else None
+            r = classificar(txt, n, ant, seg, tipo_ant)
+            if imp is not None:
+                guardar(ch, r)
             out[pid] = r
     return out
 

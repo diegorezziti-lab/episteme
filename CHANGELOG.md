@@ -2,6 +2,37 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões seguem SemVer.
 
+## [0.4.3] — 29/12/2026 — Candidata corretiva: registro das execuções, interface e recuperação (PROMPT 008)
+
+Construída sobre a 0.4.2. **Sem migração** (revisão `0008`), mesmo Python oficial assinado e mesmo caminho de instalação. Testado no Linux; **nada foi executado no Windows nem no Microsoft Office** (roteiro em `docs/HOMOLOGACAO_WINDOWS_v0.4.3.md`). Relatório: `docs/RELATORIO_008.md`.
+
+### Corrigido (P0)
+- **Exportação do histórico de execuções** (DOCX e Markdown) vinha resumida e com dados da estratégia atual. Agora sai do registro gravado em cada execução, pela mesma representação usada no comparador e na interface: tabela-resumo seguida do registro completo de cada execução (identificação, data com fuso, versões, expressão original, consulta lexical efetiva, FTS5, consulta semântica, escopo, corpus e assinatura, coberturas textual e semântica, mecanismo, k, fusão RRF distinta do k, modelo, revisão, quantização, segmentação, limite operacional, todas as opções inclusive desligadas, páginas antes/depois e ocultadas por motivo, composição, similaridade, termos). Campos que a versão antiga não gravava aparecem como "não registrado nesta execução"; nada é recalculado (E98, E99).
+- **Matriz XLSX/MD**: papel da célula (identificadora do documento × documental que exige fonte), várias fontes numeradas, estado de verificação legível (automática por localização literal × conferida pelo pesquisador × pendente), origem do texto legível ("Camada de texto do PDF") e proteção contra fórmulas (E100).
+
+### Corrigido (P1)
+- Similaridade mínima: aceita digitar "0", "0.", "0,85", colar e apagar, sem perder o valor; diz quando nenhum limiar está aplicado; "Remover limiar" (E101).
+- "Mostrar trecho inteiro" só quando o trecho transborda; "Copiado" só quando a cópia ocorreu (E102).
+- Ordenação "por documento e página" também na semântica e na híbrida; sem seletor desabilitado quando agrupado (E102).
+- Palavras funcionais em frases entre aspas: o diagnóstico diz "preservadas pela sintaxe" em vez de "nenhuma palavra funcional" (E103).
+- Comparador: rótulos em português, valores de A e B, diferenças separadas em configuração, corpus/cobertura e diagnóstico (E98).
+- Resumo das opções no histórico remete a uma nova execução (o registro não muda) (E103).
+- Tabela do comparador sem rolagem horizontal em janelas estreitas.
+
+### Adicionado
+- Heurística de tipo de página v2: páginas mistas (não ocultadas pelo filtro de referências), continuação de listas, estilos autor-data e numérico, cabeçalhos/rodapés repetidos; versão gravada na execução (E104).
+- Opção explícita "termos discriminativos" e diagnóstico de frequência dos termos na biblioteca (E105).
+- Avaliação reprodutível 0.4.2 × 0.4.3 (P@5, P@10, R@10, MRR, nDCG@10) com casos de página mista, booleana com NOT e consulta ambígua: `tests/qualidade/`, resultados em `docs/carga/008/`.
+- Medições 25 mil páginas 0.4.2 × 0.4.3 (`tests/carga/medir_008.py`) e teste cruzado real 0.4.2 ↔ 0.4.3 (`tests/carga/cruzado_v042_v043.py`).
+
+### Testes
+- Novos: `tests/test_008.py`, `tests/e2e/test_fluxo_008.py`, dois testes de scripts (caminhos com espaços e acentos; nenhum script exige administrador).
+- Linux: 367 de backend + 11 de navegador; ambiente limpo sem o extra semântico e sem rede: 344 + 23 pulados; sem Tesseract: 364 + 3 pulados.
+
+### Desempenho
+- Classificação de tipo de página lê as páginas vizinhas só para páginas candidatas e guarda o resultado em memória (E107): com 25 mil páginas, busca com filtro de tipos 510 → 479 ms (mediana), mesmo resultado.
+- O diagnóstico de frequência dos termos acrescenta cerca de 30 ms à busca semântica com 25 mil páginas (106 → 134 ms, mediana).
+
 ## [0.4.2] — 29/12/2026 — Compatibilidade com o Controle Inteligente de Aplicativos do Windows 11 (PROMPT 007-A)
 
 Correção emergencial da 0.4.1. **Sem funcionalidades novas e sem migração** (revisão `0008`). Testado no Linux; a compatibilidade com o Smart App Control só será declarada após homologação no Windows com a proteção ativa. Causa e alternativas: `docs/RELATORIO_007A.md`.
