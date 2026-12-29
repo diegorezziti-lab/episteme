@@ -239,10 +239,17 @@ Nenhuma dessas etapas foi feita.
 
 Referência da 0.4.2: 349 + 10. Diferença: 16 testes em `test_008.py`, 2 de scripts e 1 de navegador.
 
-**Pacote**: ver a seção 9.
 
 ## 9. Pacote
-Ver a seção complementar no fim.
+
+- Gerado por `scripts/empacotar.sh` a partir dos arquivos versionados, com a interface compilada.
+- O SHA-256 está no arquivo `.sha256` entregue ao lado do ZIP; ele não pode constar deste relatório, que faz parte do próprio pacote.
+
+Conferido no pacote:
+- **Conteúdo**: 685 arquivos. Sem modelos (`.onnx`, `.bin`, `safetensors`), sem bancos, sem `.venv`/`node_modules`, sem credenciais e sem PDFs. As imagens são as capturas sintéticas de `docs/capturas`.
+- **CLI da 0.4.2**: com o código real da 0.4.2 (`a8c19a6`), `atualizacao verificar` aceita o ZIP (685 arquivos, revisão 0008) e `atualizacao extrair` extrai para `/tmp/inst 043 ação/`.
+- **Instalação limpa**: no pacote extraído, `uv sync --frozen --extra semantica`, seguido de `atualizacao conferir` sem rede, com o código novo, numa cópia de dados que a 0.4.2 abriu (`/tmp/cópia dados 042`). Resultado: versão 0.4.3, revisão 0008, FTS5 ok, serviço iniciado e encerrado.
+- **Suíte no pacote extraído**, sem rede: 367 passaram.
 
 ## 10. Problemas conhecidos e limitações
 
