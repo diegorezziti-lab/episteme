@@ -1,0 +1,16 @@
+{
+ "raiz": "/tmp/cruzado 043 ação",
+ "0.4.3": {
+  "versao": "0.4.3",
+  "revisao": "0008"
+ },
+ "diferencas_dados_042": {},
+ "restauracao": {
+  "codigo": 0,
+  "saida": ": 1,\n    \"paginacoes_editoriais\": 0,\n    \"paginas_ocr\": 0,\n    \"fontes_documentais\": 4,\n    \"fichamentos\": 1,\n    \"trechos_de_fichamento\": 3,\n    \"versoes_registradas\": 4,\n    \"matrizes\": 1,\n    \"linhas_de_matriz\": 1,\n    \"celulas_de_matriz\": 3,\n    \"conceitos\": 1,\n    \"definicoes\": 2,\n    \"argumentos\": 1,\n    \"evidencias_de_argumento\": 1\n  },\n  \"contagens_conferem\": true,\n  \"integridade\": \"ok\"\n}\n"
+ },
+ "volta_042": {
+  "versao": "0.4.2",
+  "diferencas": {}
+ }
+}

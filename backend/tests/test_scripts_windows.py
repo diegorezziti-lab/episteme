@@ -134,3 +134,35 @@ def test_instalar_recusa_concluir_sem_python(tmp_path):
     assert r.returncode == 1, saida
     assert "Python.Python.3.14" in saida and "Instalação concluída" not in saida
     assert not any(x in saida for x in ERROS_ESTRITOS), saida
+
+
+# ------------------------------------------------------------------ 0.4.3 (PROMPT 008, §3)
+@so_unix
+def test_caminhos_com_espacos_e_acentos(tmp_path):
+    """Pasta do programa e argumentos com espaços e acentos chegam intactos ao Python (sem quebra nem troca de caracteres)."""
+    base = tmp_path / "Meus Documentos" / "Pesquisa de Ação"
+    base.mkdir(parents=True)
+    raiz = _instalacao_falsa(base, '#!/bin/sh\nfor a in "$@"; do printf "%s\\n" "$a"; done > "$(dirname "$0")/args.txt"\nexit 0\n')
+    _executavel(raiz / "backend" / ".venv" / "bin" / "python")
+    r = _ps(raiz / "scripts" / "iniciar.ps1", "--porta", "8799")
+    assert r.returncode == 0, r.stdout + r.stderr
+    args = (raiz / "backend" / ".venv" / "bin" / "args.txt").read_text(encoding="utf-8").splitlines()
+    assert args == ["-m", "episteme", "iniciar", "--porta", "8799"]
+    t = raiz / "scripts" / "t.ps1"
+    t.write_text('. "$PSScriptRoot\\comum.ps1"\n$r = Executar-Episteme @(\'backup\', \'C:\\Usuários\\Maria José\\cópia de segurança.zip\') -Capturar\n'
+                 'exit $r.Codigo\n', encoding="utf-8-sig")
+    r = _ps(t)
+    assert r.returncode == 0, r.stdout + r.stderr
+    args = (raiz / "backend" / ".venv" / "bin" / "args.txt").read_text(encoding="utf-8").splitlines()
+    assert args == ["-m", "episteme", "backup", "C:\\Usuários\\Maria José\\cópia de segurança.zip"]
+    reg = (raiz / "registro-scripts.txt").read_text(encoding="utf-8-sig") if (raiz / "registro-scripts.txt").exists() else ""
+    assert "\ufffd" not in reg
+
+
+def test_nenhum_script_exige_administrador():
+    """Instalação e uso por usuário comum: nada pede elevação nem grava fora do perfil do usuário."""
+    for f in list(SCRIPTS.glob("*.ps1")) + list(SCRIPTS.glob("*.cmd")):
+        t = f.read_text(encoding="utf-8-sig", errors="replace")
+        assert "RunAsAdministrator" not in t and "-Verb RunAs" not in t and "runas " not in t.lower(), f.name
+        assert "HKLM:" not in t.replace("HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CI\\Policy", ""), f.name  # só leitura do estado do SAC
+        assert "ProgramData" not in t, f.name
