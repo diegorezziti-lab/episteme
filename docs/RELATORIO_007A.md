@@ -29,7 +29,7 @@ Nada mudou no código do aplicativo além da versão (0.4.2): busca, desempenho,
 | Falhas de inicialização simuladas: ambiente ausente; arquivo que o sistema recusa executar (mesma exceção "failed to run" do bloqueio); processo com código 3; encerrar com falha; instalar sem Python 3.14 | Todas tratadas: código de saída correto, mensagem, sem erro de variável indefinida, registro gravado sem dados pessoais; instalação não declarada concluída |
 | Sintaxe de todos os `.ps1` (parser do PowerShell) | Sem erros |
 | `diagnosticar.ps1` executado (no Linux, as leituras exclusivas do Windows informam "indisponível") | Sem erros |
-| Pacote extraído | {PACOTE} |
+| Pacote extraído | 670 arquivos, sem modelos e sem `episteme.exe`; extraído, dependências instaladas e 349 testes aprovados; aceito pelo verificador de atualização da v0.4.1 (versão 0.4.2, revisão 0008, SHA-256 conferido) |
 
 **Não testado (exige Windows real):** assinatura do `python.exe` do ambiente criado a partir do Python oficial; execução sob o SAC ativado; bibliotecas nativas das dependências (`.pyd`/`.dll`: pydantic-core, pypdfium2, onnxruntime etc.) sob o SAC; recriação pelo uv de um ambiente antigo com outro interpretador (feita aqui com o mesmo interpretador); `Get-WinEvent` e leitura do estado do SAC; caixa de mensagem do `iniciar`.
 
