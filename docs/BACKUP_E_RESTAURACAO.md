@@ -19,7 +19,7 @@ O que **não** entra no backup: a configuração (`configuracao.json`), os logs 
 - **Pela interface:** vá em **Configurações**, depois **Backup e restauração** e clique em **Criar backup agora**.
 - **Pela linha de comando**, com o Episteme aberto ou fechado:
   ```powershell
-  backend\.venv\Scripts\episteme.exe backup
+  backend\.venv\Scripts\python.exe -m episteme backup
   ```
 
 O arquivo fica em `%LOCALAPPDATA%\Episteme\dados\backups\`. O botão **Abrir pasta de backups** abre essa pasta no Explorador.
@@ -49,7 +49,7 @@ Para restaurar um backup guardado em outro lugar (como um disco externo), copie 
 ### Pela linha de comando
 
 ```powershell
-backend\.venv\Scripts\episteme.exe restaurar D:\Backups\episteme-backup-20261216-120000.zip C:\Users\<você>\AppData\Local\Episteme\restauracoes\teste
+backend\.venv\Scripts\python.exe -m episteme restaurar D:\Backups\episteme-backup-20261216-120000.zip C:\Users\<você>\AppData\Local\Episteme\restauracoes\teste
 ```
 
 O comando imprime o relatório de verificação. Para usar a pasta restaurada, ajuste `pasta_dados` em `%LOCALAPPDATA%\Episteme\configuracao.json` (com o Episteme fechado) ou use a tela de Configurações.

@@ -2,6 +2,22 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões seguem SemVer.
 
+## [0.4.2] — 29/12/2026 — Compatibilidade com o Controle Inteligente de Aplicativos do Windows 11 (PROMPT 007-A)
+
+Correção emergencial da 0.4.1. **Sem funcionalidades novas e sem migração** (revisão `0008`). Testado no Linux; a compatibilidade com o Smart App Control só será declarada após homologação no Windows com a proteção ativa. Causa e alternativas: `docs/RELATORIO_007A.md`.
+
+### Corrigido
+- O Episteme não iniciava com o Smart App Control ativo: `backend\.venv\Scripts\episteme.exe`, lançador gerado pelo uv na instalação, não tem assinatura e era bloqueado (evento 3077). Os scripts passam a executar `python -m episteme`; `[project.scripts]` foi removido e o lançador não é mais gerado (E95).
+- O Python baixado pelo uv também não tem assinatura: a instalação passa a exigir e conferir o **Python 3.14 oficial** (python.org, assinado), nunca baixa um Python sem assinatura e só se declara concluída se o Python do ambiente estiver assinado e executar (E96).
+- `iniciar.ps1` terminava com erro de variável indefinida (`$LASTEXITCODE`) quando o processo não iniciava, e a janela do atalho fechava sem explicação. Todos os scripts usam uma execução segura que trata processo ausente ou bloqueado, explicam o bloqueio sem sugerir desativar proteções, mantêm a janela aberta (e o `iniciar` mostra uma caixa de mensagem) e registram erros em `registro-scripts.txt` sem nome de usuário (E97).
+
+### Adicionado
+- `scripts\diagnosticar.cmd`: diagnóstico somente leitura (estado do Smart App Control, Pythons e assinaturas, comparação das pastas de versões instaladas, eventos 3076/3077/3033).
+- Backup automático dos dados existentes no `instalar.cmd`, antes do primeiro início da versão.
+
+### Testes
+- Novo `tests/test_scripts_windows.py` (9 testes com PowerShell: sintaxe, ausência de lançadores, mensagens, falhas de inicialização simuladas, registro sem dados pessoais, instalação sem Python).
+
 ## [0.4.1] — 21/12/2026 — Estabilização, interface, recuperação e desempenho (PROMPT 007)
 
 Versão única a partir da 0.4.0. **Sem migração**: o esquema continua na revisão `0008`, e os dados, modelos, configurações e índices da 0.4.0 são usados como estão. Pacote `Episteme-v0.4.1.zip` sem modelos de IA. Testado no Linux; **nada foi executado no Windows nem no Microsoft Office** (homologação em `docs/HOMOLOGACAO_WINDOWS_v0.4.1.md`).

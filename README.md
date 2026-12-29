@@ -2,10 +2,10 @@
 
 Estação de trabalho científica pessoal e local, usada pelo navegador do Windows e escrita em português brasileiro.
 
-**Versão atual: 0.4.1 (estabilização da 0.4.0: ativação semântica com um modelo, barras de busca, comparador de execuções, opções de recuperação explícitas e planilhas XLSX legíveis).** Inclui projetos com notas; biblioteca central de PDFs com originais preservados por SHA-256; extração e busca no texto com página física e editorial; coleções, etiquetas, destaques e anotações; OCR local opcional com o Tesseract instalado por você; fichamentos em seis modalidades com conferência das citações no texto do documento; matrizes de evidências com fonte por célula; bancos de conceitos e de argumentos; módulo de Investigação com estratégias booleanas, escopo documental, execuções registradas e classificação manual; busca semântica e híbrida **opcionais**, com modelo local instalado só por pedido seu; referências ABNT só com metadados aprovados; exportação para Word (DOCX), Excel (XLSX) e Markdown.
+**Versão atual: 0.4.2 (correção de compatibilidade com o Controle Inteligente de Aplicativos do Windows 11; funcionalidades iguais às da 0.4.1: estabilização da 0.4.0: ativação semântica com um modelo, barras de busca, comparador de execuções, opções de recuperação explícitas e planilhas XLSX legíveis).** Inclui projetos com notas; biblioteca central de PDFs com originais preservados por SHA-256; extração e busca no texto com página física e editorial; coleções, etiquetas, destaques e anotações; OCR local opcional com o Tesseract instalado por você; fichamentos em seis modalidades com conferência das citações no texto do documento; matrizes de evidências com fonte por célula; bancos de conceitos e de argumentos; módulo de Investigação com estratégias booleanas, escopo documental, execuções registradas e classificação manual; busca semântica e híbrida **opcionais**, com modelo local instalado só por pedido seu; referências ABNT só com metadados aprovados; exportação para Word (DOCX), Excel (XLSX) e Markdown.
 Ela **não** inclui IA generativa, modelos de linguagem, importação de DOCX/TXT/RIS/BibTeX nem consultas automáticas a bases externas (a consulta ao Crossref só acontece quando você pede). Sem o modelo opcional, tudo funciona com a busca lexical. Veja [BACKLOG.md](BACKLOG.md).
 
-**Já usa a v0.4.0?** Siga [docs/ATUALIZACAO_v0.4.1.md](docs/ATUALIZACAO_v0.4.1.md) (sem migração do banco). Roteiro de homologação: [docs/HOMOLOGACAO_WINDOWS_v0.4.1.md](docs/HOMOLOGACAO_WINDOWS_v0.4.1.md). **Ainda na v0.3.0?** Siga [docs/ATUALIZACAO_v0.4.0.md](docs/ATUALIZACAO_v0.4.0.md): `scripts\atualizar.cmd` faz backup, instala a 0.4.0 em outra pasta e o primeiro início atualiza o banco sozinho. Versões anteriores à 0.3.0 devem passar primeiro pela 0.3.0. Roteiro de homologação: [docs/HOMOLOGACAO_WINDOWS_v0.4.0.md](docs/HOMOLOGACAO_WINDOWS_v0.4.0.md).
+**Já usa a v0.4.0 ou a v0.4.1?** Siga [docs/ATUALIZACAO_v0.4.2.md](docs/ATUALIZACAO_v0.4.2.md) (sem migração do banco). Se o Episteme não abrir, execute `scripts\diagnosticar.cmd` (somente leitura). Roteiro de homologação: [docs/HOMOLOGACAO_WINDOWS_v0.4.1.md](docs/HOMOLOGACAO_WINDOWS_v0.4.1.md). **Ainda na v0.3.0?** Siga [docs/ATUALIZACAO_v0.4.0.md](docs/ATUALIZACAO_v0.4.0.md): `scripts\atualizar.cmd` faz backup, instala a 0.4.0 em outra pasta e o primeiro início atualiza o banco sozinho. Versões anteriores à 0.3.0 devem passar primeiro pela 0.3.0. Roteiro de homologação: [docs/HOMOLOGACAO_WINDOWS_v0.4.0.md](docs/HOMOLOGACAO_WINDOWS_v0.4.0.md).
 
 Os dados ficam no seu computador. Nenhum documento é enviado à internet: o serviço escuta somente em `127.0.0.1`.
 
@@ -15,7 +15,12 @@ Os dados ficam no seu computador. Nenhum documento é enviado à internet: o ser
 
 Requisitos: Windows 10 ou 11 de 64 bits e cerca de 500 MB livres. Não é preciso ter privilégio de administrador nem trocar o hardware.
 
-1. **Instale o `uv`**, o gerenciador que baixa o Python e as bibliotecas. Abra o PowerShell e execute **um** destes comandos:
+1. **Instale o Python 3.14 oficial** (python.org, gratuito, assinado digitalmente pela Python Software Foundation). Ele é exigido desde a v0.4.2 porque o Controle Inteligente de Aplicativos (Smart App Control) do Windows 11 bloqueia programas sem assinatura, como o Python que o uv baixaria sozinho:
+   ```powershell
+   winget install --id Python.Python.3.14 -e --source winget
+   ```
+   (ou o "Windows installer (64-bit)" de https://www.python.org/downloads/windows/). Nenhuma proteção do Windows precisa ser desativada.
+2. **Instale o `uv`**, o gerenciador que instala as bibliotecas. Abra o PowerShell e execute **um** destes comandos:
    ```powershell
    winget install --id=astral-sh.uv -e --source winget
    ```
@@ -24,9 +29,11 @@ Requisitos: Windows 10 ou 11 de 64 bits e cerca de 500 MB livres. Não é precis
    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
    ```
    Depois, feche e abra o PowerShell de novo.
-2. **Desbloqueie e extraia o pacote.** Clique com o botão direito em `Episteme-v0.4.1.zip`, vá em **Propriedades**, marque **Desbloquear** e clique em **OK**. Sem isso, o Controle de Aplicativo Inteligente do Windows 11 bloqueia os scripts. Depois, extraia em uma pasta local, como `C:\Programas\Episteme`. Não use uma pasta do OneDrive.
-3. **Execute** `scripts\instalar.cmd` com um duplo clique. O script:
-   - baixa o Python 3.14 e as bibliotecas com as versões fixadas em `backend/uv.lock`;
+3. **Desbloqueie e extraia o pacote.** Clique com o botão direito em `Episteme-v0.4.2.zip`, vá em **Propriedades**, marque **Desbloquear** e clique em **OK**. Sem isso, o Controle de Aplicativo Inteligente do Windows 11 bloqueia os scripts. Depois, extraia em uma pasta local, como `C:\Programas\Episteme`. Não use uma pasta do OneDrive.
+4. **Execute** `scripts\instalar.cmd` com um duplo clique. O script:
+   - procura o Python 3.14 oficial e confere a assinatura digital (para, com instruções, se não houver; nunca baixa um Python sem assinatura);
+   - instala as bibliotecas com as versões fixadas em `backend/uv.lock` e confere se o Python do ambiente está assinado e executa;
+   - faz um backup dos dados existentes, se houver;
    - registra as versões instaladas em `versoes-instaladas.txt`;
    - cria o atalho **Episteme** na área de trabalho.
 
@@ -120,6 +127,8 @@ Execute `scripts\testar.cmd`. O script instala as dependências de teste (pytest
 | [BACKLOG.md](BACKLOG.md) | o que falta, por incremento |
 | [DECISIONS.md](DECISIONS.md) | decisões do Product Owner e da engenharia |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | arquitetura técnica implementada |
+| [docs/RELATORIO_007A.md](docs/RELATORIO_007A.md) | v0.4.2: causa do bloqueio pelo Smart App Control, solução, alternativas de assinatura |
+| [docs/ATUALIZACAO_v0.4.2.md](docs/ATUALIZACAO_v0.4.2.md) | atualização para a v0.4.2 (Python oficial assinado) |
 | [docs/RELATORIO_007.md](docs/RELATORIO_007.md) | relatório de entrega da v0.4.1 (PROMPT 007): escopo, testes, avaliação, medições, limitações |
 | [docs/ATUALIZACAO_v0.4.1.md](docs/ATUALIZACAO_v0.4.1.md) | atualização da v0.4.0 para a v0.4.1 e procedimento de volta |
 | [docs/HOMOLOGACAO_WINDOWS_v0.4.1.md](docs/HOMOLOGACAO_WINDOWS_v0.4.1.md) | roteiro de homologação da v0.4.1 no Windows |
@@ -150,7 +159,7 @@ cd backend
 uv sync                        # inclui dependências de teste
 uv run pytest                  # testes de backend
 uv run pytest -m e2e           # ponta a ponta (Chrome/Edge instalado)
-uv run episteme iniciar        # serviço em http://127.0.0.1:8765
+uv run python -m episteme iniciar        # serviço em http://127.0.0.1:8765
 
 # interface (Node.js 22.13 ou mais recente)
 cd frontend

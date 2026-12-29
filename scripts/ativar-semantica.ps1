@@ -9,18 +9,24 @@ param(
 )
 . "$PSScriptRoot\comum.ps1"
 Exigir-Uv
+if (-not (Test-Path $PythonVenv)) { Write-Host 'Execute scripts\instalar.cmd primeiro.' -ForegroundColor Yellow; exit 1 }
+$env:UV_PYTHON_DOWNLOADS = 'never'
+$pyBase = Python-Base-Do-Ambiente
+$argPy = if ($pyBase) { @('--python', $pyBase) } else { @() }
 Push-Location $Backend
 try {
-    Escrever-Titulo 'Modelos disponíveis'
-    uv run --frozen --no-dev --extra semantica python -m episteme.instalar_modelo --listar
+    Escrever-Titulo 'Dependências opcionais (versões fixadas)'
+    uv sync --frozen --no-dev @argPy --extra semantica
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao instalar as dependências opcionais (uv).' }
+    if (-not (Exigir-Python-Assinado-No-Ambiente)) { throw 'O Python do ambiente não pode ser executado (veja acima).' }
+    Escrever-Titulo 'Modelos disponíveis'
+    $r = Executar $PythonVenv @('-m', 'episteme.instalar_modelo', '--listar')
+    if ($r.Falha -or $r.Codigo -ne 0) { throw "Falha ao listar os modelos. $($r.Falha)" }
     Escrever-Titulo "Instalação do modelo $Modelo"
-    if ($DePasta) {
-        uv run --frozen --no-dev --extra semantica python -m episteme.instalar_modelo $Modelo --de-pasta $DePasta
-    } else {
-        uv run --frozen --no-dev --extra semantica python -m episteme.instalar_modelo $Modelo
-    }
-    if ($LASTEXITCODE -ne 0) { throw 'O modelo não foi instalado.' }
+    $argsModelo = @('-m', 'episteme.instalar_modelo', $Modelo)
+    if ($DePasta) { $argsModelo += @('--de-pasta', $DePasta) }
+    $r = Executar $PythonVenv $argsModelo
+    if ($r.Falha -or $r.Codigo -ne 0) { throw "O modelo não foi instalado. $($r.Falha)" }
     Escrever-Titulo 'Concluído'
     Write-Host 'Feche e abra o Episteme e ative em Configurações > Desempenho e busca semântica.'
 } finally { Pop-Location }

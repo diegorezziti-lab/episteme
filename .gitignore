@@ -17,3 +17,5 @@ dist/
 *.db-shm
 public/pdfjs/
 frontend/tsconfig.tsbuildinfo
+registro-scripts.txt
+diagnostico-windows.txt

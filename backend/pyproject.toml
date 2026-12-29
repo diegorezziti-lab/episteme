@@ -1,6 +1,6 @@
 [project]
 name = "episteme"
-version = "0.4.1"
+version = "0.4.2"
 description = "Episteme — estação de trabalho científica local"
 requires-python = ">=3.14,<3.15"
 dependencies = [
@@ -22,8 +22,8 @@ semantica = [
     "numpy>=2.4,<2.5",
 ]
 
-[project.scripts]
-episteme = "episteme.principal:main"
+# Sem [project.scripts] desde a 0.4.2 (PROMPT 007-A): o lançador episteme.exe gerado pelo uv não tem
+# assinatura e é bloqueado pelo Controle Inteligente de Aplicativos. Use "python -m episteme".
 
 [dependency-groups]
 dev = [

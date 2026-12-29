@@ -2,6 +2,8 @@
 
 Para o pesquisador executar no próprio computador (Windows 11, Ryzen 7 5800H, 16 GB), a partir da v0.4.0 homologada. Anote em cada item **OK**, **Falhou** (com o que apareceu, de preferência com uma captura) ou **Não executado**. O que passou no Linux **não** substitui a conferência no Windows, e o que foi aberto no LibreOffice **não** substitui a abertura no Excel.
 
+**Nota da v0.4.2:** as funcionalidades a homologar são as mesmas; instale a v0.4.2 seguindo [ATUALIZACAO_v0.4.2.md](ATUALIZACAO_v0.4.2.md) em vez dos itens 1.3 e 1.4 abaixo, espere `0.4.2` no item 1.5 e 349 testes de backend coletados no item 1.6.
+
 Tempo estimado: 60 a 90 minutos. A v0.4.1 **não** altera o banco (continua na revisão `0008`) e **não** baixa nada.
 
 ## 1. Backup e atualização

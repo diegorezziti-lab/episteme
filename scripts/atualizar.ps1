@@ -15,7 +15,10 @@ function Falhar([string]$msg) {
 }
 
 Escrever-Titulo 'Episteme — atualização por pacote ZIP'
-if (-not (Test-Path $ExeEpisteme)) { Falhar "Instalação atual não encontrada em $Raiz." }
+if (-not (Test-Path $PythonVenv)) { Falhar "Instalação atual não encontrada em $Raiz." }
+if (-not (Exigir-Python-Assinado-No-Ambiente)) {
+    Falhar 'O Python da versão instalada não pode ser executado neste computador. Use a atualização manual (docs\ATUALIZACAO): extraia o pacote novo e execute scripts\instalar.cmd dele.'
+}
 
 if (-not $Pacote) {
     Add-Type -AssemblyName System.Windows.Forms
@@ -30,9 +33,10 @@ if (-not $Pacote) { Falhar 'Pacote não encontrado.' }
 Unblock-File -LiteralPath $Pacote -ErrorAction SilentlyContinue
 
 Escrever-Titulo '1. Verificação do pacote (identidade, versão, estrutura e integridade)'
-$saida = & $ExeEpisteme atualizacao verificar $Pacote | Out-String
-if ($LASTEXITCODE -ne 0) { Falhar ($saida.Trim()) }
-$info = $saida | ConvertFrom-Json
+$v = Executar-Episteme @('atualizacao', 'verificar', $Pacote) -Capturar
+if ($v.Falha) { Explicar-Bloqueio $PythonVenv $v.Falha; Falhar 'Não foi possível executar a verificação do pacote.' }
+if ($v.Codigo -ne 0) { Falhar ($v.Saida.Trim()) }
+$info = $v.Saida | ConvertFrom-Json
 Write-Host "Pacote: Episteme $($info.versao) (instalada: $($info.versao_instalada)); $($info.arquivos) arquivos conferidos."
 Write-Host "SHA-256 do pacote: $($info.sha256_pacote)"
 Write-Host 'Compare esse valor com o informado na entrega da versão.' -ForegroundColor Yellow
@@ -40,39 +44,45 @@ $resp = Read-Host 'O valor confere e deseja continuar? (S/N)'
 if ($resp -notmatch '^[sS]') { Falhar 'Cancelado pelo pesquisador.' }
 
 Escrever-Titulo '2. Encerramento seguro do Episteme'
-& $ExeEpisteme encerrar
+$null = Executar-Episteme @('encerrar')
 
 Escrever-Titulo '3. Backup completo dos dados antes de qualquer alteração'
-$saidaBackup = & $ExeEpisteme backup | Out-String
-if ($LASTEXITCODE -ne 0) { Falhar ("Não foi possível criar o backup: " + $saidaBackup.Trim()) }
-$backup = ($saidaBackup -replace '(?s).*Backup criado:\s*', '').Trim()
+$b = Executar-Episteme @('backup') -Capturar
+if ($b.Falha -or $b.Codigo -ne 0) { Falhar ("Não foi possível criar o backup: " + ("$($b.Falha) $($b.Saida)").Trim()) }
+$backup = ($b.Saida -replace '(?s).*Backup criado:\s*', '').Trim()
 Write-Host "Backup: $backup"
 
 Escrever-Titulo '4. Instalação em pasta versionada'
 $programas = Join-Path $env:LOCALAPPDATA 'Episteme\programa'
-$saidaExtr = & $ExeEpisteme atualizacao extrair $Pacote --destino $programas | Out-String
-if ($LASTEXITCODE -ne 0) { Falhar ($saidaExtr.Trim()) }
-$Nova = ($saidaExtr | ConvertFrom-Json).pasta
+$x = Executar-Episteme @('atualizacao', 'extrair', $Pacote, '--destino', $programas) -Capturar
+if ($x.Falha -or $x.Codigo -ne 0) { Falhar ("$($x.Falha) $($x.Saida)".Trim()) }
+$Nova = ($x.Saida | ConvertFrom-Json).pasta
 Write-Host "Versão nova em: $Nova"
 Get-ChildItem -Path $Nova -Recurse -File -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue
 
 Escrever-Titulo '5. Dependências da versão nova (versões fixadas)'
 Exigir-Uv
 Push-Location (Join-Path $Nova 'backend')
-try { uv sync --frozen --no-dev @(Extras-Semantica); $codigo = $LASTEXITCODE } finally { Pop-Location }
+# Mesmo Python (oficial, assinado) da versão instalada; nunca baixar outro.
+$env:UV_PYTHON_DOWNLOADS = 'never'
+$pyBase = Python-Base-Do-Ambiente
+$argPy = if ($pyBase) { @('--python', $pyBase) } else { @() }
+try { uv sync --frozen --no-dev @argPy @(Extras-Semantica); $codigo = $LASTEXITCODE } finally { Pop-Location }
 if ($codigo -ne 0) { Falhar "Falha ao instalar as dependências da versão nova. A pasta $Nova pode ser apagada." }
-$ExeNovo = Join-Path $Nova 'backend\.venv\Scripts\episteme.exe'
+$PythonNovo = Join-Path $Nova 'backend\.venv\Scripts\python.exe'
 
 Escrever-Titulo '6. Conferência da versão nova (migração controlada e teste do serviço)'
-$saidaConf = & $ExeNovo atualizacao conferir | Out-String
-if ($LASTEXITCODE -ne 0) {
+$c = Executar-Episteme @('atualizacao', 'conferir') -Capturar -Python $PythonNovo
+$saidaConf = $c.Saida
+if ($c.Falha -or $c.Codigo -ne 0) {
+    if ($c.Falha) { Explicar-Bloqueio $PythonNovo $c.Falha }
     Write-Host $saidaConf
     Write-Host 'A conferência falhou. Restaurando os dados a partir do backup da etapa 3...' -ForegroundColor Yellow
     $dados = Join-Path $env:LOCALAPPDATA 'Episteme\dados'
     $guardada = "$dados-falha-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
     Rename-Item -LiteralPath $dados -NewName (Split-Path $guardada -Leaf)
-    & $ExeEpisteme restaurar $backup $dados
-    if ($LASTEXITCODE -ne 0) {
+    $rr = Executar-Episteme @('restaurar', $backup, $dados)
+    if ($rr.Falha -or $rr.Codigo -ne 0) {
         Falhar "A restauração automática falhou. Os dados da tentativa estão em $guardada e o backup em $backup. Siga docs\ATUALIZACAO no procedimento manual."
     }
     Falhar "A versão nova não passou na conferência. Os dados foram restaurados do backup; os da tentativa estão em $guardada."

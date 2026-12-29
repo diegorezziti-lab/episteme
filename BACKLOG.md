@@ -2,7 +2,14 @@
 
 Atualizado em 21/12/2026, com a v0.4.1 (PROMPT 007) fechada e empacotada. A ordem e o escopo seguem o ROADMAP aprovado; nada aqui está autorizado sem aprovação do Product Owner.
 
-## v0.4.1 — concluída no Linux; aguarda homologação no Windows
+## v0.4.2 — correção para o Smart App Control; aguarda homologação no Windows
+
+- [ ] Instalar o Python 3.14 oficial e seguir `docs/ATUALIZACAO_v0.4.2.md` com o Smart App Control **ativado**; enviar `relatorio-testes-windows.txt` e `diagnostico-windows.txt`.
+- [ ] Confirmar que o `python.exe` do ambiente está assinado e que nenhuma biblioteca nativa das dependências é bloqueada; se for, decidir sobre assinatura (RELATORIO_007A, seção 4).
+- [ ] Explicar com evidência por que a v0.4.0 funcionava (eventos 3076 × 3077, estado do SAC).
+- [ ] Homologação funcional da 0.4.1 (`docs/HOMOLOGACAO_WINDOWS_v0.4.1.md`), que ficou bloqueada.
+
+## v0.4.1 — concluída no Linux; homologação bloqueada pelo Smart App Control (ver v0.4.2)
 
 ### Homologação (PO, no Windows)
 - [ ] Seguir `docs/HOMOLOGACAO_WINDOWS_v0.4.1.md`: atualização por `atualizar.cmd`, ativação semântica sem a variável `EPISTEME_MODELO_SEMANTICO`, barras de busca, zoom 100–200%, controle negativo, comparador, XLSX aberto no **Excel** (no Linux só LibreOffice), desempenho no acervo real.
