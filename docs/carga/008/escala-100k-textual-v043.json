@@ -1,0 +1,103 @@
+{
+ "paginas_alvo": 100000,
+ "geracao_corpus_s": 16.2,
+ "arquivos": 2131,
+ "memoria_inicial_mb": 106.4,
+ "importacao_s": 5.4,
+ "indexacao_textual_s": 2168.7,
+ "memoria_rss_max_durante_indexacao_mb": 220.6,
+ "latencia_durante_indexacao_ms": {
+  "listar": {
+   "n": 874,
+   "mediana": 613,
+   "max": 3108
+  },
+  "busca": {
+   "n": 874,
+   "mediana": 757,
+   "max": 3251
+  },
+  "documento": {
+   "n": 874,
+   "mediana": 91,
+   "max": 2819
+  }
+ },
+ "documentos": 2131,
+ "paginas": 100000,
+ "disco_mb": {
+  "banco": 966.2,
+  "originais": 457.6,
+  "total": 1423.8
+ },
+ "memoria_repouso_mb": 220.6,
+ "busca_totais": {
+  "palavra_comum": {
+   "paginas": 71619,
+   "documentos": 1437
+  },
+  "frase": {
+   "paginas": 8090,
+   "documentos": 1306
+  },
+  "booleana": {
+   "paginas": 15023,
+   "documentos": 1999
+  },
+  "rara": {
+   "paginas": 0,
+   "documentos": 0
+  }
+ },
+ "investigacao_totais": {
+  "palavra_comum": {
+   "total_paginas": 71619,
+   "resultados_guardados": 2000,
+   "truncada": false
+  },
+  "frase": {
+   "total_paginas": 8090,
+   "resultados_guardados": 2000,
+   "truncada": false
+  },
+  "booleana": {
+   "total_paginas": 15023,
+   "resultados_guardados": 2000,
+   "truncada": false
+  },
+  "rara": {
+   "total_paginas": 0,
+   "resultados_guardados": 0,
+   "truncada": false
+  }
+ },
+ "backup_mb": 645.6,
+ "latencias_ms": {
+  "listar_biblioteca": 623,
+  "listar_projeto": 387,
+  "indexacao_resumo": 59,
+  "busca_palavra_comum": 548,
+  "busca_palavra_comum_agrupada": 1090,
+  "busca_palavra_comum_pagina_20": 547,
+  "busca_frase": 317,
+  "busca_frase_agrupada": 505,
+  "busca_frase_pagina_20": 322,
+  "busca_booleana": 615,
+  "busca_booleana_agrupada": 923,
+  "busca_booleana_pagina_20": 650,
+  "busca_rara": 6,
+  "busca_rara_agrupada": 6,
+  "busca_rara_pagina_20": 6,
+  "investigacao_palavra_comum": 2700,
+  "investigacao_palavra_comum_resultados": 597,
+  "investigacao_frase": 1675,
+  "investigacao_frase_resultados": 390,
+  "investigacao_booleana": 2259,
+  "investigacao_booleana_resultados": 420,
+  "investigacao_rara": 230,
+  "investigacao_rara_resultados": 5,
+  "backup": 26267
+ },
+ "memoria_apos_consultas_mb": 278.3,
+ "memoria_pico_vmhwm_mb": 285.4
+}

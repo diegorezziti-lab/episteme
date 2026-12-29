@@ -211,6 +211,7 @@ def test_fluxo_008(tmp_path, capturas, monkeypatch):  # noqa: F811
             expect(cmp).to_contain_text("Ocultar tipos de página")
             for interno in ("ignorar_funcionais", "ocultar_tipos", "similaridade_minima"):
                 expect(cmp).not_to_contain_text(interno)
+            cmp.get_by_text("Configuração da estratégia e do mecanismo").first.scroll_into_view_if_needed()
             capturas(p, "93-comparador-rotulado")
             md = api.get(f"{base}/api/investigacoes/{iid}/exportar?formato=md").text()
             assert "Execução 1: Lexical" in md and "Execução 2: Com opções" in md and "não certificam relevância" in md

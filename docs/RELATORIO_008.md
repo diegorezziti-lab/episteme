@@ -180,8 +180,23 @@ Arquivo: `vetores-sinteticos-v043.json`.
 | 100.000 | 47,5 MB | 32 ms | 4 ms | 313 MB | 503 MB |
 | 500.000 | 221 MB | 199 ms | 23 ms | 393 MB | 1.093 MB |
 
-### 6.3 100 mil páginas textuais
-Ver a seção 6.3 complementar no fim deste relatório.
+### 6.3 100 mil páginas textuais (`tests/carga/medir_escala.py --paginas 100000`, 0.4.3, sem modelo)
+
+Arquivo: `escala-100k-textual-v043.json`. Acervo sintético de 2.131 PDFs. **Cada operação foi medida uma vez** (o script é o da 006-C; não há p50/p95 nesta escala), e o filtro de tipos não foi medido nela.
+
+| Medida | Resultado |
+|---|---|
+| Indexação textual | 2.169 s (36 min), 46 páginas/s |
+| Memória: repouso / máximo na indexação / pico | 221 / 221 / 285 MB |
+| Disco: banco / originais | 966 / 458 MB |
+| Durante a indexação (874 amostras): listar / buscar / abrir documento | mediana 613 / 757 / 91 ms; máx. 3,1 / 3,3 / 2,8 s |
+| Listar biblioteca / projeto | 623 / 387 ms |
+| Busca palavra comum (71.619 páginas) / agrupada / página 20 | 548 / 1.090 / 547 ms |
+| Busca frase / booleana | 317 / 615 ms |
+| Estratégia (investigação) palavra comum / frase / booleana | 2.700 / 1.675 / 2.259 ms |
+| Backup (646 MB) | 26,3 s |
+
+A estratégia com palavra muito comum passa de 2 s com 100 mil páginas. Os resultados guardados continuam limitados a 2.000 por execução, com o total registrado.
 
 ### 6.4 Interrupção e recuperação da indexação
 Coberta pelos testes automáticos já existentes, todos executados nesta suíte:
